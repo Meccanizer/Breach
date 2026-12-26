@@ -134,7 +134,7 @@ static func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, s
 
 
 ## The share of the way that a crouched body gets along. Its feet are at these places.
-static func _way_free(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, skip: Array[RID]) -> float:
+static func _way_free(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, skip: Array[RID]) -> float: # Barriers have no layer while they are down, and only defenders meet them
 	var body := CapsuleShape3D.new()
 	body.radius = RADIUS
 	body.height = HEIGHT
@@ -142,7 +142,7 @@ static func _way_free(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vecto
 	query.shape = body
 	query.transform.origin = from + Vector3.UP * HEIGHT / 2
 	query.motion = to - from
-	query.collision_mask = 1
+	query.collision_mask = 1 | Barriers.LAYER
 	query.exclude = skip
 	query.margin = 0.0
 	return space.cast_motion(query)[0]

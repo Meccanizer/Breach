@@ -41,6 +41,7 @@ var _right_clicked := false
 @onready var inventory: Inventory = $Hud/Inventory
 @onready var hint: UseHint = $Hud/UseHint
 @onready var ledge_mark := LedgeMark.new()
+@onready var barriers := Barriers.new()
 @onready var torch: Flashlight = $Player/Camera/Rifle/Torch/Flashlight
 
 
@@ -69,6 +70,9 @@ func _ready() -> void:
 		else:
 			Match.push_out(world, pane, at, way))
 	add_child(ledge_mark)
+	barriers.name = "Barriers"
+	add_child(barriers)
+	barriers.enclose(world)
 	player.vaulted.connect(_on_vaulted)
 	player.climbs_through.connect(_on_climbs_through)
 	game.someone_struck.connect(func(id: int, _butt: bool, hit: Dictionary) -> void:
@@ -120,6 +124,9 @@ func _leave() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var keeps_in: bool = game.is_on() and game.my_team() == game.session.DEFENDERS and game.phase in [MatchRules.COUNTDOWN, MatchRules.LOOTING] and not watcher.on
+	if keeps_in != barriers.is_up:
+		barriers.set_up(keeps_in, player)
 	_throw_wait -= delta
 	player.nod = rifle.model.head_turn
 	_healing -= delta
