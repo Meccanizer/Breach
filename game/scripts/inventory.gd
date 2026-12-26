@@ -14,7 +14,7 @@ const GUN := 66.0 ## heights
 const MAGAZINE := 108.0
 const ITEM := 60.0
 const GAP := 8.0
-const KEYS := {"smoke": "T", "strip": "G", "charge": "G", "medkit": "H"}
+const KEYS := {"smoke": "T", "strip": "5", "charge": "6", "medkit": "H"}
 
 var game: Match
 var rifle: Rifle

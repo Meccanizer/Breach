@@ -1,21 +1,12 @@
 extends RefCounted
-## What differs in the break-in house from round to round: which doors are locked or boarded up, which panels are out of
-## their frames, which holes are open, how the furniture stands, whether the truck is there. One number decides it all, so
-## every computer builds the same house. The rules are in docs/maps/break_in.json, "versions".
+## What differs in the break-in house from round to round: which doors are locked or boarded up, how the furniture
+## stands, whether the truck is there. One number decides it all, so every computer builds the same house. The rules are in docs/maps/break_in.json, "versions".
 
 
-## What a number makes of the house: {dice, out: panels and holes that are open, barred: {door: "locked" or "boarded"}, setup: {room: number}, truck}.
+## What a number makes of the house: {dice, barred: {door: "locked" or "boarded"}, setup: {room: number}, truck}.
 static func pick(rules: Dictionary, number: int) -> Dictionary:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = number
-	var out := {}
-	for panel: String in rules.panels:
-		if dice.randf() < rules.panel_out:
-			out[panel] = true
-	for hole: String in rules.holes:
-		if dice.randf() < rules.hole_open:
-			out[hole] = true
-	var ways: Array = rules.ways.filter(func(way: Array) -> bool: return not (way[2] in rules.panels or way[2] in rules.holes) or out.has(way[2]))
 	var barred := {}
 	var aim := dice.randi_range(rules.barred[0], rules.barred[1])
 	for tries in 20: # an order of doors can get stuck too early; then another one
@@ -24,7 +15,7 @@ static func pick(rules: Dictionary, number: int) -> Dictionary:
 			if barred.size() >= aim:
 				break
 			barred[door] = "boarded" if dice.randf() < 0.5 else "locked"
-			if not _is_fine(rules, ways, barred):
+			if not _is_fine(rules, rules.ways, barred):
 				barred.erase(door)
 		if barred.size() >= rules.barred[0]:
 			break
@@ -33,7 +24,7 @@ static func pick(rules: Dictionary, number: int) -> Dictionary:
 	var setup := {}
 	for room: String in rules.setups:
 		setup[room] = dice.randi_range(0, rules.setups[room])
-	return {"dice": number, "out": out, "barred": barred, "setup": setup, "truck": dice.randf() < 0.5}
+	return {"dice": number, "barred": barred, "setup": setup, "truck": dice.randf() < 0.5}
 
 
 static func _shuffled(all: Array, dice: RandomNumberGenerator) -> Array:
@@ -96,22 +87,6 @@ static func _is_gone(when: Dictionary, version: Dictionary) -> bool:
 	return when.has("truck") and not version.truck
 
 
-## A door that is locked or boarded up no longer turns; it is a piece of wall that looks like a door.
+## What is in front of it, or on it, keeps it shut: Doors sees to that. Here it is only closed.
 static func _hold_shut(door: BreakablePanel) -> void:
-	var hinge := door.hinge
-	door.hinge = 0
 	door.start_angle = 0
-	var tall := door.rows * float(Kit.PIECE[door.panel_material])
-	var wide := door.columns * float(Kit.PIECE[door.panel_material])
-	if door.panel_material == Kit.GLASS: # its wood, which Doors gives to those that turn
-		var frame := MeshInstance3D.new()
-		frame.name = "Frame"
-		frame.mesh = Kit.glass_door_frame()
-		frame.material_override = load("res://art/materials/white_paint.tres").duplicate()
-		frame.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		door.add_child(frame)
-	for front: bool in [true, false]:
-		var handle := Furniture.make("door_handle")
-		handle.position = Vector3(wide - Doors.HANDLE_FROM_EDGE if hinge == 1 else Doors.HANDLE_FROM_EDGE, minf(Doors.HANDLE_HEIGHT, tall / 2), 0.0 if front else -door.thickness)
-		handle.rotation.y = 0.0 if front else PI
-		door.add_child(handle)

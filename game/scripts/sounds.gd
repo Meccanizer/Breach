@@ -189,6 +189,10 @@ func _ready() -> void:
 	world.door_used.connect(_on_door_used)
 	world.door_stopped.connect(_on_door_stopped)
 	world.door_burst.connect(_on_door_burst)
+	world.lock_broken.connect(func(_door: BreakablePanel, where: Vector3, _way: Vector3) -> void:
+		at("bump_metal_heavy", where)
+		at("door_handle", where))
+	world.board_broke.connect(func(_board: BreakablePanel, where: Vector3, _way: Vector3) -> void: at("break_wood", where))
 	world.body_hit.connect(_on_body_hit)
 	if props:
 		props.part_broken.connect(_on_part_broken)

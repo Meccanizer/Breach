@@ -35,7 +35,7 @@ struct Bullet {
 };
 
 struct Event {
-    enum Type { Fired, PanelHit, BoxHit, BodyHit, Expired, DoorBurst };
+    enum Type { Fired, PanelHit, BoxHit, BodyHit, Expired, DoorBurst, LockBroken, BoardBroke };
     Type type = Fired;
     uint32_t bullet = 0;
     uint32_t panel = 0;
@@ -55,10 +55,10 @@ struct Event {
 
 // Something that happened to a wall. The same changes in the same order make the same wall on every computer.
 struct Change {
-    enum Type : uint8_t { Struck, Blasted, Wrecked, Cleared };
+    enum Type : uint8_t { Struck, Blasted, Wrecked, Cleared, Unlocked, Snapped };
     Type type = Struck;
     uint8_t heavy = 0;         // Blasted: a heavy charge
-    uint8_t from_back = 0;     // Struck
+    uint8_t from_back = 0;     // Struck, Unlocked, Snapped
     uint8_t through_brick = 0;
     uint32_t panel = 0;
     uint32_t seed = 0;
@@ -77,6 +77,14 @@ struct Door {
     bool held = false; // somebody is in the way
     float hurt = 0;    // how much of what keeps it shut is broken; at 1 it bursts open
     bool flung = false; // on its way open, much faster than by hand
+};
+
+// What keeps doors shut: a padlock, planks across them, or both.
+struct Bar {
+    std::vector<uint32_t> doors, boards; // the leaves it holds
+    bool locked = false;
+    Vec3 lock;      // the middle of the padlock, between its two sides
+    float hurt = 0; // at 1 the lock breaks
 };
 
 // Where a straight move is stopped.
@@ -149,6 +157,10 @@ public:
 
     bool hurt_door(uint32_t panel, float share, Vec3 pos, Vec3 way); // at a shut one. True if it burst open
     void fling_door(uint32_t panel) { if (Door *one = door(panel)) one->flung = true; }
+    // Locks these doors, nails boards across them, or both. They don't open until all of that is gone.
+    void bar_doors(std::vector<uint32_t> doors, std::vector<uint32_t> boards, bool locked, Vec3 lock);
+    bool is_locked(uint32_t door) const { return bar_of(door) && bar_of(door)->locked; }
+    bool is_barred(uint32_t door) const;
     void use_door(uint32_t panel, Vec3 user);       // swings it open, away from the user, or shut
     void hold_door(uint32_t panel, bool held);      // while held it doesn't move
     const std::vector<Door> &doors() const { return doors_; }
@@ -182,6 +194,7 @@ private:
         Pose pose;
         PanelGrid grid;
         bool away = false; // drawn up: nothing meets it
+        int bar = -1;      // that holds this door, or that this board belongs to
     };
     struct Bounds {
         Vec3 min, max;
@@ -214,6 +227,14 @@ private:
     const BodyPart *first_body(const Bullet &b, Vec3 delta, float &t, uint32_t &body) const; // nearer than t
     void strike_beside(uint32_t panel, Vec3 pos, Vec3 way, float energy);
     void batter_door(Vec3 pos, Vec3 way, float share);
+    const Bar *bar_of(uint32_t panel) const { return panels_[panel - 1].bar < 0 ? nullptr : &bars_[panels_[panel - 1].bar]; }
+    Bar *bar_of(uint32_t panel) { return const_cast<Bar *>(std::as_const(*this).bar_of(panel)); }
+    bool is_board(uint32_t panel) const { return bar_of(panel) && !door(panel); }
+    void break_lock(Bar &bar, Vec3 way);
+    void snap(uint32_t board, Vec3 pos, Vec3 way);
+    void check_board(uint32_t board, Vec3 pos, Vec3 way); // is it still in one piece?
+    void release(uint32_t door, Vec3 way); // the lock and the boards all go
+    void shoot_locks(Vec3 from, Vec3 to);
     uint32_t send(const BulletDef &def, Vec3 pos, Vec3 dir, float stray, uint32_t seed, uint32_t owner, int kind);
     void note(const Change &change) {
         if (leads_) changes_.push_back(change);
@@ -242,6 +263,7 @@ private:
 
     std::vector<Panel> panels_;
     std::vector<Door> doors_;
+    std::vector<Bar> bars_;
     mutable std::vector<Box> boxes_;
     std::vector<int> free_boxes_;
     std::vector<Bullet> bullets_;

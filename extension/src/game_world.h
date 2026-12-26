@@ -31,6 +31,10 @@ public:
     void use_door(BreakablePanel *door, const godot::Vector3 &user); // swings it open, away from the user, or shut
     void set_door(BreakablePanel *door, float angle, float target);  // in degrees: where it is and where it is going
     float door_target(BreakablePanel *door) const;
+    // Keeps these doors shut with a padlock around this place, with boards, or with both, until all of that is gone.
+    void bar_doors(const godot::Array &doors, const godot::Array &boards, bool locked, const godot::Vector3 &lock);
+    bool is_barred(BreakablePanel *door) const;
+    bool is_locked(BreakablePanel *door) const;
     void hold_door(BreakablePanel *door, bool held);                 // while held it doesn't move
     float door_angle(BreakablePanel *door) const;                    // degrees; above 0 towards its front
     int door_turns(BreakablePanel *door) const;                      // -1, 0 or 1: which way it is moving, 1 towards its front

@@ -57,3 +57,8 @@ func _give_rifle(player: Player, camera: Camera3D) -> void:
 	rifle.torch = torch
 	rifle.camera = camera
 	rifle.shooter = player
+	var charges := ChargeHands.new()
+	charges.name = "ChargeHands"
+	charges.player = player
+	charges.rifle = rifle
+	camera.add_child(charges)

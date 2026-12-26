@@ -11,7 +11,7 @@ const ABOVE := 12.0 ## pixels between the lowest one and the ammo bar
 const FAINT := 0.5 ## how solid the others are
 const OUT := 22.0 ## pixels the chosen one comes further in
 const EASE := 12.0 ## how fast that changes, per second
-const KEYS := {"smoke": "T", "strip": "G", "charge": "G", "medkit": "H"}
+const KEYS := {"smoke": "T", "strip": "5", "charge": "6", "medkit": "H"}
 
 var game: Match
 var rifle: Rifle
@@ -51,7 +51,7 @@ func _fill() -> void:
 	if game == null or game.is_on() and game.is_dead():
 		return
 	var pack := game.pack
-	var busy := in_use != "" and (pack.items.has(in_use) or in_use == "medkit" or in_use == "smoke")
+	var busy := in_use != "" and (pack.items.has(in_use) or in_use in ["medkit", "smoke"] or game.charges(true, in_use) > 0)
 	for gun in pack.guns:
 		var stats := Gear.stats_of(gun)
 		var spare := 0
@@ -63,10 +63,11 @@ func _fill() -> void:
 			_add("ammo_" + gun, "", "x%d" % pack.magazines[gun].size(), false)
 	for item: String in pack.items:
 		_add(item, KEYS.get(item, ""), "x%d" % pack.items[item], busy and item == in_use)
-	if busy and not pack.items.has(in_use):
+	for item in Match.CHARGES: # the last one is on a wall, but its detonator is still here
+		if not pack.items.has(item) and game.charges(true, item):
+			_add(item, KEYS[item], "x0", busy and item == in_use)
+	if busy and not pack.items.has(in_use) and not in_use in Match.CHARGES:
 		_add(in_use, KEYS.get(in_use, ""), "", true) # the last one, just now
-	if game.is_on() and game.charges(true) > 0:
-		_add("set_off", "G", "Set off", true)
 	for i in slots.size():
 		slots[i].middle = _on_circle((i - (slots.size() - 1) / 2.0) * APART)
 
@@ -121,7 +122,7 @@ func _draw_slot(slot: Dictionary) -> void:
 	HudLook.plate(self, rect, Vector2(lean, lean), lerpf(0.30, 0.78, glow))
 	HudLook.bar(self, Rect2(rect.position - Vector2(6, 0), Vector2(5, rect.size.y)), Color(HudLook.RED, glow) if glow > 0.02 else Color(HudLook.PAPER, 0.25), lean)
 	var paper := Color(HudLook.PAPER, seen)
-	var picture := _picture("strip" if slot.item == "set_off" else slot.item)
+	var picture := _picture(slot.item)
 	if picture:
 		var high := rect.size.y * 0.72
 		var wide := high * picture.get_width() / picture.get_height()

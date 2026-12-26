@@ -27,6 +27,7 @@ const SHOULDER := 200.0 ## joules of somebody pushing through a broken window
 const REACH := 4.5 ## meters: things further away can't be taken, however late the message is
 const HEAL := Vector2(40.0, 10.0) ## health a medkit gives, and how much per second
 const BLASTS := {false: Vector2(110.0, 4.0), true: Vector2(190.0, 6.5)} ## damage right beside it, and how far it reaches
+const CHARGES: Array[String] = ["strip", "charge"] ## small and heavy
 const MOST_SHOWN_ROLES := 5 ## players per team; in bigger teams friends can't hurt each other
 const RING := [Vector2(0, 0), Vector2(1.1, 0), Vector2(-1.1, 0), Vector2(0, 1.1), Vector2(0, -1.1), Vector2(1.1, 1.1), Vector2(-1.1, -1.1), Vector2(1.1, -1.1),
 	Vector2(-1.1, 1.1), Vector2(2.2, 0), Vector2(-2.2, 0), Vector2(0, 2.2), Vector2(0, -2.2), Vector2(2.2, 1.1), Vector2(-2.2, -1.1), Vector2(2.2, -1.1), Vector2(-2.2, 1.1)]
@@ -45,8 +46,8 @@ const ASKS := {
 	&"smoke": [TYPE_VECTOR3, TYPE_VECTOR3],
 	&"blow": [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL],
 	&"take": [TYPE_INT, TYPE_INT],
-	&"plant": [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3],
-	&"set_off": [],
+	&"plant": [TYPE_STRING, TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3],
+	&"set_off": [TYPE_STRING],
 	&"medkit": [],
 	# about furniture and small things: SharedThings hears these
 	&"things": [TYPE_INT, TYPE_INT],
@@ -80,6 +81,7 @@ var _next_push := 0 # when a window may be pushed again, in milliseconds
 var things: SharedThings ## only in a round with others
 var bodies := {} ## by player: what shows them. Mine is hidden until I fall
 var teams := {} ## by player, as the round began
+var _names := {} ## by player, also of those who have left
 
 var _me := 1
 var _host := false
@@ -120,6 +122,8 @@ func _ready() -> void:
 	_host = session.is_host()
 	session.ended.connect(func(_why: String) -> void: _stop())
 	teams = session.round.teams.duplicate()
+	for id: int in session.players:
+		_names[id] = session.players[id].name
 	if not make_body.is_valid():
 		var avatar: GDScript = load(AVATAR)
 		avatar.call("prepare", self)
@@ -218,7 +222,7 @@ func living_friends() -> Array[int]:
 
 
 func name_of(id: int) -> String:
-	return session.players[id].name if session.players.has(id) else "Somebody"
+	return _names.get(id, "Somebody")
 
 
 func may_move() -> bool:
@@ -458,8 +462,8 @@ func _on_asked(from: int, about: Array, what: StringName) -> void:
 		&"smoke": _hear_smoke(from, about[0], about[1])
 		&"blow": _hear_blow(from, about[0], about[1], about[2])
 		&"take": _hear_take(from, about[0], about[1])
-		&"plant": _hear_plant(from, about[0], about[1], about[2])
-		&"set_off": _hear_set_off(from)
+		&"plant": _hear_plant(from, about[0], about[1], about[2], about[3])
+		&"set_off": _hear_set_off(from, about[0])
 		&"medkit": _hear_medkit(from)
 		_ when things: things.hear(from, what, about)
 
@@ -696,22 +700,21 @@ func _on_exploded(_panel: BreakablePanel, at: Vector3, normal: Vector3, heavy: b
 			hurt(id, 1, -1, blast.x * (1.0 - far / blast.y), chest, (chest - at).normalized(), _blames if _blames else id)
 
 
-func _hear_plant(id: int, number: int, at: Vector3, normal: Vector3) -> void:
+func _hear_plant(id: int, item: String, number: int, at: Vector3, normal: Vector3) -> void:
 	var panel := world.panel_by_number(number)
 	if panel == null or not _rules.may_fight(id) or at.distance_to(_place_of(id)) > REACH or normal.length() < 0.5:
 		return
-	var item := charge_in(_packs[id])
-	if item == "" or not _packs[id].spend(item):
+	if not item in CHARGES or not _packs[id].spend(item):
 		return
 	_say(&"planted", [_next_number, number, at, normal.normalized(), item == "charge", id])
 	_next_number += 1
 
 
-func _hear_set_off(id: int) -> void:
+func _hear_set_off(id: int, item: String) -> void:
 	if not _rules.may_fight(id):
 		return
 	for number: int in _planted.keys():
-		if not _planted.has(number) or _planted[number].by != id:
+		if not _planted.has(number) or _planted[number].by != id or _planted[number].item != item:
 			continue
 		var charge: Dictionary = _planted[number]
 		_say(&"blown", [number])
@@ -746,6 +749,7 @@ func _on_phase(about: Array) -> void:
 	session.score = about[4]
 	if phase != before:
 		_hold_back()
+		print("Round %d: %s" % [session.round.get("number", 0), ["waiting", "countdown", "looting", "fight", "over"][phase]]) # for the log, when somebody reports a problem
 		phase_began.emit(phase)
 
 
@@ -865,22 +869,11 @@ func _on_planted(about: Array) -> void:
 	var panel := world.panel_by_number(about[1])
 	if panel == null:
 		return
-	var node := _charge_model(about[4])
+	var node := ChargeModel.make("charge" if about[4] else "strip")
 	panel.add_child(node)
-	var out: Vector3 = about[3]
-	node.global_transform = Transform3D(Basis.looking_at(-out, Vector3.UP if absf(out.y) < 0.9 else Vector3.FORWARD), about[2] + out * 0.01)
-	_planted[about[0]] = {"node": node, "by": about[5], "heavy": about[4], "panel": panel, "at": about[2]}
+	node.stick(world, about[2], about[3])
+	_planted[about[0]] = {"node": node, "by": about[5], "heavy": about[4], "item": "charge" if about[4] else "strip", "panel": panel, "at": about[2]}
 	carries_changed.emit()
-
-
-## Its back is at the wall, its front looks along +Z.
-func _charge_model(heavy: bool) -> Node3D:
-	if heavy:
-		return load("res://art/rifle/charge.glb").instantiate()
-	var strip := MeshInstance3D.new()
-	strip.mesh = load("res://art/items/strip.obj")
-	strip.material_override = load("res://art/items/items.tres")
-	return strip
 
 
 func _on_blown(about: Array) -> void:
@@ -905,7 +898,7 @@ func _on_went(about: Array) -> void:
 	if bodies.has(id):
 		bodies[id].queue_free()
 		bodies.erase(id)
-	told.emit("Somebody has left the game")
+	told.emit(name_of(id) + " has left the game")
 
 
 # --- what my player does ---
@@ -957,7 +950,7 @@ func practice_pack() -> void:
 	fill_magazines()
 
 
-## Full guns, and as many full magazines as fit, the same number for each gun.
+## Full guns, as many full magazines as fit, the same number for each gun, and charges to try out.
 func fill_magazines() -> void:
 	var in_hand := rifle.stats
 	pack.magazines.clear()
@@ -965,6 +958,8 @@ func fill_magazines() -> void:
 		pack.rounds[gun] = Gear.magazine_of(gun)
 	for i in pack.room() if pack.guns else 0:
 		pack.take("ammo_" + pack.guns[i % pack.guns.size()])
+	pack.items["strip"] = 4
+	pack.items["charge"] = 2
 	_arm()
 	rifle.switch_to(rifle.guns.find(in_hand))
 
@@ -1006,32 +1001,36 @@ func has_item(item: String) -> bool:
 	return pack.items.get(item, 0) > 0
 
 
-## Which kind of charge would be used next.
-static func charge_in(what: Gear.Pack) -> String:
-	for item: String in ["strip", "charge"]:
-		if what.items.get(item, 0) > 0:
-			return item
-	return ""
+## Those that stick to walls now. item: "strip" or "charge", or "" for both.
+func charges(mine := false, item := "") -> int:
+	return _planted.values().filter(func(one: Dictionary) -> bool: return (not mine or one.by == _me) and item in ["", one.item]).size()
 
 
-func charges(mine := false) -> int:
-	return _planted.values().filter(func(one: Dictionary) -> bool: return not mine or one.by == _me).size()
-
-
-## Sticks a charge to this wall, or sets off those that are up already. False when neither is possible.
-func use_charge(panel: BreakablePanel, at: Vector3, normal: Vector3) -> bool:
-	if not may_fight():
+## Sticks a charge to this wall. False when that isn't possible. In free play it happens right here.
+func plant(item: String, panel: BreakablePanel, at: Vector3, normal: Vector3) -> bool:
+	if _on and not may_fight() or panel == null or not pack.spend(item):
 		return false
-	if charges(true) > 0:
-		_ask(&"set_off", [])
-		return true
-	var item := charge_in(pack)
-	if item == "" or panel == null:
-		return false
-	pack.spend(item)
-	_ask(&"plant", [world.panel_number(panel), at, normal])
+	if _on:
+		_ask(&"plant", [item, world.panel_number(panel), at, normal])
+	else:
+		_on_planted([_next_number, world.panel_number(panel), at, normal, item == "charge", _me])
+		_next_number += 1
 	carries_changed.emit()
 	return true
+
+
+## The switch: all of mine of this kind go off.
+func set_off(item: String) -> void:
+	if _on:
+		if may_fight():
+			_ask(&"set_off", [item])
+		return
+	for number: int in _planted.keys():
+		if _planted.has(number) and _planted[number].item == item:
+			var charge: Dictionary = _planted[number]
+			_on_blown([number])
+			if is_instance_valid(charge.panel):
+				world.blast(charge.panel, charge.at, charge.heavy)
 
 
 func use_medkit() -> bool:

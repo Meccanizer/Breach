@@ -43,8 +43,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.pressed or event.echo:
 		return
 	match event.physical_keycode:
-		KEY_G: blast(false)
-		KEY_H: blast(true)
 		KEY_P: drop_something()
 		KEY_N: soldiers.spawn(false, _player.camera.global_position, _player.aim_dir())
 		KEY_B: soldiers.spawn(true, _player.camera.global_position, _player.aim_dir())

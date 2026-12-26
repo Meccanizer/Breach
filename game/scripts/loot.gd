@@ -728,14 +728,16 @@ static func _model(item: String) -> Dictionary:
 	elif item == "smoke":
 		model = _merge("res://art/rifle/smoke_grenade.glb", Basis(Vector3.BACK, -PI / 2), func(_name: String) -> bool: return true)
 		model.look = _gun_look("rifle")
-	elif item == "charge":
+	elif item == "strip": # the small charge: two blocks of TNT
 		model = _merge("res://art/rifle/charge.glb", Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP), func(_name: String) -> bool: return true)
 		model.look = _gun_look("rifle")
+	elif item == "charge": # the heavy one: a long pad
+		model = _from("res://art/items/strip.obj", "res://art/items/items.tres")
 	elif item == "plank":
 		model = _from("res://art/small/plank.obj", "res://art/small/small.tres")
 	else:
 		model = _from("res://art/items/%s.obj" % item, "res://art/items/items.tres")
-	model.bright = STEEL if Gear.is_gun(item) or Gear.gun_of(item) or item in ["smoke", "charge"] else 1.0
+	model.bright = STEEL if Gear.is_gun(item) or Gear.gun_of(item) or item in ["smoke", "strip"] else 1.0
 	_models[item] = model
 	return model
 

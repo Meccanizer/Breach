@@ -22,7 +22,7 @@ const ITEMS := {
 	"vest_heavy": {"title": "Heavy vest", "vest": 2},
 	"medkit": {"title": "Medkit"},
 	"smoke": {"title": "Smoke grenade"},
-	"strip": {"title": "Breach strip"},
+	"strip": {"title": "Small charge"},
 	"charge": {"title": "Heavy charge"},
 	"plank": {"title": "Plank"},
 }

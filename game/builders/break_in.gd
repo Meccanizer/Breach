@@ -1,19 +1,19 @@
 extends "res://builders/break_in_things.gd"
-## A house to break into, somewhere in the east: a dance hall, a bathhouse, a barn and a boiler house that grew together, with
-## slanted walls, holes to shoot through and cellars. The plan is docs/maps/break_in.json (tools/draw_map_plan.py checks and
-## draws it); nothing here says where a wall or a bed stands. Walls: break_in_shell.gd, floors and stairs: break_in_floors.gd,
+## An old family villa to break into, somewhere in the east: two floors, a cellar, a glazed veranda with a balcony on top and a
+## garage, with slanted walls and a bay. The plan is docs/maps/break_in.json (tools/draw_map_plan.py checks and draws it);
+## nothing here says where a wall or a bed stands. Walls: break_in_shell.gd, floors, stairs and roof: break_in_floors.gd,
 ## things without a model: break_in_things.gd, what differs between rounds: scripts/break_in_round.gd.
 
 const BAKED := "res://scenes/break_in_static.lmbake"
 const SUNNY := "res://scenes/break_in_sun.lmbake"
 const DAY_FILL := 0.5 ## light from a window into the room, per square meter of glass
 const DAY_GLOW := 0.55 ## the same for guns and people
-## Lamps: what hangs there and how bright. Rooms without a word here get a flat lamp.
-const LAMPS := {"front": ["ceiling_lamp", 0.95], "tea": ["ceiling_lamp", 1.0], "kitchen": ["ceiling_lamp", 0.85], "office": ["ceiling_lamp", 0.8], "guard": ["ceiling_lamp", 0.65],
-	"blue": ["ceiling_lamp", 0.65], "dorm": ["ceiling_lamp", 0.7], "sewing": ["ceiling_lamp", 0.9], "radio": ["ceiling_lamp", 0.75], "garage": ["flat_lamp", 1.4], "boiler": ["flat_lamp", 1.6],
-	"work": ["flat_lamp", 0.9], "green": ["flat_lamp", 0.3], "ruin": ["ceiling_lamp", 0.0], "broken": ["ceiling_lamp", 0.0], "barn": ["flat_lamp", 1.3], "cellar": ["flat_lamp", 1.2],
-	"vault": ["flat_lamp", 0.7], "roots": ["flat_lamp", 1.0], "bunker": ["flat_lamp", 0.9], "crawl2": ["flat_lamp", 0.8], "attic": ["flat_lamp", 0.8], "wood": ["flat_lamp", 0.9], "east": ["flat_lamp", 0.8],
-	"back": ["flat_lamp", 0.8], "linen": ["flat_lamp", 0.7], "walls": ["flat_lamp", 0.6], "ward": ["flat_lamp", 0.6]}
+const LAMP_FOR := 26.0 ## one lamp for so many square meters
+## Lamps: what hangs there and how bright each is.
+const LAMPS := {"hall": ["ceiling_lamp", 1.1], "living": ["ceiling_lamp", 1.1], "study": ["ceiling_lamp", 0.95], "bath": ["flat_lamp", 1.1], "dining": ["ceiling_lamp", 1.05], "kitchen": ["ceiling_lamp", 1.1], "pantry": ["flat_lamp", 0.9],
+	"stairs": ["ceiling_lamp", 1.1], "laundry": ["flat_lamp", 1.0], "garage": ["flat_lamp", 1.4], "veranda": ["flat_lamp", 0.5], "parents": ["ceiling_lamp", 0.85], "grandma": ["ceiling_lamp", 0.85], "guest": ["ceiling_lamp", 0.85],
+	"children": ["ceiling_lamp", 0.9], "bath2": ["flat_lamp", 1.1], "sitting": ["ceiling_lamp", 0.95], "landing": ["ceiling_lamp", 1.0], "cellar": ["flat_lamp", 1.3], "store": ["flat_lamp", 1.3]}
+const MORE_LAMPS := {"living": [Vector2(9.3, 7.7)], "cellar": [Vector2(23.4, 10.7)]} ## where the others leave a corner dark
 
 var things: Node3D
 var _windows := 0
@@ -87,8 +87,6 @@ func _thing(t: Dictionary, z: float) -> Node3D:
 		thing = Furniture.make(t.kind)
 		if t.kind in Furniture.ON_WALL:
 			high += Furniture.size_of(t.kind).y / 2
-	elif t.block in ["brick pillar", "chimney"]:
-		return _masonry(t, z)
 	elif t.block == "old bath":
 		thing = Furniture.make("bathtub")
 	else:
@@ -212,45 +210,58 @@ func _whole(size: float) -> float:
 
 # --- light ---
 
-func _middle_of(id: String) -> Vector2:
+## Places in a room far from its walls and from each other, the middle first. Not over stairs.
+func _places_in(id: String, count: int) -> Array[Vector2]:
 	var outline := _corners(rooms[id])
-	var best := Vector2.ZERO
-	var most := -1.0
-	for x in range(1, 12):
-		for y in range(1, 12): # the place farthest from all its walls
-			var low := outline[0]
-			var high := outline[0]
-			for p in outline:
-				low = low.min(p)
-				high = high.max(p)
-			var p := low + (high - low) * Vector2(x, y) / 12
+	var low := outline[0]
+	var high := outline[0]
+	for p in outline:
+		low = low.min(p)
+		high = high.max(p)
+	var free: Array = [] # [place, how far from the next wall]
+	for x in range(1, 24):
+		for y in range(1, 24):
+			var p := low + (high - low) * Vector2(x, y) / 24
 			if not Geometry2D.is_point_in_polygon(p, outline):
 				continue
 			var near := INF
-			for i in outline.size():
-				near = minf(near, p.distance_to(Geometry2D.get_closest_point_to_segment(p, outline[i], outline[(i + 1) % outline.size()])))
+			for w in walls:
+				if w.sheet == rooms[id].sheet and id in [w.left, w.right]:
+					near = minf(near, p.distance_to(Geometry2D.get_closest_point_to_segment(p, w.a, w.b)))
 			for well in _wells:
-				if (well.high > rooms[id].z + 1 and well.low < rooms[id].z + 3 or well.low < rooms[id].z and well.high > rooms[id].z) and Geometry2D.is_point_in_polygon(p, Geometry2D.offset_polygon(well.outline, 0.25)[0]):
+				if (well.high > rooms[id].z + 1 and well.low < rooms[id].z + 3 or well.low < rooms[id].z and well.high > rooms[id].z) and Geometry2D.is_point_in_polygon(p, _grown(well.outline, 0.4)):
 					near = 0.0
-			if near > most:
-				most = near
-				best = p
-	return best
+			if near > 0.4:
+				free.append([p, near])
+	var all: Array[Vector2] = []
+	for i in count:
+		var best := Vector2.ZERO
+		var most := -1.0
+		for one: Array in free:
+			var good: float = one[1]
+			for other in all:
+				good = minf(good, other.distance_to(one[0]) * 0.5)
+			if good > most:
+				most = good
+				best = one[0]
+		all.append(best)
+	return all
+
+
+func _middle_of(id: String) -> Vector2:
+	return _places_in(id, 1)[0]
 
 
 func _hang_lamps() -> void:
 	for id: String in rooms:
 		var room: Dictionary = rooms[id]
-		if room.has("outside") or room.has("sky") or id in ["hall", "gallery", "loft"]:
+		if room.has("outside"):
 			continue
-		var kind: Array = LAMPS.get(id, ["flat_lamp", 0.6])
-		var top: float = {"attic": 7.725, "barn": 5.125}.get(id, _ceiling(id) if room.sheet == "cellar" else room.z + _ceiling_high(id))
-		for at: Vector2 in {"attic": [Vector2(6.3, 2.2), Vector2(6.4, 7.0)], "vault": [Vector2(11.5, 2.2), Vector2(14.6, 2.2)]}.get(id, [_middle_of(id)]): # on both sides of what stands in the middle
-			_lamp_at(kind[0], at, top, kind[1])
-	for at: Vector2 in [Vector2(13.6, 6.4), Vector2(16.4, 6.6), Vector2(14.4, 10.6)]: # the dance hall
-		_lamp_at("ceiling_lamp", at, 5.425, 1.5, 12)
-	_lamp_at("flat_lamp", Vector2(18.2, 10.5), 5.425, 0.7)
-	_lamp_at("flat_lamp", Vector2(1.6, 3.6), 5.125, 0.8)
+		var top: float = _ceiling(id) if room.sheet == "cellar" else room.z + _ceiling_high(id)
+		for at in _places_in(id, clampi(roundi(_size_of(_corners(room)) / LAMP_FOR), 1, 5)):
+			_lamp_at(LAMPS[id][0], at, top, LAMPS[id][1])
+		for at: Vector2 in MORE_LAMPS.get(id, []):
+			_lamp_at(LAMPS[id][0], at, top, LAMPS[id][1])
 
 
 func _lamp_at(kind: String, at: Vector2, top: float, energy: float, reach := 9.0) -> void:
@@ -296,10 +307,6 @@ func _probe_the_air() -> void:
 		var outline := _corners(room)
 		var inner := Geometry2D.offset_polygon(outline, -0.35, Geometry2D.JOIN_MITER)
 		var heights: Array[float] = [0.6, 1.7]
-		if id in ["hall", "barn"]:
-			heights.append_array([3.2, 4.6])
-		elif id == "crawl1":
-			heights = [0.6]
 		var low := outline[0]
 		var high := outline[0]
 		for p in outline:
@@ -318,6 +325,13 @@ func _probe_the_air() -> void:
 			var id := _room_at("ground", Vector2(x, y))
 			if id == "yard" or id == "":
 				places.append(_in_world(Vector2(x, y), 1.2))
+	var openings: Dictionary = root.get_meta("openings")
+	for n: int in openings: # on both sides of the doors that lead out, or they are as dark as what lies between
+		var o: Dictionary = openings[n]
+		if "door" in o.kind and o.rooms.any(func(id: String) -> bool: return id in ["yard", "earth"]):
+			for far: float in [-0.5, 0.5]:
+				for h: float in [0.6, 1.7]:
+					places.append(o.at + o.way * far + Vector3.UP * h)
 	for i in places.size():
 		var probe := LightmapProbe.new()
 		probe.name = "Probe%d" % i
@@ -371,7 +385,7 @@ func _mark_start(name: String, at: Vector3, yaw: float) -> void:
 ## What break_in_round.gd has to know of the plan.
 func _tell_versions() -> void:
 	var rules: Dictionary = plan.versions.duplicate()
-	for list: String in ["panels", "holes", "inner", "outer", "ways", "rooms"]:
+	for list: String in ["inner", "outer", "ways", "rooms"]:
 		rules[list] = []
 	rules.setups = {}
 	for id: String in rooms:
@@ -380,16 +394,12 @@ func _tell_versions() -> void:
 		if rooms[id].has("other"):
 			rules.setups[id] = rooms[id].other.size()
 	for o: Dictionary in plan.openings:
-		if o.has("panel"):
-			rules.panels.append(o.panel)
-		if o.has("hole"):
-			rules.holes.append(o.hole)
 		if o.has("lock"):
 			rules["inner" if o.lock.begins_with("D") else "outer"].append(o.lock)
 	for w in walls:
 		for o: Dictionary in w.openings:
-			if o.kind in ["door", "glass door", "double door", "passage", "crawl"] and w.left in rules.rooms and w.right in rules.rooms:
-				rules.ways.append([w.left, w.right, o.get("lock", o.get("panel", o.get("hole", "")))])
+			if o.kind != "window" and o.kind != "gap" and w.left in rules.rooms and w.right in rules.rooms:
+				rules.ways.append([w.left, w.right, o.get("lock", "")])
 	for s: Dictionary in plan.stairs:
 		if s.low[0] in rules.rooms and s.top[0] in rules.rooms:
 			rules.ways.append([s.low[0], s.top[0], ""])

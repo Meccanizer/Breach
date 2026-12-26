@@ -9,7 +9,7 @@ const PLAN := "res://../docs/maps/break_in.json"
 const THICK := {Kit.BRICK: 0.25, Kit.CONCRETE: 0.25, Kit.WOOD: 0.0625, Kit.DRYWALL: 0.125}
 const KINDS := {"brick": Kit.BRICK, "concrete": Kit.CONCRETE, "wood": Kit.WOOD, "drywall": Kit.DRYWALL, "glass": Kit.WOOD}
 const PLATE := 0.175 ## how thick a floor is between two storeys
-const GAP := 1.25 ## how much of a railing is broken out where one jumps off or climbs up
+const HIGH := 3.375 ## the walls of the ground floor
 const SUNSET := Color(1.0, 0.94, 0.82) ## the light behind an outer wall
 const FROM_ROOMS := Color(0.20, 0.20, 0.19) ## and behind an inner one
 const POST_OUT := 0.01 ## posts stand this much out of the walls
@@ -67,38 +67,30 @@ func _in_world(p: Vector2, y := 0.0) -> Vector3:
 	return Vector3(p.x, y, -p.y)
 
 
-## The room a place on a storey lies in, or "" outside. Rooms within rooms count first.
+## The room a place on a storey lies in, or "" outside.
 func _room_at(sheet: String, p: Vector2) -> String:
-	var found := ""
 	for id: String in rooms:
-		var room: Dictionary = rooms[id]
-		if room.sheet == sheet and Geometry2D.is_point_in_polygon(p, _corners(room)):
-			if room.has("within"):
-				return id
-			found = id
-	return found
+		if rooms[id].sheet == sheet and Geometry2D.is_point_in_polygon(p, _corners(rooms[id])):
+			return id
+	return ""
 
 
 # --- how it looks ---
 
 func _choose_looks() -> void:
+	# one picture reaches from the floor to the ceiling, so none begins anew above the doors
 	var paper_like := func(file: String, tint := Color.WHITE, called := "") -> Material:
-		return Surfaces.make(file, Vector2(4, 2.8), 0.85, 0.2, 1.0, tint, called)
+		return Surfaces.make(file, Vector2(4, HIGH), 0.85, 0.2, 1.0, tint, (called if called else file) + "_tall")
 	var painted := func(file: String) -> Material:
-		return Surfaces.make(file, Vector2(4, 2.8), 0.6, 0.35)
-	var facade := Surfaces.make("facade", Vector2(6, 3.05), 0.9, 0.15, 1.0, Color(0.74, 0.75, 0.77))
-	var ruined: Material = paper_like.call("stripped")
-	var hall: Material = painted.call("shop_wall")
-	var green_wall := Surfaces.make("white_wood", Vector2(2, 1), 0.5, 0.4)
+		return Surfaces.make(file, Vector2(4, HIGH), 0.6, 0.35, 1.0, Color.WHITE, file + "_tall")
+	var plain := Surfaces.make("wall", Vector2(8, HIGH), 0.6, 0.35, 1.0, Color.WHITE, "wall_tall")
 	look = {
-		out = facade, front = painted.call("stairs_wall"), tea = paper_like.call("paper_medallions"), kitchen = painted.call("kitchen_mint"),
-		ruin = ruined, walls = planks, hall = hall, back = wall, wash = Surfaces.make("bath_wall", Vector2(4, 2.8), 0.4, 0.45),
-		green = green_wall, boiler = clay, garage = hall, work = painted.call("kitchen_wall"), office = paper_like.call("paper_leaves"), east = wall,
-		guard = paper_like.call("paper_sprigs"), cold = Surfaces.make("bath_wall_warm", Vector2(4, 2.8), 0.4, 0.45), barn = planks, wood = planks,
-		booth = green_wall, hut = clay, gallery = hall, linen = paper, blue = paper_like.call("paper_sprigs", Color(0.88, 0.96, 1.0), "paper_sprigs_cool"),
-		dorm = paper_like.call("paper_stripes"), sewing = paper_like.call("paper_trellis"), broken = ruined, radio = paper_like.call("paper_circles"),
-		loft = planks, ward = green_wall, attic = planks, vault = clay, cellar = clay, roots = clay, crawl1 = stone, crawl2 = stone, bunker = stone,
-		earth = stone,
+		out = Surfaces.make("facade", Vector2(6, HIGH + PLATE), 0.9, 0.15, 1.0, Color(0.74, 0.75, 0.77), "facade_tall"),
+		hall = painted.call("stairs_wall"), living = paper_like.call("paper_medallions"), study = paper_like.call("paper_leaves"), bath = Surfaces.make("bath_wall", Vector2(4, HIGH), 0.4, 0.45, 1.0, Color.WHITE, "bath_wall_tall"),
+		dining = paper_like.call("paper_stripes"), kitchen = painted.call("kitchen_mint"), pantry = plain, stairs = plain, laundry = painted.call("kitchen_wall"), garage = painted.call("shop_wall"),
+		veranda = Surfaces.make("white_wood", Vector2(2, 1), 0.5, 0.4), parents = paper_like.call("paper_sprigs"), grandma = paper_like.call("paper_trellis"), guest = paper_like.call("paper_circles"),
+		children = paper_like.call("paper_sprigs", Color(0.88, 0.96, 1.0), "paper_sprigs_cool"), bath2 = Surfaces.make("bath_wall_warm", Vector2(4, HIGH), 0.4, 0.45, 1.0, Color.WHITE, "bath_wall_warm_tall"),
+		sitting = paper_like.call("wallpaper"), landing = plain, cellar = clay, store = clay, earth = stone,
 	}
 	look.merge({
 		small_tiles = Surfaces.make("small_tiles", Vector2(2, 2), 0.3, 0.5, 0.6), lino = Surfaces.make("lino", Vector2(4, 4), 0.35, 0.45, 0.6),
@@ -114,11 +106,11 @@ func _choose_looks() -> void:
 
 
 func _look_of(id: String) -> Material:
-	return look.out if id in ["", "yard", "court", "roofn", "roofe"] else look[id]
+	return look.out if id in ["", "yard", "balcony"] else look[id]
 
 
 func _is_outside(id: String) -> bool:
-	return id in ["yard", "court", "roofn", "roofe"]
+	return id in ["yard", "balcony", "earth"]
 
 
 func _core(material: int) -> Material:
@@ -143,7 +135,7 @@ func _plan_walls() -> void:
 		w.thick = THICK[w.material]
 		w.is_rail = one.get("rail", false)
 		w.is_fixed = w.right == "earth"
-		w.high = 0.875 if w.is_rail else _wall_top(w, one.low + one.high) - w.low
+		w.high = one.high if w.is_rail else _wall_top(w, one.low + one.high) - w.low
 		for o: Dictionary in one.openings:
 			w.openings.append(o.duplicate())
 		walls.append(w)
@@ -151,36 +143,15 @@ func _plan_walls() -> void:
 	_find_ends()
 
 
-## Where a wall ends below its ceiling. A floor above lies on the walls, everything else is cut to whole pieces.
+## Where a wall ends: a floor or a roof lies on it, in the cellar right on its top.
 func _wall_top(w: Wall, top: float) -> float:
-	if "loft" in [w.left, w.right] and (w.left in ["dorm", "ward", "sewing"] or w.right in ["dorm", "ward", "sewing"]):
-		return w.low + 2.9375 # from the hayloft's floor to the ceiling of the higher room beside it
-	if w.sheet == "upper" and top > 5.0 and w.left != "loft" and w.right != "loft" or w.sheet == "ground" and top < 3.0 and absf(top - 2.75) < 0.1:
-		return (5.6 if w.sheet == "upper" else 2.8) - PLATE
-	if w.sheet == "ground" and absf(top - 2.5) < 0.01:
-		return 2.375
-	return w.low + floorf((top - w.low) / 0.125 + 0.001) * 0.125
+	return top if w.sheet == "cellar" else top - PLATE
 
 
-## Openings that the plan only tells by its stairs and drops: gaps in railings, and doorways through cellar walls.
+## Gaps in railings, which the plan only tells by its stairs.
 func _cut_ways() -> void:
-	for drop: Dictionary in plan.drops:
-		if not drop.has("wide"):
-			var at := _point(drop.stand)
-			var ahead := (_point(drop.to[1]) - at).normalized()
-			_cut_railing(at - ahead * 0.5, at + ahead * 2.0)
 	for s: Dictionary in plan.stairs:
-		var f := _flight_of(s)
-		if s.get("climb", false):
-			if s.top[0] in ["roofn", "roofe", "gallery"]:
-				_cut_nearest_railing(_top_of_climb(s))
-		else:
-			_open_to_stair(f)
-		if s.low[0] != "yard" and s.top[0] == "yard":
-			for w in walls:
-				var hit: Variant = Geometry2D.segment_intersects_segment(f.low, f.low - f.way * 1.0, w.a, w.b) if w.is_fixed and w.sheet == rooms[s.low[0]].sheet else null
-				if hit:
-					w.openings.append({n = -1, kind = "passage", at = w.a.distance_to(hit), wide = f.wide, bottom = w.low, high = 2.125})
+		_open_to_stair(_flight_of(s))
 
 
 ## Where a stair passes a railing at its upper end, the railing is open, and a landing reaches from its last step to there.
@@ -204,32 +175,6 @@ func _open_to_stair(f: Dictionary) -> void:
 			var ahead := func(i: int) -> Vector2: return hits[i] if (hits[i] - corners[i]).dot(f.way) > 0.02 else corners[i] + f.way * 0.02
 			_landings.append({outline = PackedVector2Array([corners[0], corners[1], ahead.call(1), ahead.call(0)]), z = f.z1})
 		return
-
-
-## Where one stands before the last jump up to a roof.
-func _top_of_climb(s: Dictionary) -> Vector2:
-	return _point(s.at) + (Vector2(-0.18 * s.size[0], 0) if s.has("sometimes") else Vector2(0, s.size[1] / 3.0))
-
-
-func _cut_nearest_railing(p: Vector2) -> void:
-	var best: Wall = null
-	var near := INF
-	for w in walls:
-		var far := p.distance_to(Geometry2D.get_closest_point_to_segment(p, w.a, w.b)) if w.is_rail else INF
-		if far < near:
-			near = far
-			best = w
-	var at := clampf((p - best.a).dot(best.way), GAP / 2 + 0.1, best.long - GAP / 2 - 0.1)
-	best.openings.append({n = -1, kind = "gap", at = at, wide = GAP, bottom = best.low, high = best.high})
-
-
-func _cut_railing(from: Vector2, to: Vector2) -> void:
-	for w in walls:
-		var hit: Variant = Geometry2D.segment_intersects_segment(from, to, w.a, w.b) if w.is_rail else null
-		if hit:
-			w.openings.append({n = -1, kind = "gap", at = clampf(w.a.distance_to(hit), GAP / 2 + 0.2, w.long - GAP / 2 - 0.2), wide = GAP, bottom = w.low, high = w.high})
-			return
-	push_error("no railing between %s and %s" % [from, to])
 
 
 ## A straight stair: {low, top: the ends of its middle line, way: up, wide, long, z0, z1}.
@@ -311,7 +256,7 @@ func _fit_openings(w: Wall, unit: float) -> void:
 		o.from = from
 		o.wide = wide
 		o.low = snappedf(o.bottom - w.low, unit)
-		o.top = minf({"door": o.low + 2.125, "glass door": o.low + 2.125, "double door": o.low + (2.125 if o.wide < 2.1 else 2.25), "passage": o.low + 2.25, "gap": w.high}
+		o.top = minf({"door": o.low + 2.125, "glass door": o.low + 2.125, "double glass door": o.low + 2.125, "double door": o.low + (2.125 if o.wide < 2.1 else 2.25), "passage": o.low + 2.5, "gap": w.high}
 				.get(o.kind, o.low + maxf(unit, snappedf(o.high, unit))), w.high)
 		done = from + wide
 
@@ -493,6 +438,8 @@ func _fixed_wall(w: Wall) -> void:
 		_prism(w.name, _outline(w, done, w.from + o.from), w.low, w.low + w.high, w.sheet, stone)
 		if o.top < w.high - 0.01:
 			_prism(w.name + "Above", _outline(w, w.from + o.from, w.from + o.from + o.wide), w.low + o.top, w.low + w.high, w.sheet, stone)
+		if o.n >= 0:
+			_fill(w, _kind(w.material, w.thick, stone, stone, FROM_ROOMS), _in_world(w.at(w.from, w.thick / 2), w.low), _in_world(w.way), Vector3(-w.way.y, 0, -w.way.x), o)
 		done = w.from + o.from + o.wide
 	if w.to - done > 0.01:
 		_prism(w.name, _outline(w, done, w.to), w.low, w.low + w.high, w.sheet, stone)
@@ -541,39 +488,24 @@ func _fill(w: Wall, kind: Dictionary, start: Vector3, along: Vector3, front: Vec
 	if o.n >= 0:
 		var middle := w.at(w.from + o.from + o.wide / 2)
 		open_at[int(o.n)] = {kind = o.kind, at = _in_world(middle, w.low + o.low), way = front, rooms = [w.left, w.right], wide = o.wide, high = o.top - o.low,
-				key = o.get("lock", o.get("panel", o.get("hole", "")))}
+				key = o.get("lock", "")}
 	match o.kind:
-		"door", "glass door", "double door":
+		"door", "glass door", "double door", "double glass door":
 			_doors(w, kind, start, along, front, o)
 		"window":
 			o.across = maxi(1, roundi(o.wide / 0.7))
 			_glaze(name + tag, kind, start, along, front, o)
 		"passage":
-			if o.has("panel"):
-				_plug(name + "Boarded" + tag, _kind(Kit.WOOD, 0.0625, planks, planks, kind.behind), start - front * (kind.thickness / 2 - 0.03), along, front, o, {"out": o.panel})
 			_put_shape(name + "Lining", _lining(o.wide, o.top - o.low, kind.thickness), frame_face, _opening(start, along, front, o))
-		"soft":
-			_plug(name + "Soft" + tag, _kind(Kit.WOOD, 0.0625, planks, planks, kind.behind), start - front * (kind.thickness / 2 - 0.03), along, front, o, {})
-		"crawl", "loophole":
-			if o.has("hole"):
-				_plug(name + "Plug" + tag, kind, start, along, front, o, {"out": o.hole})
-
-
-## A piece of wall in an opening. gone: in which rounds it isn't there, see break_in_round.gd.
-func _plug(name: String, kind: Dictionary, start: Vector3, along: Vector3, front: Vector3, o: Dictionary, gone: Dictionary) -> void:
-	var panel := _panel(kind, start, along, front, o.from, o.from + o.wide, o.low, o.top)
-	if gone:
-		panel.set_meta("gone", gone)
-		panel.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC # what may be missing stays out of the baked light
-	_put(name, panel)
 
 
 func _doors(w: Wall, kind: Dictionary, start: Vector3, along: Vector3, front: Vector3, o: Dictionary) -> void:
 	var tall: float = o.top - o.low
 	var foot: Vector3 = start + Vector3.UP * o.low
 	var low_is_left := along.dot(Vector3.UP.cross(front)) > 0
-	var pair: bool = o.kind == "double door"
-	var gate: bool = pair and o.wide > 2.1
+	var pair: bool = o.kind in ["double door", "double glass door"]
+	var glazed: bool = "glass" in o.kind
+	var gate: bool = pair and o.wide > 2.1 and (_is_outside(w.left) or _is_outside(w.right))
 	var wide: float = o.wide / 2 if pair else o.wide
 	var skin: Material = look.gate if gate and w.left == "garage" else planks if gate else look.gray_door if _is_outside(w.left) or _is_outside(w.right) else panel_door if w.material == Kit.WOOD else leaf_face
 	var leaf := _kind(Kit.WOOD, LEAF, skin, planks, kind.behind, skin)
@@ -582,13 +514,13 @@ func _doors(w: Wall, kind: Dictionary, start: Vector3, along: Vector3, front: Ve
 		var at_start := i == 0
 		var hinge := 1 if at_start == low_is_left else 2
 		var door: BreakablePanel
-		if o.kind == "glass door":
+		if glazed:
 			door = Kit.glass_door(foot + along * (from if low_is_left else from + wide) - front * 0.02, front, hinge)
 		else:
 			door = _panel(leaf, foot, along, front, from, from + wide, 0, snappedf(tall, 0.0625))
 			door.hinge = hinge
 		door.texture_offset = Vector2.ZERO
-		door.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC if o.kind != "glass door" else door.gi_mode
+		door.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC if not glazed else door.gi_mode
 		if o.has("lock"):
 			door.set_meta("lock", o.lock)
 		_put(w.name + "Door", door)

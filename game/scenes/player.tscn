@@ -1,57 +1,63 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/player.gd" id="1_y4r1p"]
-[ext_resource type="Script" path="res://scripts/rifle.gd" id="2_d2wvv"]
-[ext_resource type="Resource" path="res://data/rifle.tres" id="3_3v2ag"]
-[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="4_jej6c"]
-[ext_resource type="Resource" path="res://data/smg.tres" id="5_f1ej7"]
-[ext_resource type="Resource" path="res://data/sniper.tres" id="6_oprun"]
-[ext_resource type="Resource" path="res://data/shotgun.tres" id="7_a8ls1"]
-[ext_resource type="Script" path="res://scripts/gun_flash.gd" id="8_qfm1y"]
-[ext_resource type="Script" path="res://scripts/flashlight.gd" id="9_fulsm"]
-[ext_resource type="Script" path="res://scripts/gun_model.gd" id="10_4r5pv"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="1_d2wvv"]
+[ext_resource type="Script" path="res://scripts/rifle.gd" id="2_3v2ag"]
+[ext_resource type="Resource" path="res://data/rifle.tres" id="3_jej6c"]
+[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="4_f1ej7"]
+[ext_resource type="Resource" path="res://data/smg.tres" id="5_oprun"]
+[ext_resource type="Resource" path="res://data/sniper.tres" id="6_a8ls1"]
+[ext_resource type="Resource" path="res://data/shotgun.tres" id="7_qfm1y"]
+[ext_resource type="Script" path="res://scripts/gun_flash.gd" id="8_fulsm"]
+[ext_resource type="Script" path="res://scripts/flashlight.gd" id="9_4r5pv"]
+[ext_resource type="Script" path="res://scripts/gun_model.gd" id="10_60mlk"]
+[ext_resource type="Script" path="res://scripts/charge_hands.gd" id="11_i4ail"]
 
-[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_60mlk"]
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_a38lo"]
 resource_local_to_scene = true
 radius = 0.3
 height = 1.8
 
-[node name="Player" type="CharacterBody3D" unique_id=1618101875]
-script = ExtResource("1_y4r1p")
+[node name="Player" type="CharacterBody3D" unique_id=1816611671]
+script = ExtResource("1_d2wvv")
 
-[node name="Shape" type="CollisionShape3D" parent="." unique_id=2034840973]
+[node name="Shape" type="CollisionShape3D" parent="." unique_id=749572571]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-shape = SubResource("CapsuleShape3D_60mlk")
+shape = SubResource("CapsuleShape3D_a38lo")
 
-[node name="Camera" type="Camera3D" parent="." unique_id=726848152]
+[node name="Camera" type="Camera3D" parent="." unique_id=650249954]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 keep_aspect = 0
 fov = 90.0
 near = 0.03
 
-[node name="Rifle" type="Node3D" parent="Camera" unique_id=2134607606 node_paths=PackedStringArray("camera", "muzzle", "torch", "model", "shooter")]
+[node name="Rifle" type="Node3D" parent="Camera" unique_id=1642443206 node_paths=PackedStringArray("camera", "muzzle", "torch", "model", "shooter")]
 transform = Transform3D(0.9989638, 0.035957087, 0.027901059, -0.034873772, 0.99865425, -0.03838781, -0.029243825, 0.037375014, 0.99887335, 0.075, -0.22, -0.48)
-script = ExtResource("2_d2wvv")
-stats = ExtResource("3_3v2ag")
-guns = Array[ExtResource("4_jej6c")]([ExtResource("5_f1ej7"), ExtResource("3_3v2ag"), ExtResource("6_oprun"), ExtResource("7_a8ls1")])
+script = ExtResource("2_3v2ag")
+stats = ExtResource("3_jej6c")
+guns = Array[ExtResource("4_f1ej7")]([ExtResource("5_oprun"), ExtResource("3_jej6c"), ExtResource("6_a8ls1"), ExtResource("7_qfm1y")])
 camera = NodePath("..")
 muzzle = NodePath("Muzzle")
 torch = NodePath("Torch")
 model = NodePath("Model")
 shooter = NodePath("../..")
 
-[node name="Muzzle" type="Node3D" parent="Camera/Rifle" unique_id=98001003]
+[node name="Muzzle" type="Node3D" parent="Camera/Rifle" unique_id=897110305]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.66)
 
-[node name="GunFlash" type="Node3D" parent="Camera/Rifle/Muzzle" unique_id=51365333]
-script = ExtResource("8_qfm1y")
+[node name="GunFlash" type="Node3D" parent="Camera/Rifle/Muzzle" unique_id=51469362]
+script = ExtResource("8_fulsm")
 
-[node name="Torch" type="Node3D" parent="Camera/Rifle" unique_id=699046855]
+[node name="Torch" type="Node3D" parent="Camera/Rifle" unique_id=230749916]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0355, 0.012, -0.464)
 
-[node name="Flashlight" type="SpotLight3D" parent="Camera/Rifle/Torch" unique_id=778927247]
+[node name="Flashlight" type="SpotLight3D" parent="Camera/Rifle/Torch" unique_id=127546884]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.03)
-script = ExtResource("9_fulsm")
+script = ExtResource("9_4r5pv")
 
-[node name="Model" type="Node3D" parent="Camera/Rifle" unique_id=562171306]
-script = ExtResource("10_4r5pv")
+[node name="Model" type="Node3D" parent="Camera/Rifle" unique_id=463985411]
+script = ExtResource("10_60mlk")
+
+[node name="ChargeHands" type="Node3D" parent="Camera" unique_id=1003206694 node_paths=PackedStringArray("player", "rifle")]
+script = ExtResource("11_i4ail")
+player = NodePath("../..")
+rifle = NodePath("../Rifle")

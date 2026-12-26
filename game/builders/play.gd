@@ -59,6 +59,7 @@ func build() -> Node:
 	props.particles = particles
 	props.debris = debris
 	things.props = props
+	doors.props = props
 	root.add_child(props)
 	var windows := Windows.new()
 	windows.name = "Windows"

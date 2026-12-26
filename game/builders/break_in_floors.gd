@@ -8,7 +8,8 @@ const RUNG := 0.125 ## how finely the edges of floors stop bullets
 const RIM := 0.45 ## of an upper floor, which holds when the middle breaks
 const FENCE := 2.5
 const SKY_HIGH := 14.0 ## how high the world's border reaches
-const STEP_WIDE := 0.2 ## of the steps down into the boiler house
+const EAVES := 0.45 ## how far the roof reaches over the walls
+const EARTH := 0.6 ## how thick the earth around the cellar is
 
 var _floors := {} ## by [top, thickness]: outlines without dents
 var _wells: Array[Dictionary] = [] ## holes in floors: {outline, low, high}: cuts every floor between these heights
@@ -25,35 +26,22 @@ func _all_floors() -> void:
 		match room.sheet:
 			"cellar":
 				_floor(id, outline, room.z, 0.3, stone, null)
-				_floor(id + "Ceiling", _grown(outline, -0.126), -0.2, -0.2 - _ceiling(id), null, _look_of(id) if id != "bunker" else stone)
 			"ground":
-				if room.has("within"):
-					_floor(id + "Roof", _grown(outline, 0.08), room.z + _ceiling_high(id) + 0.06, 0.06, planks if id == "booth" else look.felt, planks)
-				else:
-					_floor(id, outline, room.z, 0.2, _floor_look(id), stone)
+				_floor(id, outline, room.z, 0.2, _floor_look(id), boards)
 			"upper":
-				if room.has("within"):
-					_floor(id + "Roof", outline, room.z + 2.375 + 0.05, 0.05, planks, planks)
-				else:
-					var thick := 0.125 if id == "loft" else PLATE
-					_floor(id, outline, room.z, thick, _floor_look(id), boards if id != "loft" else planks, id not in ["gallery", "roofn", "roofe", "loft"])
-	# above the rooms that have no other over them
-	for one: Array in [["hall", 5.6, PLATE, false], ["linen", 5.6, PLATE, false], ["blue", 5.6, PLATE, true], ["broken", 5.6, PLATE, false], ["radio", 5.6, PLATE, true],
-			["dorm", 5.6, PLATE, false], ["sewing", 5.6, PLATE, false], ["garage", 3.55, PLATE, false], ["boiler", 3.8, PLATE, false], ["work", 2.8, PLATE, false],
-			["green", 3.3, PLATE, false], ["barn", 5.3, PLATE, false], ["wood", 2.5, 0.125, false], ["attic", 7.9, PLATE, false]]:
-		var under: String = one[0]
-		_floor(under + "Roof", _corners(rooms[under]), one[1], one[2], planks if under in ["dorm", "sewing"] else look.felt, planks if under in ["barn", "wood", "attic"] else boards, one[3])
+				_floor(id, outline, room.z, PLATE, _floor_look(id), boards, id not in ["landing", "balcony"])
+				if not room.has("outside"):
+					_floor(id + "Roof", outline, room.z + room.high, PLATE, look.felt, boards)
+	for id: String in ["pantry", "laundry", "garage"]: # no other room lies over them
+		_floor(id + "Roof", _corners(rooms[id]), rooms[id].high, PLATE, look.felt, boards)
+	_floor("BayRoof", _bay(), rooms.living.high, PLATE, look.felt, boards)
 	_outer_edges()
 	for s: Dictionary in plan.stairs:
-		if s.get("climb", false):
-			continue
-		if s.get("ramp", false):
-			_slope(s)
-		else:
-			_flight(s)
+		_flight(s)
 	_lay_landings()
-	_steps_at_ways()
 	_shafts()
+	_earth()
+	_roof()
 	root.set_meta("stairs", _stairs_to_walk())
 	_feel_floors()
 	_border()
@@ -61,23 +49,27 @@ func _all_floors() -> void:
 
 
 func _floor_look(id: String) -> Material:
-	return {front = tiles, tea = look.parquet, kitchen = look.lino, ruin = stone, walls = planks, hall = look.parquet, back = look.lino, wash = look.small_tiles,
-			green = stone, court = look.asphalt, boiler = stone, garage = stone, work = stone, office = look.parquet, east = look.lino, guard = look.red_boards,
-			cold = look.small_tiles, barn = stone, wood = stone, gallery = look.red_boards, linen = look.red_boards, blue = look.parquet, dorm = look.red_boards,
-			sewing = look.red_boards, broken = stone, radio = look.lino, loft = planks, roofn = look.felt, roofe = look.felt}[id]
+	return {hall = tiles, living = look.parquet, study = look.parquet, bath = look.small_tiles, dining = look.parquet, kitchen = look.lino, pantry = stone, stairs = look.red_boards, laundry = look.small_tiles,
+			garage = stone, veranda = look.red_boards, parents = look.red_boards, grandma = look.red_boards, guest = look.parquet, children = look.red_boards, bath2 = look.small_tiles, sitting = look.parquet,
+			landing = look.red_boards, balcony = look.felt}[id]
+
+
+## The corners of the living room's bay, which has a roof of its own.
+func _bay() -> PackedVector2Array:
+	return _corners(rooms.living).slice(1, 5)
 
 
 ## How high the walls of a room are, from its own floor.
 func _ceiling_high(id: String) -> float:
 	for w in walls:
-		if w.left == id:
+		if w.left == id and not w.is_rail:
 			return w.high
-	return rooms[id].high
+	return rooms[id].high - PLATE
 
 
 ## The height of a cellar's ceiling.
 func _ceiling(id: String) -> float:
-	return rooms[id].z + floorf(rooms[id].high / 0.125 + 0.001) * 0.125
+	return rooms[id].z + rooms[id].high
 
 
 func _grown(outline: PackedVector2Array, by: float) -> PackedVector2Array:
@@ -96,20 +88,10 @@ func _square(middle: Vector2, size: Vector2, turn := 0.0) -> PackedVector2Array:
 func _find_wells() -> void:
 	for s: Dictionary in plan.stairs:
 		var f := _flight_of(s)
-		if s.get("ramp", false) or s.top[0] == "roofe" or s.top[0] == "roofn":
+		if s.top[0] == "balcony":
 			continue
 		var outline := _square(_point(s.at), Vector2(f.long, f.wide), f.way.angle())
-		if s.get("climb", false): # one has to stand up on the last pieces
-			outline = _square(_point(s.at) + Vector2(0, 0.3), _point(s.size) + Vector2(0.15, 0.1))
 		_wells.append({outline = outline, low = f.z0 + 0.1, high = f.z1 + 0.05})
-		if f.z0 < -1.0: # low ceilings end a little earlier, so that nobody knocks their head
-			_wells.append({outline = _square(f.low - f.way * 0.2, Vector2(0.5, f.wide), f.way.angle()), low = f.z0 + 0.1, high = -0.21})
-	for drop: Dictionary in plan.drops:
-		if drop.has("wide"):
-			var z: float = rooms[drop.from].z
-			_wells.append({outline = _square(_point(drop.at), Vector2.ONE * drop.wide), low = z - 0.4, high = z + 0.05})
-			if z <= 0: # down through the cellar's ceiling too
-				_wells[-1].low = -1.0
 
 
 ## What is left of an outline without dents on one side of a line. way: along the line; the left side stays.
@@ -293,7 +275,7 @@ func _outer_edges() -> void:
 		if w.is_fixed or w.is_rail or not (_is_outside(w.left) or _is_outside(w.right)):
 			continue
 		var top := w.low + w.high
-		var high := PLATE if absf(top + PLATE - 2.8) < 0.01 or absf(top + PLATE - 5.6) < 0.01 or top > 3 else 0.125
+		var high := PLATE
 		var out := w.thick / 2 + 0.015
 		var side := -1.0 if _is_outside(w.right) else 1.0
 		var from := w.at(0, side * w.thick / 2 - side * w.thick / 2)
@@ -380,7 +362,7 @@ func _flight(s: Dictionary) -> void:
 	body.name = "Steps"
 	body.add_to_group("turned", true)
 	holder.add_child(body)
-	var skin: Material = iron if steel else planks if s.top[0] in ["gallery", "loft", "attic"] else stone
+	var skin: Material = iron if steel else stone if f.z0 < 0 else planks
 	var shape := Shape.new()
 	for i in count - 1:
 		var top := high * (i + 1)
@@ -409,8 +391,6 @@ func _flight(s: Dictionary) -> void:
 func _stairs_to_walk() -> Array:
 	var all := []
 	for s: Dictionary in plan.stairs:
-		if s.get("climb", false):
-			continue
 		var f := _flight_of(s)
 		var beyond: Vector2 = f.top + f.way * (1.3 if s.name.begins_with("Steel") else 0.35)
 		all.append({name = s.name, low = _point(s.low[1]), way = [_in_world(_point(s.low[1]), f.z0), _in_world(f.low - f.way * 0.2, f.z0), _in_world((f.low + f.top) / 2, (f.z0 + f.z1) / 2), _in_world(beyond, f.z1),
@@ -424,98 +404,114 @@ func _lay_landings() -> void:
 		_prism("Landing", one.outline, one.z - 0.12, one.z, "ground", planks)
 
 
-## Rubble that somebody could walk up, with single bricks on it.
-func _slope(s: Dictionary) -> void:
-	var f := _flight_of(s)
-	var body := StaticBody3D.new()
-	body.name = "Slope"
-	body.transform = Transform3D(Basis(Vector3.UP, f.way.angle()), _in_world(f.low, f.z0))
-	_put(s.name.to_pascal_case(), body)
-	var half: float = f.wide / 2
-	var top := Vector3(f.long + 0.15, f.z1 - f.z0, 0)
-	var shape := Shape.new()
-	var edge := Vector3(f.long - 0.06, top.y * (f.long - 0.06) / top.x, 0) # outside the wall
-	var points := PackedVector3Array()
-	var lip := PackedVector3Array() # lies on the wall below the hole
-	for side: float in [-1, 1]:
-		points.append_array([Vector3(0, 0, half * side * 1.15), edge + Vector3(0, 0, half * side), Vector3(f.long - 0.1, 0, half * side * 1.2)])
-		lip.append_array([edge + Vector3(0, 0, half * side), top + Vector3(0, 0, half * side), top + Vector3(0, -0.08, half * side), edge + Vector3(0, -0.06, half * side)])
-	_add_hull(body, points)
-	_add_hull(body, lip)
-	shape.quad(points[3], points[0], points[1], points[4])
-	shape.quad(points[3], points[4], points[5], points[5])
-	shape.quad(points[2], points[1], points[0], points[0])
-	shape.quad(lip[4], lip[0], lip[1], lip[5])
-	var dice := RandomNumberGenerator.new()
-	dice.seed = 5
-	for i in 46:
-		var along := dice.randf_range(0.03, 0.97)
-		var size := Vector3(0.12, 0.05, 0.06) * dice.randf_range(0.8, 1.6)
-		var turned := Basis.from_euler(Vector3(dice.randf_range(-0.3, 0.3), dice.randf() * TAU, atan2(top.y, top.x) + dice.randf_range(-0.2, 0.2)))
-		shape.box(-size, size, Transform3D(turned, Vector3(top.x * along, top.y * along - 0.02, dice.randf_range(-half, half) * 0.95)))
-	var mesh := _mesh_node(shape.mesh(), clay)
-	mesh.name = "Mesh"
-	body.add_child(mesh)
-	# bullets feel it as flat blocks under its slope
-	var feels := []
-	var parts := 14
-	for i in parts:
-		var from := top.x * i / parts
-		var high := top.y * (i + 0.5) / parts
-		feels.append([body.transform * Transform3D(Basis(), Vector3(from + top.x / parts / 2, high / 2, 0)), Vector3(top.x / parts, high, f.wide)])
-	body.add_to_group("turned", true)
-	body.set_meta("feels", feels[0])
-	body.set_meta("feels_too", feels.slice(1))
+## Where the way from the steps outside meets the cellar's wall.
+func _foot_of_shaft(f: Dictionary) -> Vector2:
+	for w in walls:
+		var hit: Variant = Geometry2D.segment_intersects_segment(f.low, f.low - f.way * 3.0, w.a, w.b) if w.is_fixed and w.sheet == "cellar" else null
+		if hit:
+			return hit
+	push_error("the steps outside lead nowhere")
+	return f.low
 
 
-## The boiler house lies 75 cm lower than everything around it and the hayloft 30 cm lower than the dormitory: steps behind
-## each way that leads down.
-func _steps_at_ways() -> void:
-	for n: int in open_at:
-		var o: Dictionary = open_at[n]
-		if o.kind in ["loophole", "window"]:
-			continue
-		for i in 2:
-			var z: float = rooms[o.rooms[i]].z if rooms.has(o.rooms[i]) else 0.0
-			if o.at.y - z > Player.STEP:
-				_steps(o.at, o.way if i == 0 else -o.way, o.wide, o.at.y - z)
-
-
-func _steps(at: Vector3, into: Vector3, wide: float, rise: float) -> void:
-	var way := Vector2(into.x, -into.z)
-	var foot := Vector2(at.x, -at.z) + way * 0.125
-	var z := at.y - rise
-	var count := ceili(rise / RISER - 0.001)
-	var high := rise / count
-	for i in range(1, count):
-		_prism("Step", _square(foot + way * STEP_WIDE * (i - 0.5), Vector2(STEP_WIDE, wide), way.angle()), z, z + high * (count - i), "ground", stone)
-	var slide := StaticBody3D.new() # feet glide on it
-	slide.transform = Transform3D(Basis(Vector3.UP, way.angle()), _in_world(foot, z))
-	_put("StepSlope", slide)
-	var wedge := PackedVector3Array()
-	for side: float in [-wide / 2, wide / 2]:
-		for point: Vector2 in [Vector2(0, rise + 0.004), Vector2(STEP_WIDE * count, 0.004), Vector2(0, rise - high)]:
-			wedge.append(Vector3(point.x, point.y, side))
-	_add_hull(slide, wedge)
-
-
-## Walls of earth beside the stairs that lead down from the open.
+## Walls of earth beside the stairs that lead down from the open. They reach into the cellar's wall and under the lawn.
 func _shafts() -> void:
 	for s: Dictionary in plan.stairs:
 		if s.top[0] != "yard" or s.low[0] == "yard":
 			continue
 		var f := _flight_of(s)
-		var foot: Vector2 = f.low - f.way * 0.5
-		for w in walls: # as far as the house
-			var hit: Variant = Geometry2D.segment_intersects_segment(f.low, foot, w.a, w.b) if w.is_fixed else null
-			if hit:
-				foot = hit
+		var foot := _foot_of_shaft(f)
 		var long: float = foot.distance_to(f.top)
 		for side: float in [-1, 1]:
-			_prism("Shaft", _square((foot + f.top) / 2 + f.way.orthogonal() * side * (f.wide / 2 + 0.1), Vector2(long, 0.2), f.way.angle()), f.z0, -0.01, "cellar", stone)
-		_prism("Shaft", _square(f.top + f.way * 0.1, Vector2(0.2, f.wide), f.way.angle()), f.z0, -0.01, "cellar", stone)
-		var bottom: Array[PackedVector2Array] = [_square((foot + f.top) / 2, Vector2(long, f.wide), f.way.angle())]
-		_plate("ShaftFloor", bottom, f.z0, 0.3, stone, null)
+			_prism("Shaft", _square((foot + f.top) / 2 + f.way * 0.1 + f.way.orthogonal() * side * (f.wide / 2 + 0.15), Vector2(long + 0.2, 0.3), f.way.angle()), f.z0 - 0.3, -0.01, "cellar", look.lawn)
+		_prism("Shaft", _square(f.top + f.way * 0.15, Vector2(0.3, f.wide + 0.6), f.way.angle()), f.z0 - 0.3, -0.01, "cellar", look.lawn)
+		var bottom: Array[PackedVector2Array] = [_square((foot + f.top) / 2 - f.way * 0.1, Vector2(long + 0.2, f.wide + 0.2), f.way.angle())] # a little under the cellar's floor, whose edge is askew
+		_plate("ShaftFloor", bottom, f.z0 - 0.004, 0.3, stone, null)
+
+
+## The earth around the cellar, from below its floor up to the lawn. Without it one saw the fence and the sky through every seam
+## between the cellar's walls and the floor above: the lawn is a thin plate that nobody sees from below.
+func _earth() -> void:
+	for w in walls:
+		if w.right != "earth":
+			continue
+		var outside := w.thick / 2 - 0.02 # it reaches a little into the wall
+		var parts := [[-EARTH, w.long + EARTH]]
+		for o: Dictionary in w.openings: # there the shaft goes on
+			var wide: float = o.wide
+			for s: Dictionary in plan.stairs:
+				if s.top[0] == "yard" and s.low[0] == w.left:
+					wide = _flight_of(s).wide + 0.3
+			var at: float = w.from + o.from + o.wide / 2
+			parts = [[-EARTH, at - wide / 2], [at + wide / 2, w.long + EARTH]]
+		for part: Array in parts:
+			_prism("Earth", PackedVector2Array([w.at(part[0], -outside - EARTH), w.at(part[1], -outside - EARTH), w.at(part[1], -outside), w.at(part[0], -outside)]), w.low - 0.3, -0.02, "cellar", stone)
+
+
+## A slanted roof with a flat top over the upper floor. Nobody gets there; its bottom closes it.
+func _roof() -> void:
+	var outline := PackedVector2Array()
+	for id: String in rooms:
+		if rooms[id].sheet == "upper" and not rooms[id].has("outside"):
+			if outline.is_empty():
+				outline = _corners(rooms[id])
+				continue
+			var next := Geometry2D.merge_polygons(outline, _corners(rooms[id]))
+			next.sort_custom(func(p: PackedVector2Array, q: PackedVector2Array) -> bool: return _size_of(p) > _size_of(q))
+			outline = next[0]
+	outline = _to_left(outline)
+	for i in range(outline.size() - 1, -1, -1): # only where it really bends
+		var p := outline[i]
+		var q := outline[(i + 1) % outline.size()]
+		var before := outline[i - 1]
+		if absf((p - before).normalized().cross((q - p).normalized())) < 0.03:
+			outline.remove_at(i)
+	var low: float = rooms.landing.z + rooms.landing.high + 0.02
+	var high := low + 1.7
+	var eaves := _moved(outline, EAVES)
+	var top := _moved(outline, -2.2)
+	var tin := Surfaces.make("metal", Vector2(1, 1), 0.6, 0.4, 1.0, Color(0.62, 0.36, 0.30), "roof_tin")
+	var slope := Shape.new()
+	var under := Shape.new()
+	var body := StaticBody3D.new()
+	body.add_to_group("turned", true)
+	_put("Roof", body)
+	for i in outline.size():
+		var j := (i + 1) % outline.size()
+		slope.quad(_in_world(eaves[i], low), _in_world(top[i], high), _in_world(top[j], high), _in_world(eaves[j], low))
+		slope.quad(_in_world(eaves[i], low - 0.12), _in_world(eaves[i], low), _in_world(eaves[j], low), _in_world(eaves[j], low - 0.12))
+		under.quad(_in_world(outline[i], low - 0.12), _in_world(eaves[i], low - 0.12), _in_world(eaves[j], low - 0.12), _in_world(outline[j], low - 0.12))
+		var hull := PackedVector3Array()
+		for p: Vector2 in [eaves[i], eaves[j]]:
+			hull.append(_in_world(p, low - 0.12))
+			hull.append(_in_world(p, low))
+		for p: Vector2 in [top[i], top[j]]:
+			hull.append(_in_world(p, low))
+			hull.append(_in_world(p, high))
+		_add_hull(body, hull)
+	var lid := Shape.new()
+	for piece in Geometry2D.decompose_polygon_in_convex(top):
+		_to_left(piece)
+		for i in range(1, piece.size() - 1):
+			_triangle(lid, _in_world(piece[0], high), _in_world(piece[i + 1], high), _in_world(piece[i], high))
+	for one: Array in [["Slopes", slope, tin], ["Eaves", under, planks], ["Lid", lid, look.felt]]:
+		var mesh := _mesh_node(one[1].mesh(), one[2])
+		mesh.name = one[0]
+		body.add_child(mesh)
+	body.set_meta("feels", [Transform3D(Basis(), _in_world(_middle(outline), low + 0.8)), Vector3(12, 1.4, 6)])
+
+
+## An outline whose sides all move out by the same way; every corner stays a corner.
+func _moved(outline: PackedVector2Array, by: float) -> PackedVector2Array:
+	var new := PackedVector2Array()
+	var count := outline.size()
+	for i in count:
+		var into := (outline[i] - outline[i - 1]).normalized()
+		var on := (outline[(i + 1) % count] - outline[i]).normalized()
+		var a := Vector2(into.y, -into.x) * by
+		var b := Vector2(on.y, -on.x) * by
+		new.append(outline[i] + (a + b) / (1.0 + into.dot(on)))
+	return new
 
 
 # --- outside ---
@@ -528,14 +524,14 @@ func _yard_area() -> Rect2:
 func _ground() -> void:
 	var area := _yard_area()
 	var all: Array[PackedVector2Array] = [PackedVector2Array([area.position, Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)])]
-	all = _without(all, Geometry2D.offset_polygon(_corners(rooms.boiler), 0.13, Geometry2D.JOIN_MITER)[0])
 	for well in _wells:
 		if well.low <= -1.0 and well.high > 0:
 			all = _without(all, well.outline)
 	for s: Dictionary in plan.stairs: # the way from the outer steps to the cellar's wall
 		if s.top[0] == "yard" and s.low[0] != "yard":
 			var f := _flight_of(s)
-			all = _without(all, _square(f.low - f.way * 0.15, Vector2(0.35, f.wide), f.way.angle()))
+			var foot := _foot_of_shaft(f)
+			all = _without(all, _square((f.low + foot) / 2, Vector2(f.low.distance_to(foot), f.wide), f.way.angle()))
 	_plate("Ground", all, -0.01, 0.19, look.lawn, null)
 
 
@@ -549,8 +545,8 @@ func _border() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Border"
 	ring.add_child(body)
-	for box: Array in [[Vector3(low.x - 1, 0, -high.y), Vector3(low.x, SKY_HIGH, -low.y)], [Vector3(high.x, 0, -high.y), Vector3(high.x + 1, SKY_HIGH, -low.y)],
-			[Vector3(low.x - 1, 0, -low.y), Vector3(high.x + 1, SKY_HIGH, -low.y + 1)], [Vector3(low.x - 1, 0, -high.y - 1), Vector3(high.x + 1, SKY_HIGH, -high.y)]]:
+	for box: Array in [[Vector3(low.x - 1, -0.5, -high.y), Vector3(low.x, SKY_HIGH, -low.y)], [Vector3(high.x, -0.5, -high.y), Vector3(high.x + 1, SKY_HIGH, -low.y)],
+			[Vector3(low.x - 1, -0.5, -low.y), Vector3(high.x + 1, SKY_HIGH, -low.y + 1)], [Vector3(low.x - 1, -0.5, -high.y - 1), Vector3(high.x + 1, SKY_HIGH, -high.y)]]:
 		_add_box_shape(body, box[0], box[1])
 	var far := Shape.new()
 	for box: Array in [[-200, low.y, low.x, high.y], [high.x, low.y, 200, high.y], [-200, -200, 200, low.y], [-200, high.y, 200, 200]]:

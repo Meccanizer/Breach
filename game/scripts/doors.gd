@@ -17,6 +17,7 @@ const USABLE := 0.6 ## a door with a larger share of it gone can't be used
 
 @export var world: GameWorld
 @export var debris: Debris
+@export var props: Props ## where broken locks and boards fall down
 
 var _doors: Array[BreakablePanel] = []
 var _handles := {} # by door: its handles
@@ -24,6 +25,7 @@ var _frame: ArrayMesh # of every glass door
 var _leaf := BoxShape3D.new()
 var _pushed := {} # by door: what it shoved a moment ago
 var _barred := {} # those that are held up
+var _locks := {} # by door: the padlock on both of its sides
 
 
 func _ready() -> void:
@@ -34,6 +36,68 @@ func _ready() -> void:
 				_add_frame(panel)
 			_add_handles(panel)
 	world.pieces_broken.connect(_on_pieces_broken)
+	world.lock_broken.connect(_on_lock_broken)
+	world.board_broke.connect(_on_board_broke)
+	_bar_doors()
+
+
+## What was put up to hold a door shut names the door it belongs to; both leaves of a double door have the same name.
+func _bar_doors() -> void:
+	var bars := {}
+	for node: Node3D in world.find_children("*", "Node3D", true, false):
+		var name: String = node.get_meta("gone", {}).get("unless", "")
+		if name:
+			if not bars.has(name):
+				bars[name] = {"doors": [], "boards": [], "locks": []}
+			bars[name]["boards" if node is BreakablePanel else "locks"].append(node)
+	for door in _doors:
+		var bar: Dictionary = bars.get(door.get_meta("lock", ""), {})
+		if bar:
+			bar.doors.append(door)
+			_locks[door] = bar.locks
+	for bar: Dictionary in bars.values():
+		var middle := Vector3.ZERO
+		for lock: MeshInstance3D in bar.locks:
+			middle += lock.global_transform * _lock_middle(lock) / bar.locks.size()
+		if bar.doors:
+			world.bar_doors(bar.doors, bar.boards, not bar.locks.is_empty(), middle)
+
+
+## The padlock hangs at the bottom of its mesh; above it are the hasp and the links.
+func _lock_middle(lock: MeshInstance3D) -> Vector3:
+	var box := lock.get_aabb()
+	return Vector3(box.get_center().x, box.position.y + minf(0.035, box.size.y / 2), 0)
+
+
+func _on_lock_broken(door: BreakablePanel, _at: Vector3, way: Vector3) -> void:
+	for lock: MeshInstance3D in _locks.get(door, []):
+		if props:
+			props.toss_in(lock, lock.global_transform, way * randf_range(0.2, 0.8) + Vector3.UP * randf_range(0.3, 1.0) + lock.global_basis.z * 0.6, 0.4, "metal")
+		lock.get_parent().remove_child(lock)
+		lock.queue_free()
+	for one: BreakablePanel in _locks.keys():
+		if _locks[one] == _locks.get(door) and one != door:
+			_locks.erase(one)
+	_locks.erase(door)
+
+
+## It falls in two, where it was hit.
+func _on_board_broke(board: BreakablePanel, at: Vector3, way: Vector3) -> void:
+	if props == null:
+		return
+	var size := _size(board)
+	var cut := clampf((board.global_transform.affine_inverse() * at).x, size.x * 0.2, size.x * 0.8)
+	for part: Vector2 in [Vector2(0, cut), Vector2(cut, size.x)]:
+		var half := MeshInstance3D.new()
+		half.mesh = BoxMesh.new()
+		half.mesh.size = Vector3(part.y - part.x - 0.02, size.y, board.thickness)
+		half.material_override = board.edge if board.edge else board.face
+		var middle := Vector3((part.x + part.y) / 2, size.y / 2, -board.thickness / 2)
+		props.toss_in(half, board.global_transform * Transform3D(Basis(), middle), way * randf_range(0.6, 1.6) + board.global_basis.x * (0.5 if part.x > 0 else -0.5) + Vector3.UP * randf_range(0, 0.6), 1.2, "wood")
+		half.free()
+	if debris:
+		for i in 10:
+			debris.throw(at + board.global_basis.x * randf_range(-0.12, 0.12) + board.global_basis.y * randf_range(-0.08, 0.08), way * randf_range(0.5, 2.5) + Vector3(randf_range(-1, 1), randf_range(-0.3, 1.2), randf_range(-1, 1)), Kit.WOOD, randf_range(0.02, 0.07))
 
 
 ## The door somebody with these eyes would open now, or null.
@@ -66,10 +130,10 @@ func is_faced(eye: Vector3, ahead: Vector3) -> bool:
 func shut_in_reach(eye: Vector3, ahead: Vector3) -> Dictionary:
 	var seen := get_world_3d().direct_space_state.intersect_ray(_ray(eye, eye + ahead * REACH))
 	var panel := seen.get("collider") as BreakablePanel
-	if panel == null or panel.hinge > 0:
+	if panel == null:
 		return {}
-	if panel.has_meta("lock"):
-		return {"door": panel, "text": "Locked"}
+	if world.is_barred(panel):
+		return {"door": panel, "text": "Locked" if world.is_locked(panel) else "Boarded up"}
 	return {"door": panel, "text": "Boarded up"} if panel.get_meta("gone", {}).has("unless") else {}
 
 
@@ -102,7 +166,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _is_usable(panel: BreakablePanel) -> bool:
-	return panel.hinge > 0 and panel.hole_area() < _size(panel).x * _size(panel).y * USABLE
+	return panel.hinge > 0 and not world.is_barred(panel) and panel.hole_area() < _size(panel).x * _size(panel).y * USABLE
 
 
 ## People and heavy things stop a door. Light things get pushed along, unless they can't go anywhere.

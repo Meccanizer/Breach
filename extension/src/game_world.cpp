@@ -60,6 +60,7 @@ uint32_t GameWorld::id_of(BreakablePanel *panel) const {
 void GameWorld::use_door(BreakablePanel *door, const Vector3 &user) {
     const uint32_t id = id_of(door);
     ERR_FAIL_COND_MSG(!id || !world.is_door(id), "This is not a door of this GameWorld.");
+    if (world.is_barred(id)) return;
     world.use_door(id, to_core(user));
     emit_signal("door_used", door, !Math::is_zero_approx(world.door_target(id)));
 }
@@ -71,6 +72,27 @@ void GameWorld::set_door(BreakablePanel *door, float angle, float target) {
 float GameWorld::door_target(BreakablePanel *door) const {
     const uint32_t id = id_of(door);
     return id ? Math::rad_to_deg(world.door_target(id)) : 0;
+}
+
+void GameWorld::bar_doors(const Array &doors, const Array &boards, bool locked, const Vector3 &lock) {
+    std::vector<uint32_t> ids[2];
+    for (int k = 0; k < 2; k++) {
+        const Array &all = k ? boards : doors;
+        for (int i = 0; i < all.size(); i++)
+            if (const uint32_t id = id_of(Object::cast_to<BreakablePanel>(all[i]))) ids[k].push_back(id);
+    }
+    ERR_FAIL_COND_MSG(ids[0].empty(), "There is no door of this GameWorld to bar.");
+    world.bar_doors(ids[0], ids[1], locked, to_core(lock));
+}
+
+bool GameWorld::is_barred(BreakablePanel *door) const {
+    const uint32_t id = id_of(door);
+    return id && world.is_barred(id);
+}
+
+bool GameWorld::is_locked(BreakablePanel *door) const {
+    const uint32_t id = id_of(door);
+    return id && world.is_locked(id);
 }
 
 void GameWorld::hold_door(BreakablePanel *door, bool held) {
@@ -276,6 +298,11 @@ void GameWorld::announce(const core::Event &e) {
     const Vector3 pos = to_godot(e.pos), normal = to_godot(e.normal);
     switch (e.type) {
         case core::Event::DoorBurst: emit_signal("door_burst", panel_for(e.panel), pos, to_godot(e.way)); break;
+        case core::Event::LockBroken: emit_signal("lock_broken", panel_for(e.panel), pos, to_godot(e.way)); break;
+        case core::Event::BoardBroke:
+            changed.insert(e.panel);
+            emit_signal("board_broke", panel_for(e.panel), pos, to_godot(e.way));
+            break;
         case core::Event::Fired: emit_signal("bullet_fired", int(e.bullet), pos, normal); break;
         case core::Event::PanelHit:
             if (e.hit == core::Hit::Mark) scratched.insert(e.panel);
@@ -406,6 +433,9 @@ void GameWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("blow", "eye", "way", "butt", "owner"), &GameWorld::blow);
     ClassDB::bind_method(D_METHOD("strike", "panel", "pos", "way", "energy"), &GameWorld::strike);
     ClassDB::bind_method(D_METHOD("use_door", "door", "user"), &GameWorld::use_door);
+    ClassDB::bind_method(D_METHOD("bar_doors", "doors", "boards", "locked", "lock"), &GameWorld::bar_doors);
+    ClassDB::bind_method(D_METHOD("is_barred", "door"), &GameWorld::is_barred);
+    ClassDB::bind_method(D_METHOD("is_locked", "door"), &GameWorld::is_locked);
     ClassDB::bind_method(D_METHOD("hold_door", "door", "held"), &GameWorld::hold_door);
     ClassDB::bind_method(D_METHOD("door_angle", "door"), &GameWorld::door_angle);
     ClassDB::bind_method(D_METHOD("door_turns", "door"), &GameWorld::door_turns);
@@ -436,6 +466,8 @@ void GameWorld::_bind_methods() {
     const PropertyInfo id(Variant::INT, "id"), pos(Variant::VECTOR3, "pos"), normal(Variant::VECTOR3, "normal");
     const PropertyInfo panel(Variant::OBJECT, "panel", PROPERTY_HINT_NODE_TYPE, "BreakablePanel", PROPERTY_USAGE_DEFAULT, "BreakablePanel");
     ADD_SIGNAL(MethodInfo("door_burst", PropertyInfo(Variant::OBJECT, "door"), pos, PropertyInfo(Variant::VECTOR3, "way")));
+    ADD_SIGNAL(MethodInfo("lock_broken", PropertyInfo(Variant::OBJECT, "door"), pos, PropertyInfo(Variant::VECTOR3, "way")));
+    ADD_SIGNAL(MethodInfo("board_broke", panel, pos, PropertyInfo(Variant::VECTOR3, "way")));
     ADD_SIGNAL(MethodInfo("bullet_fired", id, pos, PropertyInfo(Variant::VECTOR3, "direction")));
     ADD_SIGNAL(MethodInfo("panel_hit", panel, pos, normal, PropertyInfo(Variant::INT, "hit"))); // 1 mark, 2 opened, 3 shattered
     ADD_SIGNAL(MethodInfo("panel_opened", panel));

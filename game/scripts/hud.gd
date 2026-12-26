@@ -57,6 +57,8 @@ func _count(delta: float) -> void:
 	if _counting < COUNT_FOR:
 		return
 	_speed.text = "%d FPS   slowest %.1f ms" % [roundi(_frames / _counting), _worst * 1000]
+	if not Session.is_host():
+		_speed.text += "   ping %d ms" % Session.delay()
 	_frames = 0
 	_counting = 0.0
 	_worst = 0.0

@@ -104,9 +104,80 @@ void World::set_door(uint32_t panel, float angle, float target) {
 
 void World::use_door(uint32_t panel, Vec3 user) {
     Door *one = door(panel);
-    if (!one) return;
+    if (!one || is_barred(panel)) return;
     const bool in_front = (user - one->closed.origin).dot(one->closed.normal) > 0;
     one->target = one->target != 0 ? 0 : in_front ? -tuning::DOOR_OPEN : tuning::DOOR_OPEN;
+}
+
+void World::bar_doors(std::vector<uint32_t> doors, std::vector<uint32_t> boards, bool locked, Vec3 lock) {
+    for (const auto *all : {&doors, &boards})
+        for (uint32_t id : *all) panels_[id - 1].bar = int(bars_.size());
+    bars_.push_back({std::move(doors), std::move(boards), locked, lock});
+}
+
+bool World::is_barred(uint32_t id) const {
+    const Bar *bar = bar_of(id);
+    return bar && (bar->locked || std::any_of(bar->boards.begin(), bar->boards.end(), [&](uint32_t board) { return panels_[board - 1].grid.solid_count() > 0; }));
+}
+
+void World::break_lock(Bar &bar, Vec3 way) {
+    if (!bar.locked) return;
+    bar.locked = false;
+    const bool from_back = way.dot(panels_[bar.doors[0] - 1].pose.normal) > 0;
+    note({Change::Unlocked, 0, from_back, 0, bar.doors[0]});
+    Event e;
+    e.type = Event::LockBroken;
+    e.panel = bar.doors[0];
+    e.pos = bar.lock;
+    e.way = way;
+    events_.push_back(e);
+}
+
+void World::snap(uint32_t id, Vec3 pos, Vec3 way) {
+    PanelGrid &grid = panel(id);
+    if (!grid.solid_count()) return;
+    const Pose &pose = panels_[id - 1].pose;
+    const Vec3 at = to_local(pose, pos - pose.origin);
+    note({Change::Snapped, 0, way.dot(pose.normal) > 0, 0, id, 0, {at.x, at.y}});
+    grid.remove_all();
+    grid.take_removed(); // it falls as it is, not in crumbs
+    Event e;
+    e.type = Event::BoardBroke;
+    e.panel = id;
+    e.pos = pos;
+    e.way = way;
+    events_.push_back(e);
+}
+
+void World::check_board(uint32_t id, Vec3 pos, Vec3 way) {
+    if (follows_ || !is_board(id)) return;
+    const PanelGrid &grid = panel(id);
+    for (int c = 0; c < grid.cols(); c++) {
+        int left = 0;
+        for (int r = 0; r < grid.rows(); r++) left += grid.solid(c, r);
+        if (left <= grid.rows() * tuning::BOARD_HOLDS) return snap(id, pos, way);
+    }
+}
+
+void World::release(uint32_t id, Vec3 way) {
+    Bar *bar = bar_of(id);
+    if (!bar) return;
+    break_lock(*bar, way);
+    for (uint32_t board : bar->boards) {
+        const Pose &pose = panels_[board - 1].pose;
+        snap(board, pose.origin + pose.right * (box_width(panel(board)) / 2) + pose.up * (box_height(panel(board)) / 2), way);
+    }
+}
+
+void World::shoot_locks(Vec3 from, Vec3 to) {
+    if (follows_) return;
+    const Vec3 way = to - from;
+    const float length = way.dot(way);
+    for (Bar &bar : bars_) {
+        if (!bar.locked) continue;
+        const float t = length > 0 ? std::clamp((bar.lock - from).dot(way) / length, 0.0f, 1.0f) : 0;
+        if ((from + way * t - bar.lock).length() < tuning::LOCK_SHOT) break_lock(bar, way.normalized());
+    }
 }
 
 bool World::hurt_door(uint32_t id, float share, Vec3 pos, Vec3 way) {
@@ -124,6 +195,7 @@ bool World::hurt_door(uint32_t id, float share, Vec3 pos, Vec3 way) {
     e.way = way;
     e.normal = way * -1;
     events_.push_back(e);
+    release(id, way);
     strike(id, pos, way, tuning::DOOR_BURST);
     return true;
 }
@@ -162,7 +234,13 @@ World::Landed World::blow(Vec3 eye, Vec3 way, const BlowDef &def, uint32_t owner
             events_.push_back(e);
         } else if (hit.panel) {
             out.panel = hit.panel;
-            if (door(hit.panel)) {
+            Bar *bar = bar_of(hit.panel);
+            if (is_board(hit.panel) && def.energy >= tuning::BOARD_SNAPS) {
+                if (!follows_) snap(hit.panel, out.pos, way);
+            } else if (bar && bar->locked && door(hit.panel) && (out.pos - bar->lock).length() < tuning::LOCK_NEAR) {
+                bar->hurt += def.door * tuning::LOCK_HARD;
+                if (!follows_ && bar->hurt >= 1) break_lock(*bar, way);
+            } else if (door(hit.panel)) {
                 if (!hurt_door(hit.panel, def.door, out.pos, way)) strike(hit.panel, out.pos, way, def.energy);
             } else {
                 strike(hit.panel, out.pos, way, def.energy);
@@ -304,7 +382,8 @@ void World::batter_door(Vec3 pos, Vec3 way, float share) {
         const PanelGrid &grid = panel(one.panel);
         if (on.x < 0 || on.y < 0 || on.x > box_width(grid) || on.y > box_height(grid)) continue;
         const Contact first = first_contact(pos, at - pos);
-        if (first.t < 1 && first.panel != one.panel) continue; // something is in between
+        const bool on_board = first.t < 1 && first.panel && bar_of(first.panel) && bar_of(first.panel) == bar_of(one.panel);
+        if (first.t < 1 && first.panel != one.panel && !on_board) continue; // something is in between
         hurt_door(one.panel, share * std::clamp((tuning::DOOR_FAR - far) / (tuning::DOOR_FAR - tuning::DOOR_CLOSE_UP), 0.0f, 1.0f), at, way);
         return;
     }
@@ -370,6 +449,14 @@ std::vector<uint32_t> World::apply(const Change &change) {
         case Change::Blasted: return blast(change.panel, change.at, change.heavy ? Blast::Heavy : Blast::Strip, change.seed);
         case Change::Wrecked: wreck(change.panel); break;
         case Change::Cleared: clear_out(change.panel); break;
+        case Change::Unlocked:
+            if (Bar *bar = bar_of(change.panel)) break_lock(*bar, panels_[change.panel - 1].pose.normal * (change.from_back ? 1.0f : -1.0f));
+            break;
+        case Change::Snapped: {
+            const Pose &pose = panels_[change.panel - 1].pose;
+            if (is_board(change.panel)) snap(change.panel, pose.origin + pose.right * change.at.x + pose.up * change.at.y, pose.normal * (change.from_back ? 1.0f : -1.0f));
+            break;
+        }
         case Change::Struck: {
             BulletDef blow{};
             blow.hole = change.hole;
@@ -422,6 +509,21 @@ const BodyPart *World::first_body(const Bullet &b, Vec3 delta, float &t, uint32_
 }
 
 std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_t seed) {
+    if (is_board(id)) { // what it is nailed across takes the blast
+        const Pose &from = panels_[id - 1].pose;
+        const Vec3 at = from.origin + from.right * center.x + from.up * center.y;
+        uint32_t nearest = 0;
+        float best = 1e9f;
+        for (uint32_t leaf : bar_of(id)->doors) {
+            const Vec3 on = to_local(pose(leaf), at - pose(leaf).origin);
+            const float off = std::abs(on.x - box_width(panel(leaf)) / 2);
+            if (off >= best) continue;
+            best = off;
+            nearest = leaf;
+            center = {std::clamp(on.x, 0.001f, box_width(panel(leaf)) - 0.001f), std::clamp(on.y, 0.001f, box_height(panel(leaf)) - 0.001f)};
+        }
+        id = nearest;
+    }
     Change change;
     change.type = Change::Blasted;
     change.heavy = kind == Blast::Heavy;
@@ -439,6 +541,7 @@ std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_
     std::vector<uint32_t> changed{id};
     const int whole = grid.solid_count();
     grid.blast(center, kind, seed, all);
+    release(id, pose(id).normal * -1);
     blast_dust(id, center, (whole - grid.solid_count()) * grid.piece() * grid.piece());
     const Vec2 half = grid.blast_half(kind);
     if (half.x == 0) return changed; // blown away whole, or not at all
@@ -451,6 +554,7 @@ std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_
         next.blast_beside(middle - low, kind, seed);
         const Vec2 at{std::clamp(middle.x - low.x, 0.0f, box_width(next)), std::clamp(middle.y - low.y, 0.0f, box_height(next))};
         blast_dust(other, at, (before - next.solid_count()) * next.piece() * next.piece());
+        if (next.solid_count() < before) release(other, pose(other).normal * -1);
         changed.push_back(other);
     }
     return changed;
@@ -508,6 +612,7 @@ bool World::strike(uint32_t id, Vec3 pos, Vec3 way, float energy) {
     if (grid.solid_count() == whole) return false;
     dust(pos, e.normal, grid.material(), (whole - grid.solid_count()) * grid.piece() * grid.piece());
     events_.push_back(e);
+    check_board(id, pos, way);
     return true;
 }
 
@@ -663,6 +768,7 @@ bool World::fly_straight(Bullet &b, float time) {
         const BodyPart *part = first_body(b, delta, nearest, body);
         if (part) t = nearest;
         smoke_.cut(b.pos, b.pos + delta * t);
+        shoot_locks(b.pos, b.pos + delta * t);
         b.pos = b.pos + delta * t;
         b.travelled += delta.length() * t;
         if (part) {
@@ -722,6 +828,7 @@ bool World::fly_straight(Bullet &b, float time) {
         e.ended = grid.stops(b.gun);
         dust(b.pos, hit.normal, grid.material(), (whole - grid.solid_count()) * grid.piece() * grid.piece());
         events_.push_back(e);
+        check_board(hit.panel, b.pos, b.vel.normalized());
         if (e.ended) return false;
         const bool blind = grid.material() == Material::Blind;
         b.power *= blind ? tuning::PASS_BLIND : tuning::PASS_DAMAGE;

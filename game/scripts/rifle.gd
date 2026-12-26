@@ -72,6 +72,7 @@ var throws_away := false ## and the old magazine is empty, so it is not kept
 var racks := false ## this reload ends with racking the slide or bolt, because the gun ran completely empty
 var sprinting := false ## wanted: the gun is held low
 var holding := false ## its owner has something else in the left hand: the gun is down until that is gone
+var stowed := false ## and out of sight, because both hands are needed
 var lowered := 0.0 ## 0 ready, 1 fully down
 var resting := false ## its owner crouches, which steadies the arms
 var lying := false ## and even more so on the ground
@@ -102,6 +103,7 @@ var _loading := "" ## what the hands do now with loose shells: start, shell or e
 var _enough := false ## no more shells: the trigger was pulled
 var _wanted := -1 ## the rounds in the magazine that goes in; -1 for the fullest
 var _hip: Transform3D
+var _easy := Transform3D() ## how steps and turns move whatever the hands hold
 var _sights: Transform3D
 var _reload_next := false ## asked for while the bolt was still being worked
 var _wide_view := 90.0
@@ -165,15 +167,17 @@ func _process(delta: float) -> void:
 	if _strike >= 0.0 and not _strike_clip:
 		pose = _struck_pose() * pose
 	var kick := _kick * stats.kick * lerpf(1.6, 0.45, raised)
-	pose.origin += _sway(delta) * lerpf(1.0, 0.12, raised)
+	var sway := _sway(delta)
+	pose.origin += sway * lerpf(1.0, 0.12, raised)
 	pose.origin.z += KICK_BACK * kick
 	pose *= Transform3D(Basis(Vector3.RIGHT, deg_to_rad(KICK_UP * kick)), Vector3.ZERO)
+	_easy = Transform3D(_off_view(), sway)
 	var lean := Transform3D(Basis(), pose.origin) * Transform3D(Basis(Vector3.BACK, _behind.x * -SWING_ROLL), Vector3.ZERO) * Transform3D(Basis(), -pose.origin)
 	transform = Transform3D(_off_view(), Vector3.ZERO) * lean * pose
 	if camera:
 		camera.fov = lerpf(_wide_view, AIM_VIEW, raised)
 	if model:
-		model.visible = _armed or _strike >= 0.0
+		model.visible = (_armed or _strike >= 0.0) and not (stowed and _aside >= 1.0)
 		_move_hands(delta, raised, low)
 		_take_light(delta)
 	_give_way(delta)
@@ -345,6 +349,11 @@ func _take_up(gun: WeaponStats) -> void:
 	if model:
 		model.show_gun(stats)
 		model.raise(SWITCH_TIME)
+
+
+## How steps and turns move something else in the hands, seen from the camera.
+func hands_sway() -> Transform3D:
+	return _easy
 
 
 func is_armed() -> bool:

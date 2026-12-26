@@ -53,6 +53,10 @@ inline constexpr float DOOR_SPEED = 4.5f; // radians per second, at most
 inline constexpr float DOOR_FLUNG = 13.0f; // when it bursts open
 inline constexpr float DOOR_CLOSE_UP = 3.0f, DOOR_FAR = 6.0f; // meters: a gun breaks doors fully up to here, and not at all from there
 inline constexpr float DOOR_BURST = 900.0f; // joules on the wood around the lock
+inline constexpr float LOCK_NEAR = 0.24f, LOCK_SHOT = 0.085f; // meters: how close to a padlock a blow has to land, and a bullet to pass
+inline constexpr float LOCK_HARD = 3.0f;  // a blow does this many times as much to a lock as to its door
+inline constexpr float BOARD_SNAPS = 150; // joules that break a plank across a door in two
+inline constexpr float BOARD_HOLDS = 0.34f; // of its height has to be left all along, or it falls
 inline constexpr float DOOR_EASE = 7.0f;  // higher stops it more suddenly at the end
 
 } // namespace core::tuning

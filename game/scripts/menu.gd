@@ -32,6 +32,9 @@ var start_button: Button
 var start_label: Label
 var switch_button: Button
 var team_lists: Array[Label] = []
+var build_label: Label
+
+var _starts_with := 0 ## players; 0: only when the button is pressed
 
 
 func _ready() -> void:
@@ -54,6 +57,9 @@ func _ready() -> void:
 	session.last_words = ""
 	_refresh()
 	host_button.grab_focus()
+	if not session.obeyed:
+		session.obeyed = true
+		obey(OS.get_cmdline_user_args())
 
 
 func _remembered_name() -> String:
@@ -70,6 +76,46 @@ func _take_name() -> void:
 		settings.load(SETTINGS)
 		settings.set_value("player", "name", session.my_name)
 		settings.save(SETTINGS)
+
+
+## What the game was started with, so that a shortcut or a script can bring everyone together:
+## --name=Anna, --host or --host=file for the code, --start=number of players, --join=code or a file with it.
+func obey(orders: PackedStringArray) -> void:
+	for order in orders:
+		var what := order.get_slice("=", 0)
+		var value := order.trim_prefix(what).trim_prefix("=")
+		if what == "--name":
+			name_field.text = value
+			remembers = false
+		elif what == "--start":
+			_starts_with = int(value)
+		elif what == "--host":
+			_host()
+			if value:
+				_write_code(value)
+		elif what == "--join":
+			if JoinCode.read(value).is_empty():
+				value = await _read_code(value)
+			code_field.text = value
+			_join()
+
+
+func _write_code(file: String) -> void:
+	while session.code == "":
+		await get_tree().process_frame
+	var out := FileAccess.open(file + ".new", FileAccess.WRITE)
+	out.store_string(session.code)
+	out.close()
+	DirAccess.rename_absolute(file + ".new", file) # never seen half written
+
+
+## The host may still be starting.
+func _read_code(file: String) -> String:
+	for i in 300:
+		if FileAccess.file_exists(file):
+			break
+		await get_tree().create_timer(0.2).timeout
+	return FileAccess.get_file_as_string(file).strip_edges()
 
 
 # --- buttons ---
@@ -143,13 +189,17 @@ func _refresh() -> void:
 	var names := ["", ""]
 	for id: int in session.players:
 		var one: Dictionary = session.players[id]
-		counts[one.team] += 1
-		names[one.team] += one.name + ("  (host)" if id == 1 else "") + ("  (you)" if id == session.me() else "") + "\n"
+		var here: bool = one.get("here", true)
+		counts[one.team] += 1 if here else 0
+		names[one.team] += one.name + ("" if here else "  (connecting)") + ("  (host)" if id == 1 else "") + ("  (you)" if id == session.me() else "") + "\n"
 	for team in 2:
 		team_lists[team].text = names[team] if names[team] else "Nobody yet"
 	start_button.visible = host
 	start_button.disabled = counts.min() == 0
 	start_label.text = "" if host and counts.min() > 0 else ("Each side needs at least one player." if host else "The host starts the match. If one is on right now, you join in the next round.")
+	if host and _starts_with > 0 and counts[0] + counts[1] >= _starts_with and not start_button.disabled:
+		_starts_with = 0
+		session.begin_round.call_deferred()
 
 
 # --- the look ---
@@ -186,6 +236,9 @@ func _build() -> void:
 	message.custom_minimum_size.y = 34
 	message.add_theme_color_override("font_color", Color(0.95, 0.72, 0.45))
 	column.add_child(message)
+	build_label = UseHint.words("Version " + session.build, 0.5, 18)
+	build_label.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT, PRESET_MODE_MINSIZE, 24)
+	add_child(build_label)
 	front = _build_front()
 	column.add_child(front)
 	lobby = _build_lobby()

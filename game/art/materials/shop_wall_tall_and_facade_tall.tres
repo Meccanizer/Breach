@@ -1,0 +1,32 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/pixel_lit_two_faces.gdshader" id="1_qwnx6"]
+[ext_resource type="Texture2D" path="res://art/textures/facade_n.png" id="2_rms0t"]
+[ext_resource type="Texture2D" path="res://art/textures/facade.png" id="3_bb2ds"]
+[ext_resource type="Texture2D" path="res://art/textures/shop_wall_n.png" id="4_uj8lr"]
+[ext_resource type="Texture2D" path="res://art/textures/shop_wall.png" id="5_bqvot"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_qwnx6")
+shader_parameter/picture = ExtResource("5_bqvot")
+shader_parameter/bumps = ExtResource("4_uj8lr")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.25, 0.2962963)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.6
+shader_parameter/shine = 0.35
+shader_parameter/metal = null
+shader_parameter/back_picture = ExtResource("3_bb2ds")
+shader_parameter/back_bumps = ExtResource("2_rms0t")
+shader_parameter/back_bump_strength = 1.0
+shader_parameter/back_repeat_per_meter = Vector2(0.16666667, 0.28169015)
+shader_parameter/back_tint = Color(0.74, 0.75, 0.77, 1)
+shader_parameter/back_roughness = 0.9
+shader_parameter/back_shine = 0.15
+shader_parameter/has_core = null
+shader_parameter/core_repeat_per_meter = null
+shader_parameter/core_tint = null
+shader_parameter/torn_color = null
+shader_parameter/torn_width = null
+shader_parameter/use_baked = null

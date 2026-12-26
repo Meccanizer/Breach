@@ -10,7 +10,6 @@ signal joined
 signal ended(why: String) ## the game with the others is over; why: for people to read
 signal round_begins(round: Dictionary)
 
-const VERSION := 1 ## of the messages; both sides need the same
 const PORT := 24565
 const PORTS := 10 ## tries this many from there on
 const MOST := 32
@@ -30,9 +29,11 @@ var players := {} ## by number: {name, team}
 var round := {} ## {number, dice, teams: {player: team}, practice, score}; empty while no round is on
 var score := [0, 0] ## rounds won by those who attack now, and by those who defend
 var my_name := "Player"
+var build := _read_build() ## a name for exactly this state of the game, made by tools/stamp.py; everyone needs the same
 var code := ""
 var reach := "" ## "internet"; "answer": only those whose answer was let in; "vpn": who is in the same virtual network; "home"; "strict": home, and the router is why
 var answer := "" ## what a guest has to send back to the host
+var obeyed := false ## what the game was started with has been done
 var last_words := "" ## why the last game ended, for the menu
 var match_node: Node ## the round's Match, once its map is there. It has `hears`: what it understands
 var only_here := false ## for tests: nobody from outside, and the router is left alone
@@ -67,6 +68,7 @@ func _ready() -> void:
 	api.peer_authenticating.connect(_on_authenticating)
 	api.peer_connected.connect(_on_connected)
 	api.peer_disconnected.connect(_on_left)
+	api.peer_authentication_failed.connect(_on_left)
 	api.connected_to_server.connect(_on_joined)
 	api.connection_failed.connect(_try_next)
 	api.server_disconnected.connect(func() -> void: leave("The host has left the game."))
@@ -168,6 +170,7 @@ func _show_code(home: String, internet: String, outer: int, how: String) -> void
 		return
 	code = JoinCode.make(home, internet, _port, _secret, outer, how == "answer")
 	reach = how
+	print("Hosting, build %s, reachable by: %s" % [build, reach])
 	code_made.emit(code, reach)
 
 
@@ -338,7 +341,7 @@ func _process(delta: float) -> void:
 ## Before anyone is let in they have to show the secret from the code, and speak the same version.
 func _on_authenticating(id: int) -> void:
 	if not multiplayer.is_server():
-		(multiplayer as SceneMultiplayer).send_auth(id, var_to_bytes([VERSION, _secret, my_name]))
+		(multiplayer as SceneMultiplayer).send_auth(id, var_to_bytes([build, _secret, my_name]))
 
 
 func _on_auth(id: int, data: PackedByteArray) -> void:
@@ -351,9 +354,9 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 			api.complete_auth(id)
 		return
 	var why := "That is not a game of the same kind."
-	if said is Array and said.size() == 3 and said[0] is int and said[1] is int and said[2] is String:
-		if said[0] != VERSION:
-			why = "Host and guest have different versions of the game."
+	if said is Array and said.size() == 3 and (said[0] is String or said[0] is int) and said[1] is int and said[2] is String:
+		if said[0] is int or said[0] != build:
+			why = "You have another version of the game (%s) than the host (%s). Both of you need the newest one." % [str(said[0]).left(12), build]
 		elif said[1] != _secret:
 			why = "This code is no longer right. Ask the host for the new one."
 		elif players.size() >= MOST:
@@ -364,6 +367,20 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 	api.send_auth(id, var_to_bytes(why))
 	if why == "":
 		api.complete_auth(id)
+
+
+static func _read_build() -> String:
+	var file := ConfigFile.new()
+	file.load("res://build.cfg")
+	return str(file.get_value("build", "id", "unknown"))
+
+
+## How long a message to the host and back takes, in milliseconds.
+func delay() -> int:
+	if is_host() or not multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		return 0
+	var host_peer: ENetPacketPeer = multiplayer.multiplayer_peer.get_peer(1)
+	return roundi(host_peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)) if host_peer else 0
 
 
 static func _clean(name: String) -> String:
@@ -393,12 +410,14 @@ func _on_connected(id: int) -> void:
 
 func _on_joined() -> void:
 	_joining = false
+	print("Joined, build %s, ping %d ms" % [build, delay()])
 	joined.emit()
 
 
 func _on_left(id: int) -> void:
-	if not multiplayer.is_server():
+	if not multiplayer.is_server() or not players.has(id): # or never let in
 		return
+	print("%s has left" % players[id].name)
 	players.erase(id)
 	if match_node:
 		match_node.player_left(id)
@@ -426,6 +445,7 @@ func leave(why := "") -> void:
 	reach = ""
 	match_node = null
 	if was_on or why:
+		print("Not connected any more: ", why)
 		ended.emit(why)
 	if in_round and changes_scene:
 		last_words = why
@@ -474,7 +494,8 @@ func begin_round(alone := false, swap := false) -> void:
 	for id: int in players:
 		if swap:
 			players[id].team = 1 - players[id].team
-		teams[id] = players[id].team
+		if players[id].get("here", true): # the others are still connecting and would miss it
+			teams[id] = players[id].team
 	if swap:
 		score.reverse()
 	_share()
@@ -505,7 +526,7 @@ func next_round() -> void:
 		return
 	var teams := [0, 0]
 	for one: Dictionary in players.values():
-		teams[one.team] += 1
+		teams[one.team] += 1 if one.get("here", true) else 0
 	if round.practice:
 		begin_round(true)
 	elif score.max() >= WINS or teams.min() == 0:

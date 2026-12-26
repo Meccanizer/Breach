@@ -20,6 +20,7 @@ var _next_look := 0 ## fixed steps until looking for one again
 var _leans_right := false ## the key for that was pressed with nothing to use in reach
 var _was_changing := false
 var _clicked := false ## the left mouse button, one step ago
+var _right_clicked := false
 
 @onready var world: GameWorld = $World
 @onready var player: Player = $Player
@@ -30,6 +31,7 @@ var _clicked := false ## the left mouse button, one step ago
 @onready var carry: Carry = $Carry
 @onready var loot: Loot = $Loot
 @onready var melee: Melee = $Melee
+@onready var charge_hands: ChargeHands = $Player/Camera/ChargeHands
 @onready var game: Match = $Match
 @onready var watcher: Watcher = $Watcher
 @onready var round_hud: RoundHud = $Hud/Round
@@ -48,6 +50,12 @@ func _ready() -> void:
 	if rifle.model.has_signal("door_pushed"):
 		rifle.model.connect("door_pushed", _on_door_pushed)
 	torch.hide()
+	charge_hands.game = game
+	charge_hands.wall_ahead = _wall_ahead
+	charge_hands.told.connect($Hud.notice)
+	charge_hands.picked.connect(func(_item: String) -> void: $Sounds.at("bump_cloth", player.camera.global_position, 0.6))
+	charge_hands.placed.connect(func(_item: String) -> void: $Sounds.at("bump_plastic", player.camera.global_position + player.aim_dir(), 0.8))
+	charge_hands.detonated.connect(func(_item: String) -> void: $Sounds.at("smoke_pin", player.camera.global_position))
 	game.share(props, carry)
 	if not game.is_on():
 		game.practice_pack()
@@ -113,7 +121,9 @@ func _physics_process(delta: float) -> void:
 	player.nod = rifle.model.head_turn
 	_healing -= delta
 	player.slowed = lerpf(1.0, 0.55, rifle.aim) * carry.slows() * (HEAVY_VEST if game.pack.vest == 2 else 1.0) * (HEALING if _healing > 0 else 1.0)
-	rifle.holding = carry.is_busy() or _healing > 0
+	if charge_hands.is_out() and (carry.is_busy() or _healing > 0 or watcher.on or player.held or game.is_on() and not game.may_fight()):
+		charge_hands.drop()
+	rifle.holding = carry.is_busy() or _healing > 0 or charge_hands.is_out()
 	player.hands_full = carry.is_busy() or _healing > 0 or rifle.is_busy()
 	player.steady = rifle.aim
 	player.run_speed = rifle.stats.run_speed
@@ -124,7 +134,7 @@ func _physics_process(delta: float) -> void:
 	rifle.unsteady = player.is_in_air()
 	rifle.pace = player.velocity
 	_look_for_ledges()
-	$Hud.hotbar.in_use = "medkit" if _healing > 0 else "smoke" if _throw_wait > THROW_PAUSE - 0.5 else ""
+	$Hud.hotbar.in_use = "medkit" if _healing > 0 else "smoke" if _throw_wait > THROW_PAUSE - 0.5 else charge_hands.item
 	_show_what_can_be_used()
 	if player.use_keyboard:
 		rifle.aiming = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
@@ -132,9 +142,14 @@ func _physics_process(delta: float) -> void:
 		if rifle.trigger and not _clicked:
 			if watcher.on:
 				watcher.next()
+			elif charge_hands.is_out():
+				place_charge()
 			else:
 				carry.toss()
+		if rifle.aiming and not _right_clicked:
+			detonate_charge()
 		_clicked = rifle.trigger
+		_right_clicked = rifle.aiming
 		var leans := float(_leans_right and Input.is_physical_key_pressed(KEY_E)) - float(Input.is_physical_key_pressed(KEY_Q))
 		player.wants_lean = leans if not (watcher.on or carry.is_busy()) else 0.0
 	if player.is_changing() != _was_changing: # a hand on the floor, down and up again
@@ -159,12 +174,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	match event.physical_keycode:
 		KEY_R:
 			carry.drop()
+			put_charge_away()
 			rifle.reload()
 		KEY_TAB: show_inventory(not inventory.visible)
 		KEY_F: torch.toggle()
 		KEY_T: throw_smoke()
 		KEY_V:
 			carry.drop()
+			charge_hands.drop()
 			melee.strike()
 		KEY_E: # leans to the right while aiming, or where there is nothing to use
 			_leans_right = rifle.aiming or not carry.is_busy() and (hint.thing == null or hint.key != "E")
@@ -172,13 +189,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				use()
 		KEY_Z: lie_down(not player.wants_prone)
 		KEY_C, KEY_CTRL: player.wants_prone = false
-		KEY_G when game.is_on(): use_charge()
+		KEY_5: hold_charge("strip")
+		KEY_6: hold_charge("charge")
+		KEY_G: hold_charge("charge" if charge_hands.item == "strip" or not charge_hands._has("strip") else "strip")
 		KEY_H when game.is_on(): game.use_medkit()
 		KEY_F11:
 			var window := get_window()
 			window.mode = Window.MODE_WINDOWED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 		KEY_1, KEY_2, KEY_3, KEY_4:
 			carry.drop()
+			put_charge_away()
 			rifle.switch_to(event.physical_keycode - KEY_1)
 
 
@@ -203,6 +223,8 @@ func show_inventory(on: bool) -> void:
 ## A click on something in the inventory: a gun comes into the hand, a magazine into the gun, the rest is used at once.
 func _use_carried(item: String, rounds: int) -> void:
 	carry.drop()
+	if Gear.is_gun(item) or Gear.gun_of(item):
+		put_charge_away()
 	if Gear.is_gun(item):
 		rifle.switch_to(rifle.guns.find(Gear.stats_of(item)))
 	elif Gear.gun_of(item):
@@ -218,8 +240,8 @@ func _use_carried(item: String, rounds: int) -> void:
 		inventory.close()
 		if item == "smoke":
 			throw_smoke()
-		elif item != "plank":
-			use_charge()
+		elif item in Match.CHARGES and charge_hands.item != item:
+			hold_charge(item)
 
 
 ## The left hand puts it on the floor.
@@ -247,6 +269,7 @@ func throw_smoke() -> void:
 		return
 	if _throw_wait <= 0:
 		carry.drop()
+		put_charge_away()
 	if _throw_wait > 0 or rifle.is_busy():
 		return
 	_throw_wait = THROW_PAUSE
@@ -259,12 +282,26 @@ func throw_smoke() -> void:
 		game.threw_smoke(hand, speed)
 
 
-## Sticks a charge to the wall one looks at; the next press sets it off.
-func use_charge() -> void:
-	if rifle.is_busy() or _healing > 0:
+## Takes a charge in hand: "strip" is the small one, "charge" the heavy one. The same key puts it away again.
+func hold_charge(item: String) -> void:
+	if watcher.on or player.held or rifle.reloading or rifle.is_hand_away() or melee.is_striking() or _healing > 0 or game.is_on() and not game.may_fight():
 		return
-	var wall := _wall_ahead()
-	game.use_charge(wall.get("collider"), wall.get("position", Vector3.ZERO), wall.get("normal", Vector3.ZERO))
+	carry.drop()
+	charge_hands.hold(item)
+
+
+func put_charge_away() -> void:
+	charge_hands.drop()
+
+
+## Sticks the charge in hand to the wall ahead.
+func place_charge() -> void:
+	charge_hands.place()
+
+
+## Sets off those that are up, of the kind in hand.
+func detonate_charge() -> void:
+	charge_hands.detonate()
 
 
 func _wall_ahead() -> Dictionary:
@@ -295,6 +332,10 @@ func _show_what_can_be_used() -> void:
 		return
 	if rifle.is_busy() or watcher.on or player.held:
 		hint.point_at(null)
+		return
+	if charge_hands.is_out():
+		var wall := _wall_ahead() if charge_hands.has_charge() else {}
+		hint.point_at(wall.get("collider"), wall.collider.to_local(wall.position) if wall else Vector3.ZERO, "Click", "Place the charge" + (", right click to detonate" if charge_hands.has_detonator() else ""))
 		return
 	var item := _loot_in_reach()
 	if item:

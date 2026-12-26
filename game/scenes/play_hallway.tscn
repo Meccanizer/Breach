@@ -45,99 +45,100 @@ border_width_right = 2
 border_width_bottom = 2
 border_color = Color(0.93, 0.9, 0.8, 0.75)
 
-[node name="Play" type="Node3D" unique_id=576811678]
+[node name="Play" type="Node3D" unique_id=188281277]
 script = ExtResource("1_scdq3")
 
 [node name="World" parent="." unique_id=1988512735 instance=ExtResource("2_fledh")]
 
-[node name="Player" parent="." unique_id=1618101875 instance=ExtResource("3_gyss5")]
+[node name="Player" parent="." unique_id=1816611671 instance=ExtResource("3_gyss5")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
 
-[node name="Bullets" type="Node3D" parent="." unique_id=1670620422 node_paths=PackedStringArray("world")]
+[node name="Bullets" type="Node3D" parent="." unique_id=2121269307 node_paths=PackedStringArray("world")]
 script = ExtResource("4_54in1")
 world = NodePath("../World")
 
-[node name="Smoke" type="MultiMeshInstance3D" parent="." unique_id=1944604559 node_paths=PackedStringArray("world")]
+[node name="Smoke" type="MultiMeshInstance3D" parent="." unique_id=2038593115 node_paths=PackedStringArray("world")]
 script = ExtResource("5_03h4h")
 world = NodePath("../World")
 
-[node name="SmokeCans" type="MultiMeshInstance3D" parent="." unique_id=178699282 node_paths=PackedStringArray("world")]
+[node name="SmokeCans" type="MultiMeshInstance3D" parent="." unique_id=800334103 node_paths=PackedStringArray("world")]
 script = ExtResource("6_lg4pc")
 world = NodePath("../World")
 
-[node name="Doors" type="Node3D" parent="." unique_id=2060808799 node_paths=PackedStringArray("world", "debris")]
+[node name="Doors" type="Node3D" parent="." unique_id=186360508 node_paths=PackedStringArray("world", "debris", "props")]
 script = ExtResource("7_a8ch5")
 world = NodePath("../World")
 debris = NodePath("../Debris")
+props = NodePath("../Props")
 
-[node name="Cases" type="MultiMeshInstance3D" parent="." unique_id=1893101263 node_paths=PackedStringArray("world")]
+[node name="Cases" type="MultiMeshInstance3D" parent="." unique_id=1411376748 node_paths=PackedStringArray("world")]
 script = ExtResource("8_3hq1r")
 world = NodePath("../World")
 
-[node name="Debris" type="Node3D" parent="." unique_id=1438513181 node_paths=PackedStringArray("world")]
+[node name="Debris" type="Node3D" parent="." unique_id=1860608629 node_paths=PackedStringArray("world")]
 script = ExtResource("9_b3l06")
 world = NodePath("../World")
 
-[node name="Particles" type="MultiMeshInstance3D" parent="." unique_id=13355900 node_paths=PackedStringArray("world")]
+[node name="Particles" type="MultiMeshInstance3D" parent="." unique_id=1449769002 node_paths=PackedStringArray("world")]
 script = ExtResource("10_4lewy")
 world = NodePath("../World")
 
-[node name="Props" type="Node3D" parent="." unique_id=1930331914 node_paths=PackedStringArray("world", "particles", "debris")]
+[node name="Props" type="Node3D" parent="." unique_id=974239497 node_paths=PackedStringArray("world", "particles", "debris")]
 script = ExtResource("11_l4dmh")
 world = NodePath("../World")
 particles = NodePath("../Particles")
 debris = NodePath("../Debris")
 
-[node name="Windows" type="Node3D" parent="." unique_id=1120207350 node_paths=PackedStringArray("world", "props", "debris")]
+[node name="Windows" type="Node3D" parent="." unique_id=430787238 node_paths=PackedStringArray("world", "props", "debris")]
 script = ExtResource("12_6fuoq")
 world = NodePath("../World")
 props = NodePath("../Props")
 debris = NodePath("../Debris")
 
-[node name="PropEffects" type="Node3D" parent="." unique_id=1738389979 node_paths=PackedStringArray("world", "props", "particles")]
+[node name="PropEffects" type="Node3D" parent="." unique_id=44885838 node_paths=PackedStringArray("world", "props", "particles")]
 script = ExtResource("13_u30d1")
 world = NodePath("../World")
 props = NodePath("../Props")
 particles = NodePath("../Particles")
 
-[node name="WallThings" type="Node3D" parent="." unique_id=119746496 node_paths=PackedStringArray("world", "particles", "props")]
+[node name="WallThings" type="Node3D" parent="." unique_id=1828949417 node_paths=PackedStringArray("world", "particles", "props")]
 script = ExtResource("14_v3bej")
 world = NodePath("../World")
 particles = NodePath("../Particles")
 props = NodePath("../Props")
 
-[node name="Impacts" type="Node3D" parent="." unique_id=1981126784 node_paths=PackedStringArray("world", "debris", "particles", "props")]
+[node name="Impacts" type="Node3D" parent="." unique_id=143460162 node_paths=PackedStringArray("world", "debris", "particles", "props")]
 script = ExtResource("15_hsunl")
 world = NodePath("../World")
 debris = NodePath("../Debris")
 particles = NodePath("../Particles")
 props = NodePath("../Props")
 
-[node name="Carry" type="Node3D" parent="." unique_id=496880803 node_paths=PackedStringArray("world", "props", "player", "rifle")]
+[node name="Carry" type="Node3D" parent="." unique_id=435367232 node_paths=PackedStringArray("world", "props", "player", "rifle")]
 script = ExtResource("16_3syp7")
 world = NodePath("../World")
 props = NodePath("../Props")
 player = NodePath("../Player")
 rifle = NodePath("../Player/Camera/Rifle")
 
-[node name="Loot" type="Node3D" parent="." unique_id=1383372832 node_paths=PackedStringArray("world", "props")]
+[node name="Loot" type="Node3D" parent="." unique_id=1537270257 node_paths=PackedStringArray("world", "props")]
 script = ExtResource("17_tfabv")
 world = NodePath("../World")
 props = NodePath("../Props")
 
-[node name="Watcher" type="Node" parent="." unique_id=1801929769]
+[node name="Watcher" type="Node" parent="." unique_id=1785537047]
 process_priority = 50
 script = ExtResource("18_upe5h")
 
-[node name="DevTools" type="Node" parent="." unique_id=1763448436]
+[node name="DevTools" type="Node" parent="." unique_id=794657911]
 script = ExtResource("19_bwypq")
 
-[node name="Hud" type="CanvasLayer" parent="." unique_id=203068309 node_paths=PackedStringArray("rifle")]
+[node name="Hud" type="CanvasLayer" parent="." unique_id=1239902685 node_paths=PackedStringArray("rifle")]
 layer = 10
 script = ExtResource("20_e2sej")
 rifle = NodePath("../Player/Camera/Rifle")
 
-[node name="Dot" type="ColorRect" parent="Hud" unique_id=582250878]
+[node name="Dot" type="ColorRect" parent="Hud" unique_id=1200089073]
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
@@ -150,7 +151,7 @@ offset_bottom = 2.0
 mouse_filter = 2
 color = Color(1, 1, 1, 0.7)
 
-[node name="Ammo" type="Control" parent="Hud" unique_id=212070873]
+[node name="Ammo" type="Control" parent="Hud" unique_id=582796076]
 layout_mode = 3
 anchors_preset = 3
 anchor_left = 1.0
@@ -164,7 +165,7 @@ offset_bottom = -28.0
 mouse_filter = 2
 script = ExtResource("21_75i7k")
 
-[node name="Hotbar" type="Control" parent="Hud" unique_id=1970367504]
+[node name="Hotbar" type="Control" parent="Hud" unique_id=2025463285]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -172,7 +173,7 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("22_37c8g")
 
-[node name="Notice" type="Label" parent="Hud" unique_id=1584318117]
+[node name="Notice" type="Label" parent="Hud" unique_id=2127979494]
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
@@ -186,7 +187,7 @@ theme_override_colors/font_outline_color = Color(0.075, 0.085, 0.062, 0.6)
 theme_override_constants/outline_size = 5
 horizontal_alignment = 1
 
-[node name="Fps" type="Label" parent="Hud" unique_id=2123361352]
+[node name="Fps" type="Label" parent="Hud" unique_id=461915098]
 offset_left = 28.0
 offset_top = 14.0
 offset_right = 412.0
@@ -196,39 +197,39 @@ theme_override_colors/font_color = Color(0.93, 0.89, 0.78, 0.85)
 theme_override_colors/font_outline_color = Color(0.075, 0.085, 0.062, 0.6)
 theme_override_constants/outline_size = 5
 
-[node name="UseHint" type="HBoxContainer" parent="Hud" unique_id=1778956760]
+[node name="UseHint" type="HBoxContainer" parent="Hud" unique_id=2137098307]
 visible = false
 mouse_filter = 2
 theme_override_constants/separation = 8
 script = ExtResource("23_76lhc")
 
-[node name="Key" type="PanelContainer" parent="Hud/UseHint" unique_id=915145254]
+[node name="Key" type="PanelContainer" parent="Hud/UseHint" unique_id=644269570]
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_uo3ss")
 
-[node name="Label" type="Label" parent="Hud/UseHint/Key" unique_id=1250862959]
+[node name="Label" type="Label" parent="Hud/UseHint/Key" unique_id=933231261]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 theme_override_colors/font_color = Color(0.95, 0.92, 0.83, 1)
 
-[node name="Text" type="Label" parent="Hud/UseHint" unique_id=1177007034]
+[node name="Text" type="Label" parent="Hud/UseHint" unique_id=1123761473]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 theme_override_colors/font_color = Color(0.95, 0.92, 0.83, 0.9)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
 
-[node name="Controls" type="Control" parent="Hud" unique_id=886216161]
+[node name="Controls" type="Control" parent="Hud" unique_id=1047438942]
 layout_mode = 3
 anchors_preset = 0
 script = ExtResource("24_d865u")
 
-[node name="Round" type="Control" parent="Hud" unique_id=499694265]
+[node name="Round" type="Control" parent="Hud" unique_id=1371182115]
 layout_mode = 3
 anchors_preset = 0
 script = ExtResource("25_6yq4h")
 
-[node name="Inventory" type="Control" parent="Hud" unique_id=645915815]
+[node name="Inventory" type="Control" parent="Hud" unique_id=1325364440]
 visible = false
 layout_mode = 3
 anchors_preset = 15
@@ -236,7 +237,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("26_6rl2x")
 
-[node name="Match" type="Node" parent="." unique_id=216603873 node_paths=PackedStringArray("world", "player", "rifle", "doors", "loot", "hud")]
+[node name="Match" type="Node" parent="." unique_id=1254529164 node_paths=PackedStringArray("world", "player", "rifle", "doors", "loot", "hud")]
 script = ExtResource("27_1nua3")
 world = NodePath("../World")
 player = NodePath("../Player")
@@ -245,13 +246,13 @@ doors = NodePath("../Doors")
 loot = NodePath("../Loot")
 hud = NodePath("../Hud/Round")
 
-[node name="Sounds" type="Node3D" parent="." unique_id=808858316 node_paths=PackedStringArray("world", "props", "windows")]
+[node name="Sounds" type="Node3D" parent="." unique_id=1500017995 node_paths=PackedStringArray("world", "props", "windows")]
 script = ExtResource("28_klepd")
 world = NodePath("../World")
 props = NodePath("../Props")
 windows = NodePath("../Windows")
 
-[node name="Gore" type="Node3D" parent="." unique_id=560627856 node_paths=PackedStringArray("world", "particles", "debris", "props", "sounds")]
+[node name="Gore" type="Node3D" parent="." unique_id=1432262299 node_paths=PackedStringArray("world", "particles", "debris", "props", "sounds")]
 script = ExtResource("29_ai3mw")
 world = NodePath("../World")
 particles = NodePath("../Particles")
@@ -259,14 +260,14 @@ debris = NodePath("../Debris")
 props = NodePath("../Props")
 sounds = NodePath("../Sounds")
 
-[node name="Melee" type="Node" parent="." unique_id=923000856 node_paths=PackedStringArray("world", "player", "rifle", "game")]
+[node name="Melee" type="Node" parent="." unique_id=1441166208 node_paths=PackedStringArray("world", "player", "rifle", "game")]
 script = ExtResource("30_dg51x")
 world = NodePath("../World")
 player = NodePath("../Player")
 rifle = NodePath("../Player/Camera/Rifle")
 game = NodePath("../Match")
 
-[node name="PlaySounds" type="Node" parent="." unique_id=1979552189 node_paths=PackedStringArray("sounds", "player", "rifle", "game", "melee")]
+[node name="PlaySounds" type="Node" parent="." unique_id=2022050046 node_paths=PackedStringArray("sounds", "player", "rifle", "game", "melee")]
 script = ExtResource("31_qt5i4")
 sounds = NodePath("../Sounds")
 player = NodePath("../Player")
@@ -274,7 +275,7 @@ rifle = NodePath("../Player/Camera/Rifle")
 game = NodePath("../Match")
 melee = NodePath("../Melee")
 
-[node name="WarmUp" type="Node" parent="." unique_id=208871818 node_paths=PackedStringArray("world", "player")]
+[node name="WarmUp" type="Node" parent="." unique_id=243543408 node_paths=PackedStringArray("world", "player")]
 script = ExtResource("32_4xg6l")
 world = NodePath("../World")
 player = NodePath("../Player")
