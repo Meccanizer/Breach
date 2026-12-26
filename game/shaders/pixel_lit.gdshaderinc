@@ -44,7 +44,7 @@ uniform sampler2DArray baked : filter_linear, repeat_disable;
 uniform bool use_baked = false; // must stay off while baking, or surfaces would glow into the bake
 instance uniform vec4 baked_rect = vec4(0.0);
 instance uniform float baked_slice = -1.0;
-instance uniform float marked = 0.0; // 1 when somebody can use it right now, from use_hint.gd
+instance uniform float marked = 0.0; // 1 or more when somebody can use it right now, from use_hint.gd
 instance uniform vec3 around = vec3(0.0); // light from all sides, for loose things that no bake covers
 instance uniform vec3 around_way = vec3(0.0, 0.33, 0.0); // where most of it comes from, longer when it leans more
 
@@ -168,7 +168,7 @@ void fragment() {
 	}
 	if (marked > 0.0) {
 		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-		EMISSION += (color + 0.08) * vec3(1.0, 0.92, 0.74) * marked * (0.13 + 0.3 * rim);
+		EMISSION += (color + 0.2) * vec3(1.0, 0.92, 0.74) * marked * (0.13 + 0.3 * rim);
 	}
 }
 

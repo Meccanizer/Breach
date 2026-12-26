@@ -172,3 +172,12 @@ TEST_CASE("a guest's world breaks locks and boards only when the host says so") 
     for (const Change &c : host.w.take_changes()) guest.w.apply(c);
     CHECK_FALSE(guest.w.is_barred(guest.door));
 }
+
+TEST_CASE("a door that breaks apart takes its lock and its boards along") {
+    Barred b(true, true);
+    for (int i = 0; i < 400 && b.w.panel(b.door).solid_count(); i++)
+        b.w.strike(b.door, {-0.4f + 0.8f * float(i * 7 % 11) / 10, 0.2f + 1.6f * float(i * 5 % 13) / 12, 1}, AHEAD, 900);
+    CHECK(b.w.panel(b.door).solid_count() == 0);
+    CHECK_FALSE(b.w.is_barred(b.door));
+    for (int i = 0; i < 3; i++) CHECK_FALSE(b.stands(i));
+}

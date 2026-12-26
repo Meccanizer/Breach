@@ -82,9 +82,7 @@ Hit PanelGrid::hit(Vec2 at, const BulletDef &gun, bool from_back, uint32_t seed)
             dent(at, hole * 1.5f + 0.06f, 0, 0, false); // cracks, seen from both sides
             dent(at, hole * 1.5f + 0.06f, 0, 0, true);
             drop_loose();
-            if (solid_count_ >= cols_ * rows_ * tuning::GLASS_HOLDS) return Hit::Opened;
-            remove_all();
-            return Hit::Shattered;
+            return give_way() ? Hit::Shattered : Hit::Opened;
         }
         case Material::Blind:
             tear(at, gun.hole * 0.75f, seed);
@@ -97,7 +95,7 @@ Hit PanelGrid::hit(Vec2 at, const BulletDef &gun, bool from_back, uint32_t seed)
             dent(at, gun.hole * 1.25f + 0.02f, 0, 0, from_back);
             dent(at, gun.hole * 1.7f + 0.03f, 0, 0, !from_back);
             drop_loose();
-            return Hit::Opened;
+            return give_way() ? Hit::Shattered : Hit::Opened;
         case Material::Brick: {
             const float strength = std::min(1.0f, std::sqrt(gun.wall_wear / 120.0f));
             dent(at, 0.045f + 0.07f * strength, 0.008f + 0.03f * strength, tuning::BRICK_DENT, from_back);
@@ -175,14 +173,14 @@ void PanelGrid::drop_loose() {
         held[index(c, r)] = 1;
         queue.push_back(int(index(c, r)));
     };
-    const bool hangs = material_ == Material::Blind;
-    for (int c = 0; c < cols_; c++) {
-        if (!hangs) reach(c, 0);
+    const bool blind = material_ == Material::Blind, door = hinge_ >= 0 && material_ != Material::Glass; // a pane sits in the door's frame
+    for (int c = 0; c < cols_ && !door; c++) {
+        if (!blind) reach(c, 0);
         reach(c, rows_ - 1);
     }
-    for (int r = 0; r < rows_ && !hangs; r++) {
-        reach(0, r);
-        reach(cols_ - 1, r);
+    for (int r = 0; r < rows_ && !blind; r++) {
+        if (!door || hinge_ == 0) reach(0, r);
+        if (!door || hinge_ > 0) reach(cols_ - 1, r);
     }
     for (size_t i = 0; i < queue.size(); i++) {
         const int c = queue[i] % cols_, r = queue[i] / cols_;
@@ -195,6 +193,13 @@ void PanelGrid::drop_loose() {
     for (int r = 0; r < rows_; r++)
         for (int c = 0; c < cols_; c++)
             if (!held[index(c, r)]) remove(c, r);
+}
+
+bool PanelGrid::give_way() {
+    const float holds = material_ == Material::Glass ? tuning::GLASS_HOLDS : hinge_ >= 0 ? tuning::DOOR_HOLDS : 0;
+    if (solid_count_ >= cols_ * rows_ * holds) return false;
+    remove_all();
+    return true;
 }
 
 Vec2 PanelGrid::blast_half(Blast kind) const {
@@ -272,6 +277,7 @@ std::vector<Cell> PanelGrid::break_open(Vec2 middle, Vec2 half, uint32_t seed) {
         }
     }
     drop_loose();
+    give_way();
     return std::vector<Cell>(removed_.begin() + before, removed_.end());
 }
 

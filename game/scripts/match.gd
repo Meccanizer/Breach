@@ -96,6 +96,7 @@ var _planted := {} ## by number: {node, by, heavy, panel, at}
 # only the host has these
 var _rules: MatchRules
 var _packs := {}
+var _ours := {} # numbers of what attackers laid down, see may_take
 var _blows := {} ## by player: when the last one was, in milliseconds
 var _vitals := {}
 var _healing := {}
@@ -170,6 +171,7 @@ func _begin() -> void:
 		var starts: Array[Vector3] = []
 		for id in _team(session.DEFENDERS):
 			starts.append(places[id].origin)
+		_ours.clear()
 		loot.fill(session.round.dice, starts)
 	if is_host():
 		_rules = MatchRules.new()
@@ -227,6 +229,11 @@ func name_of(id: int) -> String:
 
 func may_move() -> bool:
 	return not is_dead() and (phase == MatchRules.FIGHT or phase == MatchRules.OVER or phase == MatchRules.LOOTING and my_team() == session.DEFENDERS)
+
+
+## Attackers find nothing in the house. What one of them put down they may take back.
+func may_take(number: int) -> bool:
+	return not _on or my_team() == session.DEFENDERS or _ours.has(number)
 
 
 func may_fight() -> bool:
@@ -551,7 +558,7 @@ func _hear_lay(id: int, item: String, rounds: int) -> void:
 		return
 	var left: int = carried.rounds.get(item, -1) if Gear.is_gun(item) else rounds
 	if carried.lay_down(item, rounds):
-		_drop([[item, left]], _before(_place_of(id), _states[id][4] if _states.has(id) else 0.0))
+		_drop([[item, left]], _before(_place_of(id), _states[id][4] if _states.has(id) else 0.0), id)
 
 
 ## A step ahead of somebody, unless a wall is in between.
@@ -612,7 +619,7 @@ func _hear_smoke(id: int, from: Vector3, speed: Vector3) -> void:
 
 func _hear_take(id: int, number: int, in_hand: int) -> void:
 	var item: String = loot.item_of(number) if loot else ""
-	if item == "" or not loot.is_near(number, _place_of(id), REACH) or Gear.is_gun(item) and Gear.stats_of(item) == null or teams[id] != session.DEFENDERS or not _rules.may_move(id):
+	if item == "" or not loot.is_near(number, _place_of(id), REACH) or Gear.is_gun(item) and Gear.stats_of(item) == null or teams[id] != session.DEFENDERS and not _ours.has(number) or not _rules.may_move(id):
 		return
 	var carried: Gear.Pack = _packs[id]
 	var left := _makes_room(carried, item, in_hand)
@@ -624,7 +631,7 @@ func _hear_take(id: int, number: int, in_hand: int) -> void:
 	if left:
 		var had: int = carried.rounds[left]
 		carried.spend(left)
-		_drop([[left, had]], _place_of(id))
+		_drop([[left, had]], _place_of(id), id)
 	carried.take(item, rounds)
 	if item == "helmet":
 		_vitals[id].wear_helmet()
@@ -641,7 +648,8 @@ static func _makes_room(carried: Gear.Pack, item: String, in_hand: int) -> Strin
 	return gun_name(in_hand) if gun_name(in_hand) in carried.guns else carried.guns[0]
 
 
-func _drop(what: Array, at: Vector3) -> void:
+## by: who put it down on purpose, 0 when it fell from the dead.
+func _drop(what: Array, at: Vector3, by := 0) -> void:
 	if loot == null or what.is_empty():
 		return
 	var there := []
@@ -649,7 +657,9 @@ func _drop(what: Array, at: Vector3) -> void:
 		var turn := i * TAU / what.size()
 		var place := at + Vector3(cos(turn), 0, sin(turn)) * (0.45 if what.size() > 1 else 0.0) + Vector3.UP * 0.5
 		there.append([what[i][0], what[i][1], place, loot.drop(what[i][0], what[i][1], place)])
-	session.tell(0, &"dropped", [there])
+		if teams.get(by, session.DEFENDERS) == session.ATTACKERS:
+			_ours[there[-1][3]] = true
+	session.tell(0, &"dropped", [there, teams.get(by, session.DEFENDERS) == session.ATTACKERS])
 
 
 func _tell_health(id: int) -> void:
@@ -822,6 +832,8 @@ func _on_taken(about: Array) -> void:
 func _on_dropped(about: Array) -> void:
 	for one: Array in about[0]:
 		loot.drop(one[0], one[1], one[2], one[3])
+		if about[1]:
+			_ours[one[3]] = true
 
 
 ## Where something came to lie that fell off its furniture.

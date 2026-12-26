@@ -5,6 +5,7 @@ extends Node3D
 const MARK_LIMIT := 64 ## the oldest goes first
 const MARK_SIZE := 0.09
 const MOST_CHUNKS := 120 ## thrown by one explosion, however large the hole
+const FALLS := 60 ## this many pieces at once are more than a bullet knocks out: the thing falls apart
 
 @export var world: GameWorld
 @export var debris: Debris
@@ -79,16 +80,17 @@ func _on_pieces_broken(panel: BreakablePanel, places: PackedVector3Array, blast:
 	var middle := Vector3.ZERO
 	for place in places:
 		middle += place / places.size()
-	if not blast: # what a bullet knocks out mostly falls out of the back
+	if not blast and places.size() < FALLS: # what a bullet knocks out mostly falls out of the back
 		for i in mini(places.size(), 3):
 			var side := front * (-1.0 if randf() < 0.65 else 1.0)
 			debris.throw(places[i] + side * 0.08, side * randf_range(0.6, 2.0) + Vector3.UP * randf_range(0, 0.8), kind, size * randf_range(0.5, 0.9))
 		return
-	for i in mini(places.size(), MOST_CHUNKS):
+	var force := 1.0 if blast else 0.35
+	for i in mini(places.size(), MOST_CHUNKS if blast else MOST_CHUNKS / 2):
 		var place := places[randi() % places.size()]
 		var side := front * (1.0 if randf() < 0.6 else -1.0)
-		var out := (place - middle) * 1.4
-		debris.throw(place + side * 0.1, side * randf_range(1.0, 5.0) + out + Vector3.UP * randf_range(0.2, 2.4), kind, clampf(size * randf_range(0.5, 1.3), 0.03, 0.16))
+		var out := (place - middle) * 1.4 * force
+		debris.throw(place + side * 0.1, (side * randf_range(1.0, 5.0) + Vector3.UP * randf_range(0.2, 2.4)) * force + out, kind, clampf(size * randf_range(0.5, 1.3), 0.03, 0.16))
 
 
 func _mark(pos: Vector3, normal: Vector3) -> void:

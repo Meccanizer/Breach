@@ -25,7 +25,8 @@ const MOST_PIECES := 110 ## lying around; the oldest go first
 const PIECE_STAYS := 40.0 ## seconds
 const SHOVE := 420.0 ## newtons a person can push with
 const REACH := 2.7 ## meters from the eye, for everything a hand can do
-const ASIDE := 0.32 ## a drawer or door this far beside where one looks is still meant
+const ASIDE := 0.32 ## a drawer or door whose edge is this far beside where one looks is still meant
+const SAME_FURNITURE := 1.6 ## and this far, when one looks at the very furniture it belongs to
 const OPEN_TIME := 0.42 ## seconds for a door or a drawer
 const DIMMEST := 0.17 ## how dark the light on things may get, so one can still see what lies in an open drawer
 const PAST_GLASS := 0.6 ## of its speed is left after breaking a pane
@@ -777,6 +778,8 @@ func kick(at: Vector3, walking: Vector3) -> void:
 # --- use ---
 
 ## What the key would work on: {thing, part, node, spot, text}, or nothing. spot is seen from node.
+## Whoever looks anywhere at a piece of furniture means the nearest door or drawer of it; direct: they look right at that one.
+## aside: they look past it.
 func in_reach(eye: Vector3, ahead: Vector3) -> Dictionary:
 	var ray := PhysicsRayQueryParameters3D.create(eye, eye + ahead * REACH, 1 | SMALL)
 	for player: CollisionObject3D in get_tree().get_nodes_in_group(&"players"):
@@ -786,17 +789,46 @@ func in_reach(eye: Vector3, ahead: Vector3) -> Dictionary:
 	if state == null or state.is_piece:
 		return _usable_aside(eye, ahead)
 	var best := ""
-	var nearest := 0.55
+	var nearest := SAME_FURNITURE
 	var owner_id: int = state.thing.shape_find_owner(hit.shape)
 	var aimed: String = state.thing.shape_owner_get_owner(owner_id).get_meta("part", "body")
 	for part: String in state.parts:
 		if not state.parts[part].has("use"):
 			continue
-		var far := 0.0 if part == aimed else _middle(state, part).distance_to(hit.position)
+		var far := 0.0 if part == aimed else 0.001 + _nearest_on(state, part, hit.position).distance_to(hit.position)
 		if far < nearest:
 			nearest = far
 			best = part
-	return _usable(state, best) if best else _usable_aside(eye, ahead)
+	return _usable(state, best).merged({"direct": best == aimed}) if best else _usable_aside(eye, ahead)
+
+
+func _looks_through(state: State, eye: Vector3, ahead: Vector3) -> bool:
+	var seen := state.thing.global_transform.affine_inverse()
+	return Carry.box_of(state.thing).intersects_segment(seen * eye, seen * (eye + ahead * REACH)) != null
+
+
+## Nothing else is in the way.
+func _can_touch(state: State, eye: Vector3, spot: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(eye, spot, 1)
+	for player: CollisionObject3D in get_tree().get_nodes_in_group(&"players"):
+		ray.exclude += [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit.is_empty() or hit.collider == state.thing
+
+
+## The spot of this part that is nearest to a place.
+func _nearest_on(state: State, part: String, place: Vector3) -> Vector3:
+	var best := _middle(state, part)
+	var least := INF
+	for shape: CollisionShape3D in state.shapes.get(part, []):
+		if not shape.shape is BoxShape3D:
+			continue
+		var half: Vector3 = shape.shape.size / 2
+		var spot := shape.global_transform * (shape.global_transform.affine_inverse() * place).clamp(-half, half)
+		if spot.distance_squared_to(place) < least:
+			least = spot.distance_squared_to(place)
+			best = spot
+	return best
 
 
 ## What one just misses. aside: so whatever is hit squarely can come first.
@@ -811,14 +843,14 @@ func _usable_aside(eye: Vector3, ahead: Vector3) -> Dictionary:
 			if not state.parts[part].has("use"):
 				continue
 			var way := _middle(state, part) - eye
+			for closer in 2: # from its middle to the edge that is nearest to where one looks
+				way = _nearest_on(state, part, eye + ahead * maxf(0.0, way.dot(ahead))) - eye
 			var off := way.cross(ahead).length()
-			if off >= nearest or way.length() > REACH or way.dot(ahead) <= 0.0:
+			if way.length() > REACH or way.dot(ahead) <= 0.0:
 				continue
-			var ray := PhysicsRayQueryParameters3D.create(eye, eye + way, 1)
-			for player: CollisionObject3D in get_tree().get_nodes_in_group(&"players"):
-				ray.exclude += [player.get_rid()]
-			var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-			if hit and hit.collider != state.thing:
+			if off >= ASIDE and off < SAME_FURNITURE and _looks_through(state, eye, ahead): # between the legs of a table
+				off = lerpf(ASIDE * 0.8, ASIDE, off / SAME_FURNITURE)
+			if off >= nearest or not _can_touch(state, eye, eye + way * 0.99) and not _can_touch(state, eye, _middle(state, part)):
 				continue
 			nearest = off
 			best = state
@@ -831,8 +863,8 @@ func _usable_aside(eye: Vector3, ahead: Vector3) -> Dictionary:
 func _usable(state: State, best: String) -> Dictionary:
 	var words: Array = state.parts[best].use
 	var node: Node3D = state.meshes.get(best, state.thing)
-	return {"thing": state.thing, "part": best, "node": node, "spot": node.to_local(_middle(state, best)),
-			"text": words[1] if words.size() > 1 and state.goal.get(best, 1.0 if state.thing.get_meta("on_" + best, false) else 0.0) > 0.5 else words[0]}
+	var on: bool = state.goal.get(best, 1.0 if state.thing.get_meta("on_" + best, false) else 0.0) > 0.5
+	return {"thing": state.thing, "part": best, "node": node, "spot": node.to_local(_middle(state, best)), "on": on, "text": words[1] if words.size() > 1 and on else words[0]}
 
 
 ## Opens or shuts a door or drawer, turns a tap, flushes. Things with an effect are switched on and off.

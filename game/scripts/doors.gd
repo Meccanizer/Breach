@@ -13,6 +13,7 @@ const SPACE := 0.18 ## meters kept free ahead of a moving leaf
 const HEAVY := 45.0 ## kilograms: such a thing bars a door
 const SHOVE := 2.0 ## m/s a door gives to what it runs into
 const STUCK := 0.5 ## m/s: slower than this in spite of the shove, a thing has nowhere to go
+const SLABS := [[0.0, 0.0, 0.5, 0.42], [0.5, 0.0, 0.5, 0.3], [0.0, 0.42, 0.42, 0.58], [0.42, 0.42, 0.58, 0.26], [0.5, 0.68, 0.5, 0.32]] ## what a door falls into: left, low, wide and high, as shares of it
 const USABLE := 0.6 ## a door with a larger share of it gone can't be used
 
 @export var world: GameWorld
@@ -254,10 +255,32 @@ func _drop_frame(door: BreakablePanel) -> void:
 			debris.throw(door.global_transform * at, door.global_basis.z * randf_range(-1.5, 1.5) + Vector3(randf_range(-0.6, 0.6), randf_range(-0.5, 1), randf_range(-0.6, 0.6)), Kit.WOOD, randf_range(0.07, 0.2))
 
 
-func _on_pieces_broken(panel: BreakablePanel, places: PackedVector3Array, _blast: bool) -> void:
+## Too little of it was left to hold together: the rest falls out of the doorway in a few large parts.
+func _fall_apart(door: BreakablePanel, blast: bool) -> void:
+	for handle: Node3D in _handles.get(door, []):
+		handle.queue_free()
+	_handles[door] = []
+	if props == null:
+		return
+	var size := _size(door)
+	for part: Array in SLABS:
+		var slab := MeshInstance3D.new()
+		slab.mesh = BoxMesh.new()
+		slab.mesh.size = Vector3(size.x * part[2] - 0.04, size.y * part[3] - 0.04, door.thickness)
+		slab.material_override = door.face
+		var middle := Vector3(size.x * (part[0] + part[2] / 2), size.y * (part[1] + part[3] / 2), -door.thickness / 2)
+		var way := door.global_basis.z * randf_range(-1.0, 1.0) * (4.0 if blast else 1.0) + door.global_basis.x * randf_range(-0.3, 0.3)
+		props.toss_in(slab, door.global_transform * Transform3D(Basis(), middle), way, 3.0, "wood")
+		slab.free()
+
+
+func _on_pieces_broken(panel: BreakablePanel, places: PackedVector3Array, blast: bool) -> void:
 	if panel.hinge > 0 and panel.panel_material == Kit.GLASS: # the handles are on the frame
 		if panel.hole_area() >= _size(panel).x * _size(panel).y - 0.001:
 			_drop_frame(panel)
+		return
+	if panel.hinge > 0 and panel.hole_area() >= _size(panel).x * _size(panel).y - 0.001:
+		_fall_apart(panel, blast)
 		return
 	if handles(panel) == 0:
 		return

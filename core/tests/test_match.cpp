@@ -40,13 +40,13 @@ TEST_CASE("a round waits until everybody has loaded and both teams are there") {
     CHECK(m.time_left() == 5);
 }
 
-TEST_CASE("five seconds, thirty seconds, two minutes") {
+TEST_CASE("five seconds, one minute, two minutes") {
     Match m = started();
     run(m, 4.9f);
     CHECK(m.phase() == Phase::Countdown);
     run(m, 0.2f);
     CHECK(m.phase() == Phase::Looting);
-    run(m, 29.7f);
+    run(m, 59.7f);
     CHECK(m.phase() == Phase::Looting);
     run(m, 0.3f);
     CHECK(m.phase() == Phase::Fight);
@@ -71,7 +71,7 @@ TEST_CASE("nobody moves in the countdown, only defenders while looting, everybod
     CHECK(!m.may_fight(A));
     CHECK(!m.may_fight(D));
     CHECK(!m.can_be_hurt(A));
-    run(m, 30);
+    run(m, 60);
     for (int id : {A, D}) {
         CHECK(m.may_move(id));
         CHECK(m.may_fight(id));
@@ -82,7 +82,7 @@ TEST_CASE("nobody moves in the countdown, only defenders while looting, everybod
 TEST_CASE("killing a whole team wins") {
     for (bool defenders : {true, false}) {
         Match m = started();
-        run(m, 36);
+        run(m, 66);
         m.died(defenders ? D : A);
         m.step(1 / 60.0f);
         CHECK(m.phase() == Phase::Fight);
@@ -97,7 +97,7 @@ TEST_CASE("killing a whole team wins") {
 
 TEST_CASE("the last ones killing each other counts for the attackers") {
     Match m = started();
-    run(m, 36);
+    run(m, 66);
     for (int id : {A, D, A2, D2}) m.died(id);
     m.step(1 / 60.0f);
     CHECK(m.winner() == Team::Attackers);
@@ -128,7 +128,7 @@ TEST_CASE("alone one can practice until the time is up") {
     m.add(A, Team::Attackers);
     m.loaded(A);
     m.step(0);
-    run(m, 36);
+    run(m, 66);
     CHECK(m.phase() == Phase::Fight);
     m.died(A);
     m.step(1 / 60.0f);

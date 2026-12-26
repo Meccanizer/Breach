@@ -7,7 +7,7 @@ enum class Team { Attackers, Defenders };
 enum class Phase { Waiting, Countdown, Looting, Fight, Over };
 enum class Win { None, Killed, Time, Left }; // how it was won
 
-inline constexpr float COUNTDOWN = 5, LOOTING = 30, FIGHT = 120, AFTERWARDS = 6; // seconds
+inline constexpr float COUNTDOWN = 5, LOOTING = 60, FIGHT = 120, AFTERWARDS = 6; // seconds
 
 // One round of Break-in, from loading to its winner.
 class Match {

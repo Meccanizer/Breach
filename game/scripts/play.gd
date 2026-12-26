@@ -7,6 +7,8 @@ const PLANT_REACH := 2.4 ## meters
 const HEAVY_VEST := 0.95 ## share of the speed left in one
 const HEALING := 0.45 ## and while using a medkit
 const LEDGE_KEY := Vector3(-0.42, 0.12, 0) ## where the key to climb shows, from the middle of the edge: clear of the gun
+const USE_AGAIN := 0.6 ## seconds a press of the key is remembered while the hand is busy
+const BESIDE_DRAWER := 0.03 ## meters: loot this far beside where one looks no longer comes before a shut drawer right there
 const REMIND := 2.0 ## seconds the key to set a thing down shows after picking it up
 
 var _throw_wait := 0.0
@@ -17,6 +19,7 @@ var _lays := [] ## or it puts this down: item, rounds
 var _healing := 0.0 ## seconds left with the medkit
 var _ledge := {} ## what one could climb over from here, see Vault.find
 var _next_look := 0 ## fixed steps until looking for one again
+var _use_again := 0.0 ## seconds: the key was pressed while the hand was busy
 var _leans_right := false ## the key for that was pressed with nothing to use in reach
 var _was_changing := false
 var _clicked := false ## the left mouse button, one step ago
@@ -152,6 +155,11 @@ func _physics_process(delta: float) -> void:
 		_right_clicked = rifle.aiming
 		var leans := float(_leans_right and Input.is_physical_key_pressed(KEY_E)) - float(Input.is_physical_key_pressed(KEY_Q))
 		player.wants_lean = leans if not (watcher.on or carry.is_busy()) else 0.0
+	if _use_again > 0.0:
+		_use_again -= delta
+		if not rifle.is_busy():
+			_use_again = 0.0
+			use()
 	if player.is_changing() != _was_changing: # a hand on the floor, down and up again
 		_was_changing = player.is_changing()
 		if _was_changing and rifle.is_armed() and not rifle.is_busy() and rifle.model.has_method("push_door"):
@@ -184,7 +192,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			charge_hands.drop()
 			melee.strike()
 		KEY_E: # leans to the right while aiming, or where there is nothing to use
-			_leans_right = rifle.aiming or not carry.is_busy() and (hint.thing == null or hint.key != "E")
+			_leans_right = rifle.aiming or not carry.is_busy() and _meant(player.camera.global_position, player.aim_dir()).is_empty()
 			if not _leans_right:
 				use()
 		KEY_Z: lie_down(not player.wants_prone)
@@ -192,6 +200,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_5: hold_charge("strip")
 		KEY_6: hold_charge("charge")
 		KEY_G: hold_charge("charge" if charge_hands.item == "strip" or not charge_hands._has("strip") else "strip")
+		KEY_X: drop_held()
 		KEY_H when game.is_on(): game.use_medkit()
 		KEY_F11:
 			var window := get_window()
@@ -250,6 +259,23 @@ func _put_down(item: String, rounds: int) -> void:
 		return
 	_lays = [item, rounds]
 	_reach_out()
+
+
+## Lets go of what is in hand: something carried, a charge or the gun. The gun simply falls, a charge is put down by the hand that has it.
+func drop_held() -> void:
+	if watcher.on or player.held or game.is_on() and not game.may_move():
+		return
+	if carry.is_busy():
+		carry.drop()
+	elif rifle.is_busy():
+		return
+	elif charge_hands.is_out():
+		if charge_hands.has_charge():
+			var item: String = charge_hands.item
+			put_charge_away()
+			game.lay_down(item)
+	elif rifle.is_armed():
+		game.lay_down(Match.gun_name(rifle.stats.gun))
 
 
 ## An empty one falls and stays on the floor for a while. One with rounds left goes back into its pouch.
@@ -313,44 +339,51 @@ func _wall_ahead() -> Dictionary:
 
 
 ## What lies in reach and may be taken by this player. Only defenders search.
-func _loot_in_reach() -> Dictionary:
-	if game.is_on() and (game.my_team() == 0 or not game.may_move()):
+func _loot_in_reach(eye: Vector3, ahead: Vector3) -> Dictionary:
+	if game.is_on() and not game.may_move():
 		return {}
-	return loot.in_reach(player.camera.global_position, player.aim_dir())
+	return loot.in_reach(eye, ahead, game.may_take)
 
 
 ## A door right ahead comes before a drawer beside it.
-func _prop_in_reach() -> Dictionary:
-	var eye := player.camera.global_position
-	var prop := props.in_reach(eye, player.aim_dir())
-	return {} if prop.get("aside", false) and doors.is_faced(eye, player.aim_dir()) else prop
+func _prop_in_reach(eye: Vector3, ahead: Vector3) -> Dictionary:
+	var prop := props.in_reach(eye, ahead)
+	return {} if prop.get("aside", false) and doors.is_faced(eye, ahead) else prop
+
+
+## The one thing the key would work on for somebody with these eyes: {item}, {loose}, {prop} or {door}, or nothing.
+func _meant(eye: Vector3, ahead: Vector3) -> Dictionary:
+	var item := _loot_in_reach(eye, ahead)
+	var prop := _prop_in_reach(eye, ahead)
+	if item and not (item.off > BESIDE_DRAWER and prop.get("direct", false) and not prop.on):
+		return {"item": item}
+	var loose := carry.in_reach(eye, ahead, prop)
+	if loose:
+		return {"loose": loose}
+	if prop:
+		return {"prop": prop}
+	var door := doors.in_reach(eye, ahead)
+	return {"door": door} if door else {}
 
 
 func _show_what_can_be_used() -> void:
 	if carry.is_busy(): # a reminder, then it is out of the way
 		hint.point_at(carry.thing if carry.since < REMIND else null, Vector3.ZERO, "E", "Set down")
 		return
-	if rifle.is_busy() or watcher.on or player.held:
+	if rifle.is_handled() or watcher.on or player.held:
 		hint.point_at(null)
 		return
 	if charge_hands.is_out():
 		var wall := _wall_ahead() if charge_hands.has_charge() else {}
 		hint.point_at(wall.get("collider"), wall.collider.to_local(wall.position) if wall else Vector3.ZERO, "Click", "Place the charge" + (", right click to detonate" if charge_hands.has_detonator() else ""))
 		return
-	var item := _loot_in_reach()
-	if item:
-		hint.point_at(item.node, item.spot, "E", item.text)
-		return
 	var eye := player.camera.global_position
-	var prop := _prop_in_reach()
-	var loose := carry.in_reach(eye, player.aim_dir(), prop)
-	if loose:
-		hint.point_at(loose.node, loose.spot, "E", loose.text)
-		return
-	if prop:
-		hint.point_at(prop.node, prop.spot, "E", prop.text)
-		return
-	var door := doors.in_reach(eye, player.aim_dir())
+	var meant := _meant(eye, player.aim_dir())
+	for what: String in ["item", "loose", "prop"]:
+		if meant.has(what):
+			hint.point_at(meant[what].node, meant[what].spot, "E", meant[what].text)
+			return
+	var door: BreakablePanel = meant.get("door")
 	if door == null and _ledge:
 		_show_ledge()
 		return
@@ -401,22 +434,20 @@ func use() -> void:
 	if carry.is_busy():
 		carry.set_down()
 		return
-	if rifle.is_busy() or watcher.on or player.held:
+	if watcher.on or player.held:
 		return
-	_item = _loot_in_reach().get("number", 0)
-	if _item:
+	if rifle.is_busy():
+		_use_again = USE_AGAIN
+		return
+	var meant := _meant(player.camera.global_position, player.aim_dir())
+	if meant.has("loose"):
+		carry.pick_up(meant.loose.thing)
+		return
+	_item = meant.get("item", {}).get("number", 0)
+	_prop = meant.get("prop", {})
+	_door = meant.get("door")
+	if meant:
 		_reach_out()
-		return
-	_prop = _prop_in_reach()
-	var loose := carry.in_reach(player.camera.global_position, player.aim_dir(), _prop)
-	if loose:
-		_prop = {}
-		carry.pick_up(loose.thing)
-		return
-	_door = null if _prop else doors.in_reach(player.camera.global_position, player.aim_dir())
-	if _door == null and _prop.is_empty():
-		return
-	_reach_out()
 
 
 func _reach_out() -> void:

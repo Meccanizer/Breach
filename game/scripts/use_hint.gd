@@ -7,6 +7,7 @@ const FADE := 9.0 ## per second
 const EDGE := Vector2(0.22, 0.3) ## share of the screen on each side that stays free, so the key is never hidden by the gun
 const INK := Color(0.95, 0.92, 0.83)
 const GLOW := &"marked" ## the uniform in pixel_lit.gdshaderinc
+const ALWAYS := &"glows" ## meta of what glows a little all the time, such as loot: how much
 
 var thing: Node3D ## what is pointed at, or null
 var text := ""
@@ -28,7 +29,7 @@ func point_at(what: Node3D, spot := Vector3.ZERO, with_key := "", does := "") ->
 	key = with_key
 	text = does
 	if not _glow.has(what):
-		_glow[what] = 0.0
+		_glow[what] = what.get_meta(ALWAYS, 0.0)
 
 
 func _process(delta: float) -> void:
@@ -36,10 +37,11 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(one):
 			_glow.erase(one)
 			continue
-		var goal := 1.0 if one == thing else 0.0
+		var least: float = one.get_meta(ALWAYS, 0.0)
+		var goal := least + 1.0 if one == thing else least
 		_glow[one] = move_toward(_glow[one], goal, delta * FADE)
 		_mark(one, _glow[one])
-		if goal == 0.0 and _glow[one] == 0.0:
+		if one != thing and _glow[one] == least:
 			_glow.erase(one)
 	if not is_instance_valid(thing):
 		thing = null
@@ -50,7 +52,7 @@ func _process(delta: float) -> void:
 		return
 	_key.text = key
 	_text.text = text
-	modulate.a = _glow[thing]
+	modulate.a = _glow[thing] - float(thing.get_meta(ALWAYS, 0.0))
 	position = (camera.unproject_position(at) + Vector2(26, -size.y / 2)).clamp(get_viewport_rect().size * EDGE, get_viewport_rect().size * (Vector2.ONE - EDGE) - size).round()
 
 

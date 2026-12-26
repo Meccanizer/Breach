@@ -84,6 +84,7 @@ void World::hang(uint32_t panel, bool right_hinge) {
     one.panel = panel;
     one.right_hinge = right_hinge;
     one.closed = panels_[panel - 1].pose;
+    this->panel(panel).hang(right_hinge);
     doors_.push_back(one);
     sorted_ = false;
 }
@@ -613,6 +614,7 @@ bool World::strike(uint32_t id, Vec3 pos, Vec3 way, float energy) {
     dust(pos, e.normal, grid.material(), (whole - grid.solid_count()) * grid.piece() * grid.piece());
     events_.push_back(e);
     check_board(id, pos, way);
+    if (door(id) && !grid.solid_count()) release(id, way);
     return true;
 }
 
@@ -829,6 +831,7 @@ bool World::fly_straight(Bullet &b, float time) {
         dust(b.pos, hit.normal, grid.material(), (whole - grid.solid_count()) * grid.piece() * grid.piece());
         events_.push_back(e);
         check_board(hit.panel, b.pos, b.vel.normalized());
+        if (!follows_ && door(hit.panel) && !grid.solid_count()) release(hit.panel, b.vel.normalized());
         if (e.ended) return false;
         const bool blind = grid.material() == Material::Blind;
         b.power *= blind ? tuning::PASS_BLIND : tuning::PASS_DAMAGE;

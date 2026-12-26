@@ -23,6 +23,7 @@ const PLAY := [
 	[["5", "6"], "Small charge, heavy charge"],
 	[["G"], "Next charge"],
 	[["H"], "Medkit"],
+	[["X"], "Drop what is in hand"],
 	[["F11"], "Full screen"],
 	[["Esc"], "Menu"],
 	[["F1"], "Hide this list"],

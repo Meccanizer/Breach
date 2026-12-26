@@ -19,6 +19,7 @@ inline constexpr float WEAKENED = 0.7f;     // blocks this far worn fall along w
 
 inline constexpr float GLASS_HOLE = 1.6f;  // holes in glass are this much wider than in wood
 inline constexpr float GLASS_HOLDS = 0.4f; // with less than this share of a pane left, the rest falls too
+inline constexpr float DOOR_HOLDS = 0.8f; // the same for a wooden door
 
 inline constexpr int MOST_DENTS = 160; // per wall; the oldest goes first
 inline constexpr float BRICK_DENT = 0.06f; // meters, at most

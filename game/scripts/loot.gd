@@ -10,9 +10,12 @@ signal fell(number: int, to: Transform3D) ## off its furniture, or through a hol
 
 const REACH := Props.REACH
 const BESIDE := 0.14 ## small things are also found this far beside where one looks, more for larger ones
-const SHARE := 0.36 ## of all places hold something, and a little more for each start, up to MOST_SHARE
-const SHARE_EACH := 0.012
-const MOST_SHARE := 0.44
+const SHARE := 0.20 ## of all places hold something, and more for each defender, up to MOST_SHARE
+const SHARE_EACH := 0.045
+const MOST_SHARE := 0.62
+const GUN_SHARE := 0.25 ## of what is hidden are firearms
+const OPENLY := 7.0 ## things lie on tables, and as many on the floor, and more for each defender
+const OPENLY_EACH := 2.5
 const NEAREST := 3 ## pieces of furniture around a start, one of which holds a firearm
 const SAME_FLOOR := Vector2(-0.6, 2.5) ## how far below and above the feet of a start counts as the same storey
 const WALL := 4.0 ## meters longer a way counts with a wall in between
@@ -20,15 +23,14 @@ const ROOM_REACH := 9.0 ## furniture that sees each other over at most this is i
 const ROOM_SHARE := 1.6 ## no room has more than this times what it would have if all were spread evenly
 const START_GUNS := {"pistol": 5.0, "smg": 4.0, "shotgun": 2.0, "rifle": 1.2}
 const FAR_GUNS := {"pistol": [2.0, 0.0], "smg": [3.0, 0.4], "rifle": [3.0, 1.5], "shotgun": [2.5, 0.8], "sniper": [2.0, 2.5]} ## how often, and how much it likes to be far from every start
-const REST := {"medkit": 1.6, "vest_light": 2.0, "vest_heavy": 0.8, "helmet": 2.0, "smoke": 2.0, "charge": 0.5, "strip": 0.5, "ammo": 6.0}
+const REST := {"medkit": 0.65, "vest_light": 1.7, "vest_heavy": 0.8, "helmet": 1.7, "smoke": 0.5, "charge": 0.2, "strip": 0.2, "ammo": 4.0}
 const WET: Array[String] = ["washing_machine", "sink_unit", "kitchen_cabinet", "wall_cabinet", "fridge", "wash_basin", "mirror"] ## kitchens and bathrooms, where medkits are
-const WORKSHOP: Array[String] = ["crate", "workbench", "tool_rack", "tool_cabinet", "toolbox", "paint_can", "tool_bench", "lathe", "wood_pile", "firewood"] ## planks lie beside these
 const TABLES := {"dining_table": "top", "coffee_table": "top", "stool": "seat", "workbench": "top", "tv_stand": "top", "nightstand": "top", "telephone_table": "top",
 	"sewing_machine_table": "top", "kitchen_cabinet": "top", "washing_machine": "top", "reception_desk": "top", "bar_counter": "top", "plant_bench": "top", "tool_bench": "top",
 	"cutting_table": "top", "radio_table": "top"} ## things may lie openly on these
 const BESIDE_THESE: Array[String] = ["dining_table", "coffee_table", "sofa_bed", "armchair", "wardrobe", "wall_unit", "iron_bed", "bookshelf", "crate", "workbench", "tool_cabinet", "stove", "fridge", "nightstand", "kitchen_cabinet",
 	"hay_bales", "cart", "potato_bin", "wine_rack", "stacked_furniture", "tool_bench", "bar_counter"] ## and on the floor next to these
-const OPEN := {"ammo": 5.0, "smoke": 2.0, "medkit": 1.0, "helmet": 1.2, "vest_light": 0.8, "pistol": 1.2, "smg": 0.4, "shotgun": 0.3, "strip": 0.4} ## how often each lies openly
+const OPEN := {"ammo": 4.0, "pistol": 1.7, "smg": 1.5, "shotgun": 0.9, "rifle": 0.9, "sniper": 0.4, "helmet": 1.0, "vest_light": 1.0, "medkit": 0.4, "smoke": 0.3, "strip": 0.1} ## how often each lies openly
 ## Room for what is too long for a drawer. Such places are not counted among the containers.
 const LONG := {
 	"wardrobe": [{"behind": "door_m", "on": "base", "box": [0.133, 0.81, -0.02, 0.114, 1.4, 0.44], "stands": true}], # between the coats and the shelves
@@ -38,6 +40,7 @@ const LONG := {
 const OVERHEAD := 1.9 ## above the feet: too high to look into, so the first gun is never up there
 const STEEL := 2.5 ## times brighter than other loose things in the same light, or dark steel is lost in a drawer. Held guns have GunModel.BRIGHTER
 const GRAVITY := 9.8
+const GLINT := 1.2 ## how much a pickup glows while nobody can reach it: small and often dark, it needs more than a door. In reach it is 1 more, see UseHint
 const TIPPED := 0.6 ## how upright furniture must be to keep what is in it, as a cosine
 const FIRST := 3 ## physics steps until walls can be felt
 
@@ -98,6 +101,7 @@ var _wanted: Array = [] ## what fill was asked for too early
 var _is_full := false
 var _dice := RandomNumberGenerator.new()
 var _places: Array[Place] = []
+var _share := SHARE ## of the places are used this round
 var _in_room := {} ## how many things lie in each room
 var _room_size := {} ## and how many places it has
 var _in_thing := {} ## the places used in each piece of furniture
@@ -118,6 +122,8 @@ func _ready() -> void:
 		for item: String in Gear.ITEMS:
 			var model := _model(item)
 			WarmUp.prepare(model.mesh, model.look)
+			WarmUp.prepare(model.hull, LootMark.ink())
+		WarmUp.prepare(LootMark.card(), LootMark.beam_look())
 
 
 # --- what one can do ---
@@ -144,11 +150,11 @@ func is_full() -> bool:
 
 
 ## What somebody with these eyes could take now: {number, item, node, spot, text}, or nothing. spot is seen from node.
-func in_reach(eye: Vector3, ahead: Vector3) -> Dictionary:
+func in_reach(eye: Vector3, ahead: Vector3, may := Callable()) -> Dictionary:
 	var best: Item = null
 	var nearest := INF
 	for it: Item in _items.values():
-		if not it.node.visible or it.node.global_position.distance_squared_to(eye) > (REACH + 0.8) * (REACH + 0.8) or not _is_open(it, 0.5):
+		if not it.node.visible or it.node.global_position.distance_squared_to(eye) > (REACH + 0.8) * (REACH + 0.8) or not _is_open(it, 0.5) or may.is_valid() and not may.call(it.number):
 			continue
 		var body := it.node.global_transform
 		var wide := clampf(it.size.z / 2, 0.0, 0.1)
@@ -168,7 +174,7 @@ func in_reach(eye: Vector3, ahead: Vector3) -> Dictionary:
 			best = it
 	if best == null:
 		return {}
-	return {"number": best.number, "item": best.item, "node": best.node, "spot": Vector3.UP * best.size.y / 2, "text": text_for(best.item, best.rounds)}
+	return {"number": best.number, "item": best.item, "node": best.node, "spot": Vector3.UP * best.size.y / 2, "off": nearest, "text": text_for(best.item, best.rounds)}
 
 
 ## rounds: how many are in it. That is only said when some are missing.
@@ -357,13 +363,14 @@ func _find_rooms(rays: PhysicsRayQueryParameters3D, all: Array[Place]) -> void:
 
 func _deal(starts: Array[Vector3]) -> void:
 	var count := _places.filter(func(place: Place) -> bool: return not place.extra).size()
-	var total := roundi(count * minf(SHARE + SHARE_EACH * starts.size(), MOST_SHARE))
+	_share = minf(SHARE + SHARE_EACH * starts.size(), MOST_SHARE)
+	var total := roundi(count * _share)
 	var guns: Array[String] = []
 	for i in starts.size(): # these come first, so there is room for them
 		var gun := _put_near(starts[i], i)
 		if gun:
 			guns.append(gun)
-	var most := maxi(starts.size() + 1, mini(starts.size() * 2 + 1, roundi(total * 0.24)))
+	var most := maxi(starts.size() + 1, roundi(total * GUN_SHARE))
 	while guns.size() < most:
 		var gun := _pick(FAR_GUNS, func(name: String) -> float: return FAR_GUNS[name][0])
 		if not _put_somewhere(gun, FAR_GUNS[gun][1]):
@@ -471,11 +478,12 @@ func _is_free(place: Place) -> bool:
 	if place.used:
 		return false
 	var inside: Array = _in_thing.get(place.thing, [])
-	return inside.size() <= _thing_size.get(place.thing, 0) / 4 and not inside.any(func(other: Place) -> bool: return other.box.intersects(place.box))
+	var room: int = _thing_size.get(place.thing, 0)
+	return inside.size() <= maxi(room / 4, int(room * _share)) and not inside.any(func(other: Place) -> bool: return other.box.intersects(place.box))
 
 
 func _has_share_left(place: Place) -> bool:
-	return _in_room.get(place.room, 0) < maxi(1, ceili(_room_size.get(place.room, 1) * SHARE * ROOM_SHARE))
+	return _in_room.get(place.room, 0) < maxi(1, ceili(_room_size.get(place.room, 1) * _share * ROOM_SHARE))
 
 
 ## One name from the list, by how often each should come.
@@ -571,11 +579,12 @@ func _lie(size: Vector3, place: Place) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, angle + (PI if _dice.randf() < 0.5 else 0.0)), at)
 
 
-## Some things on tables and on the floor, and planks beside crates and workbenches. Whether there is room depends on where furniture
+## Some things on tables and on the floor. Whether there is room depends on where furniture
 ## stands now, which may differ from computer to computer: so each has its own dice and keeps its number even if it finds no room.
 func _lay_openly(people: int, guns: Array[String]) -> void:
 	var tables := _of_kinds(TABLES.keys())
-	for i in mini(2 + people, tables.size()):
+	var count := roundi(OPENLY + OPENLY_EACH * people)
+	for i in mini(count, tables.size()):
 		_dice.seed = hash([_seed, "table", i])
 		var number := _next
 		_next += 1
@@ -598,8 +607,7 @@ func _lay_openly(people: int, guns: Array[String]) -> void:
 			if _is_empty(place.start * Transform3D(lies.basis, lies.origin + Vector3.UP * (size.y / 2 + 0.006)), size, table):
 				_tie(_make(item, -1, number), place, lies)
 				break
-	_lay_beside("crate", _of_kinds(WORKSHOP), 1 + people / 2, func() -> String: return "plank")
-	_lay_beside("floor", _of_kinds(BESIDE_THESE), 2 + people, _pick_open.bind(guns))
+	_lay_beside("floor", _of_kinds(BESIDE_THESE), count, _pick_open.bind(guns))
 
 
 func _pick_open(guns: Array[String]) -> String:
@@ -683,6 +691,9 @@ func _make(item: String, rounds: int, number := -1) -> Item:
 	it.node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	it.node.visible = false
 	it.node.visibility_range_end = 35.0
+	it.node.set_instance_shader_parameter(UseHint.GLOW, GLINT)
+	it.node.set_meta(UseHint.ALWAYS, GLINT)
+	LootMark.put_on(it.node, item, model.hull, it.size.y)
 	add_child(it.node)
 	_items[it.number] = it
 	return it
@@ -738,6 +749,7 @@ static func _model(item: String) -> Dictionary:
 	else:
 		model = _from("res://art/items/%s.obj" % item, "res://art/items/items.tres")
 	model.bright = STEEL if Gear.is_gun(item) or Gear.gun_of(item) or item in ["smoke", "strip"] else 1.0
+	model.hull = LootMark.hull_of(model.mesh)
 	_models[item] = model
 	return model
 

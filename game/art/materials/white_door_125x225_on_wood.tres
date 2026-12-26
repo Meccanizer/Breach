@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/pixel_lit.gdshader" id="1_xb6r3"]
+[ext_resource type="Texture2D" path="res://art/textures/white_door_n.png" id="2_tvolh"]
+[ext_resource type="Texture2D" path="res://art/textures/wood_n.png" id="3_reb58"]
+[ext_resource type="Texture2D" path="res://art/textures/wood.png" id="4_t2p3p"]
+[ext_resource type="Texture2D" path="res://art/textures/white_door.png" id="5_syfbh"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_xb6r3")
+shader_parameter/picture = ExtResource("5_syfbh")
+shader_parameter/bumps = ExtResource("2_tvolh")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.8, 0.44444445)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.5
+shader_parameter/shine = 0.4
+shader_parameter/metal = null
+shader_parameter/has_core = true
+shader_parameter/core_picture = ExtResource("4_t2p3p")
+shader_parameter/core_bumps = ExtResource("3_reb58")
+shader_parameter/core_repeat_per_meter = Vector2(0.5, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.74, 0.6, 0.42, 1)
+shader_parameter/torn_width = null
+shader_parameter/use_baked = null

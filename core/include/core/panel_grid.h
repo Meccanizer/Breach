@@ -54,6 +54,7 @@ public:
     bool is_frame() const { return left_out_ > 0; }
     // Pieces that were never there, as between the bars of a window frame. Only before anything breaks.
     void leave_out(const Rect &gap);
+    void hang(bool right_hinge) { hinge_ = right_hinge ? cols_ - 1 : 0; } // a door: only its hinges hold it
     bool torn(int c, int r) const { return inside(c, r) && !pieces_[index(c, r)] && (never_.empty() || !never_[index(c, r)]); }
     bool solid(int c, int r) const { return inside(c, r) && pieces_[index(c, r)]; }
 
@@ -93,13 +94,15 @@ private:
     void tear(Vec2 at, float radius, uint32_t seed);
     bool wear_down(int c, int r, int amount); // true when the piece gives way
     void dent(Vec2 at, float radius, float depth, float deepest, bool back);
-    void drop_loose(); // takes out whatever no longer hangs on to the panel's border, or a blind's top
+    void drop_loose(); // takes out whatever no longer hangs on to the panel's border, a blind's top or a door's hinges
+    bool give_way();   // true when so little of a pane or a door was left that the rest fell too
 
     Material material_;
     int cols_, rows_;
     float thickness_;
     int solid_count_;
     int left_out_ = 0;
+    int hinge_ = -1; // the column a door hangs by
     std::vector<uint8_t> never_; // left out; empty when nothing is
     std::vector<uint8_t> pieces_;
     std::vector<Cell> removed_;

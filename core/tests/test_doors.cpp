@@ -13,9 +13,9 @@ struct Doorway {
     World w;
     uint32_t door;
 
-    explicit Doorway(bool right_hinge = false) {
+    explicit Doorway(bool right_hinge = false, int cols = 16) {
         const Pose pose{{1, 0, 5}, {-1, 0, 0}, {0, 1, 0}, {0, 0, -1}};
-        door = w.add_panel(pose, PanelGrid(Material::Wood, 16, 32, 0.05f));
+        door = w.add_panel(pose, PanelGrid(Material::Wood, cols, 32, 0.05f));
         w.hang(door, right_hinge);
     }
     void run(float seconds) {
@@ -144,4 +144,74 @@ TEST_CASE("smoke stays behind a closed door and drifts out of an open one") {
     };
     CHECK(leaked(false) == 0);
     CHECK(leaked(true) >= 5);
+}
+
+namespace {
+
+int shots_until_gone(const BulletDef &gun, bool right_hinge) {
+    Doorway d(right_hinge, 20); // as wide as the doors of the house
+    for (int i = 0; i < 400; i++) {
+        if (!d.w.panel(d.door).solid_count()) return i;
+        const float x = 0.95f - 1.15f * float(i * 7 % 11) / 10, y = 0.2f + 1.6f * float(i * 5 % 13) / 12;
+        d.w.fire(gun, {x, y, 4}, {0, 0, 1}, 0, uint32_t(i));
+        d.run(0.05f);
+        d.w.take_events();
+    }
+    return 400;
+}
+
+} // namespace
+
+TEST_CASE("a door with too much of it gone breaks apart whole") {
+    for (bool right : {false, true}) {
+        CAPTURE(right);
+        Doorway d(right);
+        PanelGrid &leaf = d.w.panel(d.door);
+        const int whole = leaf.solid_count();
+        int least = whole;
+        for (int i = 0; i < 400 && leaf.solid_count(); i++) {
+            least = leaf.solid_count();
+            d.w.strike(d.door, {0.1f + 0.8f * float(i * 7 % 11) / 10, 0.2f + 1.6f * float(i * 5 % 13) / 12, 5}, {0, 0, 1}, 900);
+        }
+        CHECK(leaf.solid_count() == 0);
+        CHECK(least >= whole * tuning::DOOR_HOLDS); // nothing less than that ever hung there
+        CHECK(leaf.take_removed().size() == size_t(whole)); // all of it flies as debris
+    }
+    MESSAGE("rifle " << shots_until_gone(RIFLE, false) << ", pistol " << shots_until_gone(PISTOL, true) << ", sniper " << shots_until_gone(SNIPER, false));
+}
+
+TEST_CASE("what is cut off from the hinges falls, wherever else it touches the frame") {
+    for (bool right : {false, true}) {
+        CAPTURE(right);
+        Doorway d(right);
+        PanelGrid &leaf = d.w.panel(d.door);
+        const int held = right ? 12 : 3; // a slit from top to bottom, near the edge that opens
+        for (int r = 0; r < leaf.rows() - 1; r++) leaf.remove(right ? 1 : 14, r);
+        CHECK(leaf.solid(right ? 0 : 15, 5));
+        const float x = right ? 1 - 1.5f / 16 : 1 - 14.5f / 16; // the last of it
+        d.w.strike(d.door, {x, 1.97f, 5}, {0, 0, 1}, 200);
+        CHECK_FALSE(leaf.solid(right ? 0 : 15, 5));
+        CHECK(leaf.solid(held, 5));
+    }
+}
+
+TEST_CASE("a wall with as much gone stays") {
+    World w;
+    const uint32_t wall = w.add_panel({{1, 0, 5}, {-1, 0, 0}, {0, 1, 0}, {0, 0, -1}}, PanelGrid(Material::Wood, 16, 32, 0.05f));
+    for (int r = 1; r < 25; r++)
+        for (int c = 1; c < 15; c++) w.panel(wall).remove(c, r);
+    w.strike(wall, {0.5f, 1.8f, 5}, {0, 0, 1}, 900);
+    CHECK(w.panel(wall).solid_count() > 60);
+}
+
+TEST_CASE("a guest's door breaks apart with the host's") {
+    Doorway host, guest;
+    host.w.lead();
+    guest.w.follow();
+    for (int i = 0; i < 400 && host.w.panel(host.door).solid_count(); i++) {
+        host.w.strike(host.door, {0.1f + 0.8f * float(i * 7 % 11) / 10, 0.2f + 1.6f * float(i * 5 % 13) / 12, 5}, {0, 0, 1}, 900);
+        for (const Change &change : host.w.take_changes()) guest.w.apply(change);
+        REQUIRE(host.w.panel(host.door).to_bits() == guest.w.panel(guest.door).to_bits());
+    }
+    CHECK(guest.w.panel(guest.door).solid_count() == 0);
 }

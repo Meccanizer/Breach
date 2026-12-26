@@ -97,12 +97,18 @@ func _choose_looks() -> void:
 		parquet = Surfaces.make("parquet", Vector2(4, 4), 0.4, 0.4, 0.7), red_boards = Surfaces.make("floor_boards", Vector2(4, 2), 0.45, 0.4),
 		felt = Surfaces.make("felt", Vector2(4, 4), 0.95, 0.1), asphalt = Surfaces.make("asphalt", Vector2(4, 4), 0.95, 0.1),
 		lawn = Surfaces.make("lawn", Vector2(4, 4), 1.0, 0.05), fence = Surfaces.make("fence", Vector2(4, 2.5), 0.9, 0.15),
-		gate = Surfaces.make("garage", Vector2(2.5, 2.1), 0.6, 0.35),
-		gray_door = Surfaces.make("door", Vector2(1, 2.125), 0.5, 0.4, 1.0, Color(0.72, 0.84, 0.82), "door_gray"),
 	})
-	leaf_face = Surfaces.make("white_door", Vector2(1, 2.125), 0.5, 0.4)
 	frame_face = Surfaces.make("white_paint", Vector2(2, 2), 0.5, 0.4)
 	lined = true
+
+
+## A door's picture, as large as the leaf it is on.
+func _leaf_look(what: String, size: Vector2) -> Material:
+	var called := "%s_%dx%d" % [what, roundi(size.x * 100), roundi(size.y * 100)]
+	match what:
+		"garage": return Surfaces.make(what, size, 0.6, 0.35, 1.0, Color.WHITE, called)
+		"door_gray": return Surfaces.make("door", size, 0.5, 0.4, 1.0, Color(0.72, 0.84, 0.82), called)
+		_: return Surfaces.make(what, size, 0.5, 0.4, 1.0, Color.WHITE, called)
 
 
 func _look_of(id: String) -> Material:
@@ -507,7 +513,9 @@ func _doors(w: Wall, kind: Dictionary, start: Vector3, along: Vector3, front: Ve
 	var glazed: bool = "glass" in o.kind
 	var gate: bool = pair and o.wide > 2.1 and (_is_outside(w.left) or _is_outside(w.right))
 	var wide: float = o.wide / 2 if pair else o.wide
-	var skin: Material = look.gate if gate and w.left == "garage" else planks if gate else look.gray_door if _is_outside(w.left) or _is_outside(w.right) else panel_door if w.material == Kit.WOOD else leaf_face
+	var high := snappedf(tall, 0.0625)
+	var halves: bool = gate and w.left == "garage" # one picture across both leaves
+	var skin: Material = planks if gate and not halves else _leaf_look("garage" if halves else "door_gray" if _is_outside(w.left) or _is_outside(w.right) else "door" if w.material == Kit.WOOD else "white_door", Vector2(wide * 2 if halves else wide, high))
 	var leaf := _kind(Kit.WOOD, LEAF, skin, planks, kind.behind, skin)
 	for i in 2 if pair else 1:
 		var from: float = o.from + wide * i
@@ -517,9 +525,9 @@ func _doors(w: Wall, kind: Dictionary, start: Vector3, along: Vector3, front: Ve
 		if glazed:
 			door = Kit.glass_door(foot + along * (from if low_is_left else from + wide) - front * 0.02, front, hinge)
 		else:
-			door = _panel(leaf, foot, along, front, from, from + wide, 0, snappedf(tall, 0.0625))
+			door = _panel(leaf, foot, along, front, from, from + wide, 0, high)
 			door.hinge = hinge
-		door.texture_offset = Vector2.ZERO
+		door.texture_offset = Vector2(wide * (i if low_is_left else 1 - i), 0) if gate else Vector2.ZERO
 		door.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC if not glazed else door.gi_mode
 		if o.has("lock"):
 			door.set_meta("lock", o.lock)
