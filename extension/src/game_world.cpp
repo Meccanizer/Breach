@@ -1,0 +1,449 @@
+#include "game_world.h"
+
+#include "convert.h"
+#include "core/noise.h"
+
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/core/class_db.hpp>
+
+#include <cstring>
+#include <type_traits>
+
+#include <algorithm>
+
+using namespace godot;
+
+void GameWorld::_notification(int what) {
+    if (Engine::get_singleton()->is_editor_hint()) return;
+    if (what == NOTIFICATION_READY) {
+        adopt_panels(this);
+        show_doors();
+        set_physics_process(true);
+    } else if (what == NOTIFICATION_PHYSICS_PROCESS) {
+        step();
+    }
+}
+
+void GameWorld::take_in(BreakablePanel *panel) {
+    const Transform3D at = panel->get_global_transform().orthonormalized();
+    const core::Pose pose{to_core(at.origin), to_core(at.basis.get_column(0)), to_core(at.basis.get_column(1)), to_core(at.basis.get_column(2))};
+    const uint32_t id = world.add_panel(pose, panel->new_grid());
+    panels.push_back(ObjectID(panel->get_instance_id()));
+    panel_ids[panel->get_instance_id()] = id;
+    if (panel->get_hinge() > 0) {
+        world.hang(id, panel->get_hinge() == 2);
+        world.set_door(id, Math::deg_to_rad(panel->get_start_angle()));
+        shown_angles.push_back(0);
+    }
+}
+
+void GameWorld::adopt_panels(Node *node) {
+    for (int i = 0; i < node->get_child_count(); i++) {
+        Node *child = node->get_child(i);
+        if (BreakablePanel *panel = Object::cast_to<BreakablePanel>(child)) {
+            take_in(panel);
+        }
+        adopt_panels(child);
+    }
+}
+
+BreakablePanel *GameWorld::panel_for(uint32_t id) const {
+    return id && id <= panels.size() ? Object::cast_to<BreakablePanel>(ObjectDB::get_instance(panels[id - 1])) : nullptr;
+}
+
+uint32_t GameWorld::id_of(BreakablePanel *panel) const {
+    if (!panel) return 0;
+    auto found = panel_ids.find(panel->get_instance_id());
+    return found == panel_ids.end() ? 0 : found->second;
+}
+
+void GameWorld::use_door(BreakablePanel *door, const Vector3 &user) {
+    const uint32_t id = id_of(door);
+    ERR_FAIL_COND_MSG(!id || !world.is_door(id), "This is not a door of this GameWorld.");
+    world.use_door(id, to_core(user));
+    emit_signal("door_used", door, !Math::is_zero_approx(world.door_target(id)));
+}
+
+void GameWorld::set_door(BreakablePanel *door, float angle, float target) {
+    if (const uint32_t id = id_of(door)) world.set_door(id, Math::deg_to_rad(angle), Math::deg_to_rad(target));
+}
+
+float GameWorld::door_target(BreakablePanel *door) const {
+    const uint32_t id = id_of(door);
+    return id ? Math::rad_to_deg(world.door_target(id)) : 0;
+}
+
+void GameWorld::hold_door(BreakablePanel *door, bool held) {
+    if (const uint32_t id = id_of(door)) world.hold_door(id, held);
+}
+
+float GameWorld::door_angle(BreakablePanel *door) const {
+    const uint32_t id = id_of(door);
+    return id ? Math::rad_to_deg(world.door_angle(id)) : 0;
+}
+
+int GameWorld::door_turns(BreakablePanel *door) const {
+    const uint32_t id = id_of(door);
+    const float left = id ? world.door_target(id) - world.door_angle(id) : 0;
+    return left > 0 ? 1 : left < 0 ? -1 : 0;
+}
+
+void GameWorld::show_doors() {
+    const std::vector<core::Door> &doors = world.doors();
+    for (size_t i = 0; i < doors.size(); i++) {
+        if (doors[i].angle == shown_angles[i]) continue;
+        shown_angles[i] = doors[i].angle;
+        const core::Pose &pose = world.pose(doors[i].panel);
+        if (BreakablePanel *panel = panel_for(doors[i].panel)) {
+            Basis turned;
+            turned.set_column(0, to_godot(pose.right));
+            turned.set_column(1, to_godot(pose.up));
+            turned.set_column(2, to_godot(pose.normal));
+            panel->set_global_transform(Transform3D(turned, to_godot(pose.origin)));
+            if (doors[i].angle == doors[i].target) emit_signal("door_stopped", panel, !Math::is_zero_approx(doors[i].angle));
+        }
+    }
+}
+
+int GameWorld::fire(int gun, const Vector3 &pos, const Vector3 &dir, float stray, int64_t seed, int64_t owner) {
+    ERR_FAIL_INDEX_V(gun, core::GUN_COUNT, 0);
+    core::BulletDef def = core::GUNS[gun];
+    def.speed *= speed_scale;
+    return int(world.fire(def, to_core(pos), to_core(dir), stray, uint32_t(seed), uint32_t(owner), gun));
+}
+
+void GameWorld::set_body(int64_t id, const PackedFloat32Array &parts) {
+    ERR_FAIL_COND(parts.size() % 8 != 0);
+    std::vector<core::BodyPart> all;
+    for (int i = 0; i < parts.size(); i += 8)
+        all.push_back({{parts[i], parts[i + 1], parts[i + 2]}, {parts[i + 3], parts[i + 4], parts[i + 5]}, parts[i + 6], core::Zone(CLAMP(int(parts[i + 7]), 0, core::ZONES - 1))});
+    world.set_body(uint32_t(id), std::move(all));
+}
+
+void GameWorld::remove_body(int64_t id) { world.remove_body(uint32_t(id)); }
+
+static_assert(std::is_trivially_copyable_v<core::Change>);
+
+PackedByteArray GameWorld::take_changes() {
+    const std::vector<core::Change> changes = world.take_changes();
+    PackedByteArray bytes;
+    if (changes.empty()) return bytes;
+    bytes.resize(int64_t(changes.size() * sizeof(core::Change)));
+    std::memcpy(bytes.ptrw(), changes.data(), changes.size() * sizeof(core::Change));
+    return bytes;
+}
+
+void GameWorld::apply_changes(const PackedByteArray &bytes) {
+    ERR_FAIL_COND(bytes.size() % sizeof(core::Change) != 0);
+    std::vector<core::Change> changes(bytes.size() / sizeof(core::Change));
+    std::memcpy(changes.data(), bytes.ptr(), size_t(bytes.size()));
+    for (const core::Change &change : changes) {
+        const std::vector<uint32_t> walls = world.apply(change);
+        if (walls.empty()) continue;
+        BreakablePanel *panel = panel_for(change.panel);
+        if (change.type == core::Change::Blasted && panel) {
+            show_blast(panel, walls, panel->get_global_transform().xform(Vector3(change.at.x, change.at.y, 0)), change.heavy);
+            continue;
+        }
+        (world.panel(change.panel).any_removed() ? changed : scratched).insert(change.panel);
+        if (change.type == core::Change::Wrecked) blasted.insert(change.panel);
+    }
+}
+
+float GameWorld::bullet_speed(int gun) const {
+    ERR_FAIL_INDEX_V(gun, core::GUN_COUNT, 0);
+    return core::GUNS[gun].speed * speed_scale;
+}
+
+void GameWorld::blast(BreakablePanel *panel, const Vector3 &world_pos, bool heavy) {
+    ERR_FAIL_NULL(panel);
+    auto found = panel_ids.find(panel->get_instance_id());
+    ERR_FAIL_COND_MSG(found == panel_ids.end(), "This panel does not belong to this GameWorld.");
+    const Vector3 local = panel->get_global_transform().affine_inverse().xform(world_pos);
+    const core::Blast kind = heavy ? core::Blast::Heavy : core::Blast::Strip;
+    const uint32_t seed = found->second * 7919u + ++blasts;
+    show_blast(panel, world.blast(found->second, {float(local.x), float(local.y)}, kind, seed), world_pos, heavy);
+}
+
+void GameWorld::show_blast(BreakablePanel *panel, const std::vector<uint32_t> &walls, const Vector3 &world_pos, bool heavy) {
+    for (uint32_t id : walls) {
+        if (world.panel(id).any_removed()) {
+            changed.insert(id);
+            blasted.insert(id);
+        } else {
+            scratched.insert(id); // held, but blackened
+        }
+    }
+    emit_signal("exploded", panel, world_pos, panel->get_global_transform().basis.get_column(2).normalized(), heavy);
+}
+
+bool GameWorld::strike(BreakablePanel *panel, const Vector3 &pos, const Vector3 &way, float energy) {
+    ERR_FAIL_NULL_V(panel, false);
+    auto found = panel_ids.find(panel->get_instance_id());
+    if (found == panel_ids.end()) return false;
+    return world.strike(found->second, to_core(pos), to_core(way), energy);
+}
+
+bool GameWorld::hurt_door(BreakablePanel *door, float share, const Vector3 &pos, const Vector3 &way) {
+    const uint32_t id = id_of(door);
+    return id && world.hurt_door(id, share, to_core(pos), to_core(way.normalized()));
+}
+
+Dictionary GameWorld::blow(const Vector3 &eye, const Vector3 &way, bool butt, int owner) {
+    Dictionary found;
+    ERR_FAIL_COND_V(way.is_zero_approx(), found);
+    const auto landed = world.blow(to_core(eye), to_core(way), core::BLOWS[butt], uint32_t(owner));
+    if (!landed.landed) return found;
+    found["at"] = to_godot(landed.pos);
+    found["body"] = int64_t(landed.body);
+    found["wall"] = landed.panel ? int(world.panel(landed.panel).material()) : -1;
+    return found;
+}
+
+void GameWorld::fling_door(BreakablePanel *door) {
+    if (const uint32_t id = id_of(door)) world.fling_door(id);
+}
+
+void GameWorld::adopt(BreakablePanel *panel) {
+    ERR_FAIL_NULL(panel);
+    if (!id_of(panel)) take_in(panel);
+}
+
+void GameWorld::draw_up(BreakablePanel *blind, float share) {
+    const uint32_t id = id_of(blind);
+    if (!id) return;
+    blind->set_drawn(CLAMP(share, 0.0f, 1.0f));
+    world.draw_up(id, blind->is_away());
+    blind->show_grid(world.panel(id));
+}
+
+void GameWorld::wreck(BreakablePanel *panel) {
+    const uint32_t id = id_of(panel);
+    if (!id || !world.panel(id).solid_count()) return;
+    world.wreck(id);
+    changed.insert(id);
+    blasted.insert(id);
+}
+
+void GameWorld::clear_out(BreakablePanel *panel) {
+    const uint32_t id = id_of(panel);
+    if (id && world.clear_out(id)) changed.insert(id);
+}
+
+void GameWorld::retire(BreakablePanel *panel) {
+    const uint32_t id = id_of(panel);
+    if (!id) return;
+    core::PanelGrid &grid = world.panel(id);
+    grid.remove_all();
+    grid.take_removed();
+    panel->show_grid(grid);
+}
+
+int GameWorld::add_box(const AABB &box) { return world.add_box(to_core(box.position), to_core(box.get_end())); }
+void GameWorld::move_box(int id, const AABB &box) { world.move_box(id, to_core(box.position), to_core(box.get_end())); }
+
+static core::Pose pose_of(const Transform3D &at) {
+    const Basis b = at.basis.orthonormalized();
+    return {to_core(at.origin), to_core(b.get_column(0)), to_core(b.get_column(1)), to_core(b.get_column(2))};
+}
+int GameWorld::add_solid(const Transform3D &middle, const Vector3 &size, float keeps) { return world.add_solid(pose_of(middle), to_core(size), keeps); }
+void GameWorld::move_solid(int id, const Transform3D &middle) { world.move_solid(id, pose_of(middle)); }
+void GameWorld::remove_box(int id) { world.remove_box(id); }
+
+void GameWorld::step() {
+    world.step();
+    show_doors();
+    for (const core::Event &event : world.take_events()) announce(event);
+    // However many bullets hit a wall this frame, it is redrawn once.
+    const std::set<uint32_t> redraw = std::exchange(changed, {});
+    for (uint32_t id : std::exchange(scratched, {}))
+        if (BreakablePanel *panel = redraw.count(id) ? nullptr : panel_for(id)) panel->show_grid(world.panel(id), false);
+    for (uint32_t id : redraw) {
+        if (BreakablePanel *panel = panel_for(id)) {
+            core::PanelGrid &grid = world.panel(id);
+            panel->show_grid(grid);
+            PackedVector3Array places;
+            const Transform3D at = panel->get_global_transform();
+            for (const core::Cell &c : grid.take_removed())
+                places.push_back(at.xform(Vector3((c.c + 0.5f) * grid.piece(), (c.r + 0.5f) * grid.piece(), -grid.thickness() * 0.5f)));
+            emit_signal("panel_opened", panel);
+            emit_signal("pieces_broken", panel, places, blasted.erase(id) > 0);
+        }
+    }
+}
+
+void GameWorld::announce(const core::Event &e) {
+    const Vector3 pos = to_godot(e.pos), normal = to_godot(e.normal);
+    switch (e.type) {
+        case core::Event::DoorBurst: emit_signal("door_burst", panel_for(e.panel), pos, to_godot(e.way)); break;
+        case core::Event::Fired: emit_signal("bullet_fired", int(e.bullet), pos, normal); break;
+        case core::Event::PanelHit:
+            if (e.hit == core::Hit::Mark) scratched.insert(e.panel);
+            else if (e.hit != core::Hit::None) changed.insert(e.panel);
+            emit_signal("panel_hit", panel_for(e.panel), pos, normal, int(e.hit));
+            if (e.ended) emit_signal("bullet_ended", int(e.bullet), pos);
+            break;
+        case core::Event::BoxHit:
+            emit_signal("box_hit", pos, normal, e.box, e.damage, to_godot(e.way));
+            if (e.ended) emit_signal("bullet_ended", int(e.bullet), pos);
+            break;
+        case core::Event::BodyHit:
+            emit_signal("body_hit", int64_t(e.body), int(e.zone), e.gun, e.damage, pos, to_godot(e.way), int64_t(e.owner), e.far);
+            if (e.ended) emit_signal("bullet_ended", int(e.bullet), pos);
+            break;
+        case core::Event::Expired: emit_signal("bullet_ended", int(e.bullet), pos); break;
+    }
+}
+
+void GameWorld::pour_smoke(const Vector3 &pos) { world.pour_smoke(to_core(pos)); }
+
+int GameWorld::throw_smoke(const Vector3 &pos, const Vector3 &velocity) { return int(world.throw_can(to_core(pos), to_core(velocity))); }
+
+PackedVector3Array GameWorld::smoke_cans() const {
+    PackedVector3Array out;
+    for (const core::Can &can : world.cans()) out.push_back(to_godot(can.pos));
+    return out;
+}
+
+float GameWorld::smoke_between(const Vector3 &a, const Vector3 &b) const { return world.smoke_between(to_core(a), to_core(b)); }
+
+bool GameWorld::is_clear(const Vector3 &a, const Vector3 &b) const { return world.lets_light(to_core(a), to_core(b)); }
+bool GameWorld::can_see(const Vector3 &a, const Vector3 &b) const { return world.can_see(to_core(a), to_core(b)); }
+
+void GameWorld::light_smoke(const Color &around, const PackedVector3Array &places, const PackedColorArray &colors, const PackedFloat32Array &ranges) {
+    ERR_FAIL_COND(places.size() != colors.size() || places.size() != ranges.size());
+    std::vector<core::Lamp> lamps;
+    for (int i = 0; i < places.size(); i++)
+        lamps.push_back({to_core(places[i]), {colors[i].r, colors[i].g, colors[i].b}, ranges[i], ranges[i] <= 0});
+    world.light_smoke({around.r, around.g, around.b}, std::move(lamps));
+}
+
+Color GameWorld::light_at(const Vector3 &pos) const {
+    const core::Vec3 light = world.light_at(to_core(pos));
+    return Color(light.x, light.y, light.z);
+}
+
+Color GameWorld::smoke_at(const Vector3 &pos) const {
+    const core::Smoke::Inside here = world.smoke().at(to_core(pos));
+    return Color(here.light.x, here.light.y, here.light.z, here.thickness);
+}
+
+void GameWorld::draw_smoke(const Ref<MultiMesh> &onto, const Vector3 &eye, const Vector3 &ahead, float fraction) {
+    ERR_FAIL_COND(onto.is_null());
+    constexpr int FLOATS = 20; // 12 for the transform, 4 for the color, 4 of our own
+    const int room = onto->get_instance_count();
+    const std::vector<core::Puff> &puffs = world.smoke().puffs();
+    if (puffs.empty()) {
+        if (onto->get_visible_instance_count() != 0) onto->set_visible_instance_count(0);
+        return;
+    }
+    const core::Vec3 from = to_core(eye), way = to_core(ahead);
+    order.clear();
+    for (int i = 0; i < int(puffs.size()); i++) {
+        const float far = (puffs[i].pos - from).dot(way);
+        if (far > -puffs[i].radius) order.push_back({-far, i}); // nothing behind the viewer
+    }
+    std::sort(order.begin(), order.end());
+    const int count = std::min(room, int(order.size()));
+    if (buffer.size() != room * FLOATS) buffer.resize(room * FLOATS);
+    float *out = buffer.ptrw();
+    const float back = core::TICK * (1 - fraction);
+    for (int n = 0; n < count; n++, out += FLOATS) {
+        const core::Puff &p = puffs[order[order.size() - count + n].second];
+        const core::Vec3 at = p.pos - p.vel * back;
+        const float turn = core::chance(p.seed, 3, 3) * 6.2831853f + p.age * (core::chance(p.seed, 4, 3) - 0.5f) * 0.5f;
+        // columns of the basis: low corner of the free room, high corner, {radius, turn, thickness}
+        const float values[FLOATS] = {
+                p.low.x, p.high.x, p.radius, at.x,
+                p.low.y, p.high.y, turn, at.y,
+                p.low.z, p.high.z, p.density() * core::tuning::SMOKE_THICK, at.z,
+                p.light.x, p.light.y, p.light.z, 1,
+                core::chance(p.seed, 5, 3), p.age / p.life, float(int(p.kind)), 1 / (1 + 0.09f * p.crowd)};
+        std::copy(values, values + FLOATS, out);
+    }
+    onto->set_buffer(buffer);
+    onto->set_visible_instance_count(count);
+}
+
+PackedInt32Array GameWorld::bullet_ids() const {
+    PackedInt32Array out;
+    for (const core::Bullet &b : world.bullets()) out.push_back(int(b.id));
+    return out;
+}
+
+PackedVector3Array GameWorld::bullet_positions() const {
+    PackedVector3Array out;
+    for (const core::Bullet &b : world.bullets()) out.push_back(to_godot(b.pos));
+    return out;
+}
+
+PackedVector3Array GameWorld::bullet_velocities() const {
+    PackedVector3Array out;
+    for (const core::Bullet &b : world.bullets()) out.push_back(to_godot(b.vel));
+    return out;
+}
+
+void GameWorld::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("fire", "gun", "pos", "dir", "stray", "seed", "owner"), &GameWorld::fire, DEFVAL(0.0f), DEFVAL(0), DEFVAL(0));
+    ClassDB::bind_method(D_METHOD("set_body", "id", "parts"), &GameWorld::set_body);
+    ClassDB::bind_method(D_METHOD("remove_body", "id"), &GameWorld::remove_body);
+    ClassDB::bind_method(D_METHOD("lead"), &GameWorld::lead);
+    ClassDB::bind_method(D_METHOD("follow"), &GameWorld::follow);
+    ClassDB::bind_method(D_METHOD("take_changes"), &GameWorld::take_changes);
+    ClassDB::bind_method(D_METHOD("apply_changes", "bytes"), &GameWorld::apply_changes);
+    ClassDB::bind_method(D_METHOD("panel_number", "panel"), &GameWorld::panel_number);
+    ClassDB::bind_method(D_METHOD("panel_by_number", "number"), &GameWorld::panel_by_number);
+    ClassDB::bind_method(D_METHOD("set_door", "door", "angle", "target"), &GameWorld::set_door);
+    ClassDB::bind_method(D_METHOD("door_target", "door"), &GameWorld::door_target);
+    ClassDB::bind_method(D_METHOD("blast", "panel", "world_pos", "heavy"), &GameWorld::blast);
+    ClassDB::bind_method(D_METHOD("adopt", "panel"), &GameWorld::adopt);
+    ClassDB::bind_method(D_METHOD("draw_up", "blind", "share"), &GameWorld::draw_up);
+    ClassDB::bind_method(D_METHOD("wreck", "panel"), &GameWorld::wreck);
+    ClassDB::bind_method(D_METHOD("clear_out", "panel"), &GameWorld::clear_out);
+    ClassDB::bind_method(D_METHOD("retire", "panel"), &GameWorld::retire);
+    ClassDB::bind_method(D_METHOD("hurt_door", "door", "share", "pos", "way"), &GameWorld::hurt_door);
+    ClassDB::bind_method(D_METHOD("fling_door", "door"), &GameWorld::fling_door);
+    ClassDB::bind_method(D_METHOD("blow", "eye", "way", "butt", "owner"), &GameWorld::blow);
+    ClassDB::bind_method(D_METHOD("strike", "panel", "pos", "way", "energy"), &GameWorld::strike);
+    ClassDB::bind_method(D_METHOD("use_door", "door", "user"), &GameWorld::use_door);
+    ClassDB::bind_method(D_METHOD("hold_door", "door", "held"), &GameWorld::hold_door);
+    ClassDB::bind_method(D_METHOD("door_angle", "door"), &GameWorld::door_angle);
+    ClassDB::bind_method(D_METHOD("door_turns", "door"), &GameWorld::door_turns);
+    ClassDB::bind_method(D_METHOD("add_box", "box"), &GameWorld::add_box);
+    ClassDB::bind_method(D_METHOD("move_box", "id", "box"), &GameWorld::move_box);
+    ClassDB::bind_method(D_METHOD("add_solid", "middle", "size", "keeps"), &GameWorld::add_solid);
+    ClassDB::bind_method(D_METHOD("move_solid", "id", "middle"), &GameWorld::move_solid);
+    ClassDB::bind_method(D_METHOD("remove_box", "id"), &GameWorld::remove_box);
+    ClassDB::bind_method(D_METHOD("set_speed_scale", "value"), &GameWorld::set_speed_scale);
+    ClassDB::bind_method(D_METHOD("get_speed_scale"), &GameWorld::get_speed_scale);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "speed_scale", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_speed_scale", "get_speed_scale");
+    ClassDB::bind_method(D_METHOD("bullet_speed", "gun"), &GameWorld::bullet_speed);
+    ClassDB::bind_method(D_METHOD("pour_smoke", "pos"), &GameWorld::pour_smoke);
+    ClassDB::bind_method(D_METHOD("throw_smoke", "pos", "velocity"), &GameWorld::throw_smoke);
+    ClassDB::bind_method(D_METHOD("smoke_cans"), &GameWorld::smoke_cans);
+    ClassDB::bind_method(D_METHOD("smoke_count"), &GameWorld::smoke_count);
+    ClassDB::bind_method(D_METHOD("smoke_between", "a", "b"), &GameWorld::smoke_between);
+    ClassDB::bind_method(D_METHOD("is_clear", "a", "b"), &GameWorld::is_clear);
+    ClassDB::bind_method(D_METHOD("can_see", "a", "b"), &GameWorld::can_see);
+    ClassDB::bind_method(D_METHOD("light_smoke", "around", "places", "colors", "ranges"), &GameWorld::light_smoke);
+    ClassDB::bind_method(D_METHOD("draw_smoke", "onto", "eye", "ahead", "fraction"), &GameWorld::draw_smoke);
+    ClassDB::bind_method(D_METHOD("smoke_at", "pos"), &GameWorld::smoke_at);
+    ClassDB::bind_method(D_METHOD("light_at", "pos"), &GameWorld::light_at);
+    ClassDB::bind_method(D_METHOD("bullet_ids"), &GameWorld::bullet_ids);
+    ClassDB::bind_method(D_METHOD("bullet_positions"), &GameWorld::bullet_positions);
+    ClassDB::bind_method(D_METHOD("bullet_velocities"), &GameWorld::bullet_velocities);
+
+    const PropertyInfo id(Variant::INT, "id"), pos(Variant::VECTOR3, "pos"), normal(Variant::VECTOR3, "normal");
+    const PropertyInfo panel(Variant::OBJECT, "panel", PROPERTY_HINT_NODE_TYPE, "BreakablePanel", PROPERTY_USAGE_DEFAULT, "BreakablePanel");
+    ADD_SIGNAL(MethodInfo("door_burst", PropertyInfo(Variant::OBJECT, "door"), pos, PropertyInfo(Variant::VECTOR3, "way")));
+    ADD_SIGNAL(MethodInfo("bullet_fired", id, pos, PropertyInfo(Variant::VECTOR3, "direction")));
+    ADD_SIGNAL(MethodInfo("panel_hit", panel, pos, normal, PropertyInfo(Variant::INT, "hit"))); // 1 mark, 2 opened, 3 shattered
+    ADD_SIGNAL(MethodInfo("panel_opened", panel));
+    ADD_SIGNAL(MethodInfo("body_hit", PropertyInfo(Variant::INT, "body"), PropertyInfo(Variant::INT, "zone"), PropertyInfo(Variant::INT, "gun"), PropertyInfo(Variant::FLOAT, "damage"), pos, PropertyInfo(Variant::VECTOR3, "way"), PropertyInfo(Variant::INT, "owner"), PropertyInfo(Variant::FLOAT, "far")));
+    ADD_SIGNAL(MethodInfo("pieces_broken", panel, PropertyInfo(Variant::PACKED_VECTOR3_ARRAY, "places"), PropertyInfo(Variant::BOOL, "blast")));
+    ADD_SIGNAL(MethodInfo("exploded", panel, pos, normal, PropertyInfo(Variant::BOOL, "heavy")));
+    ADD_SIGNAL(MethodInfo("door_used", panel, PropertyInfo(Variant::BOOL, "opens")));
+    ADD_SIGNAL(MethodInfo("door_stopped", panel, PropertyInfo(Variant::BOOL, "open")));
+    ADD_SIGNAL(MethodInfo("box_hit", pos, normal, PropertyInfo(Variant::INT, "box"), PropertyInfo(Variant::FLOAT, "damage"), PropertyInfo(Variant::VECTOR3, "way")));
+    ADD_SIGNAL(MethodInfo("bullet_ended", id, pos));
+}

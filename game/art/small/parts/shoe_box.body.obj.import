@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://r8a8fyl6k71u"
+path="res://.godot/imported/shoe_box.body.obj-5ee50b52cfd052c72e70d7864e84b6a8.mesh"
+
+[deps]
+
+files=["res://.godot/imported/shoe_box.body.obj-5ee50b52cfd052c72e70d7864e84b6a8.mesh"]
+
+source_file="res://art/small/parts/shoe_box.body.obj"
+dest_files=["res://.godot/imported/shoe_box.body.obj-5ee50b52cfd052c72e70d7864e84b6a8.mesh", "res://.godot/imported/shoe_box.body.obj-5ee50b52cfd052c72e70d7864e84b6a8.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

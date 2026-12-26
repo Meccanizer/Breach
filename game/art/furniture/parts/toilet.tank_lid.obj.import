@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c76l8fyyetgd6"
+path="res://.godot/imported/toilet.tank_lid.obj-d19e39810ab836166d1c2760f6453f0c.mesh"
+
+[deps]
+
+files=["res://.godot/imported/toilet.tank_lid.obj-d19e39810ab836166d1c2760f6453f0c.mesh"]
+
+source_file="res://art/furniture/parts/toilet.tank_lid.obj"
+dest_files=["res://.godot/imported/toilet.tank_lid.obj-d19e39810ab836166d1c2760f6453f0c.mesh", "res://.godot/imported/toilet.tank_lid.obj-d19e39810ab836166d1c2760f6453f0c.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

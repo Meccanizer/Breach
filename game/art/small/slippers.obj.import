@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dhx1qsx2ax033"
+path="res://.godot/imported/slippers.obj-016fe3590af943e7aa3eeb6103683f09.mesh"
+
+[deps]
+
+files=["res://.godot/imported/slippers.obj-016fe3590af943e7aa3eeb6103683f09.mesh"]
+
+source_file="res://art/small/slippers.obj"
+dest_files=["res://.godot/imported/slippers.obj-016fe3590af943e7aa3eeb6103683f09.mesh", "res://.godot/imported/slippers.obj-016fe3590af943e7aa3eeb6103683f09.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=true
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

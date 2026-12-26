@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://byykblamnuebg"
+path="res://.godot/imported/coat_rack.hook_4.obj-5c02c415d9fa62f5760706d0b22e2ab5.mesh"
+
+[deps]
+
+files=["res://.godot/imported/coat_rack.hook_4.obj-5c02c415d9fa62f5760706d0b22e2ab5.mesh"]
+
+source_file="res://art/furniture/parts/coat_rack.hook_4.obj"
+dest_files=["res://.godot/imported/coat_rack.hook_4.obj-5c02c415d9fa62f5760706d0b22e2ab5.mesh", "res://.godot/imported/coat_rack.hook_4.obj-5c02c415d9fa62f5760706d0b22e2ab5.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

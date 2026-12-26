@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dxvlqmmw2dku"
+path="res://.godot/imported/piano.back.obj-54db0dc563a9ebd5f45b1cf310c8847b.mesh"
+
+[deps]
+
+files=["res://.godot/imported/piano.back.obj-54db0dc563a9ebd5f45b1cf310c8847b.mesh"]
+
+source_file="res://art/furniture/parts/piano.back.obj"
+dest_files=["res://.godot/imported/piano.back.obj-54db0dc563a9ebd5f45b1cf310c8847b.mesh", "res://.godot/imported/piano.back.obj-54db0dc563a9ebd5f45b1cf310c8847b.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

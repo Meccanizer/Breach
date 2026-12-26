@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://7iu07xog4kek"
+path="res://.godot/imported/stove.burner_3.obj-2ae3189d47e420a363234df9e3fefca8.mesh"
+
+[deps]
+
+files=["res://.godot/imported/stove.burner_3.obj-2ae3189d47e420a363234df9e3fefca8.mesh"]
+
+source_file="res://art/furniture/parts/stove.burner_3.obj"
+dest_files=["res://.godot/imported/stove.burner_3.obj-2ae3189d47e420a363234df9e3fefca8.mesh", "res://.godot/imported/stove.burner_3.obj-2ae3189d47e420a363234df9e3fefca8.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

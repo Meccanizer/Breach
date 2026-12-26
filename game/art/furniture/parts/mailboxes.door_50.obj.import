@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://oyv1sfn3hhdq"
+path="res://.godot/imported/mailboxes.door_50.obj-7a9a718c9c622c8f2827a51281b75b6e.mesh"
+
+[deps]
+
+files=["res://.godot/imported/mailboxes.door_50.obj-7a9a718c9c622c8f2827a51281b75b6e.mesh"]
+
+source_file="res://art/furniture/parts/mailboxes.door_50.obj"
+dest_files=["res://.godot/imported/mailboxes.door_50.obj-7a9a718c9c622c8f2827a51281b75b6e.mesh", "res://.godot/imported/mailboxes.door_50.obj-7a9a718c9c622c8f2827a51281b75b6e.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

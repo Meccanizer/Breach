@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://b3vi8ougngxsv"
+path="res://.godot/imported/toolbox.obj-5256166c9f0f18ca5f1ae3f2b5e4b18f.mesh"
+
+[deps]
+
+files=["res://.godot/imported/toolbox.obj-5256166c9f0f18ca5f1ae3f2b5e4b18f.mesh"]
+
+source_file="res://art/small/toolbox.obj"
+dest_files=["res://.godot/imported/toolbox.obj-5256166c9f0f18ca5f1ae3f2b5e4b18f.mesh", "res://.godot/imported/toolbox.obj-5256166c9f0f18ca5f1ae3f2b5e4b18f.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=true
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

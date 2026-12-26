@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dro10ban6jq0q"
+path="res://.godot/imported/carpet_frame.obj-2c5b5f2d69105d9d47644833e6e44edf.mesh"
+
+[deps]
+
+files=["res://.godot/imported/carpet_frame.obj-2c5b5f2d69105d9d47644833e6e44edf.mesh"]
+
+source_file="res://art/furniture/carpet_frame.obj"
+dest_files=["res://.godot/imported/carpet_frame.obj-2c5b5f2d69105d9d47644833e6e44edf.mesh", "res://.godot/imported/carpet_frame.obj-2c5b5f2d69105d9d47644833e6e44edf.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=true
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

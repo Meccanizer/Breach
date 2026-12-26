@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://v4wb53tlegm7"
+path="res://.godot/imported/milk_bottle.obj-b99c45291284f36ddbf79f316eab606d.mesh"
+
+[deps]
+
+files=["res://.godot/imported/milk_bottle.obj-b99c45291284f36ddbf79f316eab606d.mesh"]
+
+source_file="res://art/small/milk_bottle.obj"
+dest_files=["res://.godot/imported/milk_bottle.obj-b99c45291284f36ddbf79f316eab606d.mesh", "res://.godot/imported/milk_bottle.obj-b99c45291284f36ddbf79f316eab606d.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=true
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

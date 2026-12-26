@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bvo008a2hrhpc"
+path="res://.godot/imported/dining_table.top.obj-0811ea3aabf92dc1cd9608f84c0b97ad.mesh"
+
+[deps]
+
+files=["res://.godot/imported/dining_table.top.obj-0811ea3aabf92dc1cd9608f84c0b97ad.mesh"]
+
+source_file="res://art/furniture/parts/dining_table.top.obj"
+dest_files=["res://.godot/imported/dining_table.top.obj-0811ea3aabf92dc1cd9608f84c0b97ad.mesh", "res://.godot/imported/dining_table.top.obj-0811ea3aabf92dc1cd9608f84c0b97ad.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

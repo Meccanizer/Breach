@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://okr3b0rkdtwp"
+path="res://.godot/imported/vase.neck.obj-23ec406bf0e9bedfa7ec28284bddb772.mesh"
+
+[deps]
+
+files=["res://.godot/imported/vase.neck.obj-23ec406bf0e9bedfa7ec28284bddb772.mesh"]
+
+source_file="res://art/small/parts/vase.neck.obj"
+dest_files=["res://.godot/imported/vase.neck.obj-23ec406bf0e9bedfa7ec28284bddb772.mesh", "res://.godot/imported/vase.neck.obj-23ec406bf0e9bedfa7ec28284bddb772.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

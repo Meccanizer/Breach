@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/pixel_lit.gdshader" id="1_yq2uj"]
+[ext_resource type="Texture2D" path="res://art/textures/floor_boards_n.png" id="2_kh1va"]
+[ext_resource type="Texture2D" path="res://art/textures/concrete_n.png" id="3_tilov"]
+[ext_resource type="Texture2D" path="res://art/textures/concrete.png" id="4_7savi"]
+[ext_resource type="Texture2D" path="res://art/textures/floor_boards.png" id="5_6eupq"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_yq2uj")
+shader_parameter/picture = ExtResource("5_6eupq")
+shader_parameter/bumps = ExtResource("2_kh1va")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.25, 0.5)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.4
+shader_parameter/metal = null
+shader_parameter/has_core = true
+shader_parameter/core_picture = ExtResource("4_7savi")
+shader_parameter/core_bumps = ExtResource("3_tilov")
+shader_parameter/core_repeat_per_meter = Vector2(0.5, 0.5)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.66, 0.65, 0.6, 1)
+shader_parameter/torn_width = null
+shader_parameter/use_baked = null

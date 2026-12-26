@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dt6y1gjn53718"
+path="res://.godot/imported/notice_board.note_5.obj-c5ebfbb15dc5863b64c6cdd1208c6d4e.mesh"
+
+[deps]
+
+files=["res://.godot/imported/notice_board.note_5.obj-c5ebfbb15dc5863b64c6cdd1208c6d4e.mesh"]
+
+source_file="res://art/furniture/parts/notice_board.note_5.obj"
+dest_files=["res://.godot/imported/notice_board.note_5.obj-c5ebfbb15dc5863b64c6cdd1208c6d4e.mesh", "res://.godot/imported/notice_board.note_5.obj-c5ebfbb15dc5863b64c6cdd1208c6d4e.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bh6q54mp5m646"
+path="res://.godot/imported/bathtub.obj-474bfd3cbac1f55ed5fc8d38ec11e1ed.mesh"
+
+[deps]
+
+files=["res://.godot/imported/bathtub.obj-474bfd3cbac1f55ed5fc8d38ec11e1ed.mesh"]
+
+source_file="res://art/furniture/bathtub.obj"
+dest_files=["res://.godot/imported/bathtub.obj-474bfd3cbac1f55ed5fc8d38ec11e1ed.mesh", "res://.godot/imported/bathtub.obj-474bfd3cbac1f55ed5fc8d38ec11e1ed.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=true
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

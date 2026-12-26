@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://vo7nap0y7lfv"
+path="res://.godot/imported/broom.obj-c828e7dff5ffa7186d522786628025c5.mesh"
+
+[deps]
+
+files=["res://.godot/imported/broom.obj-c828e7dff5ffa7186d522786628025c5.mesh"]
+
+source_file="res://art/small/broom.obj"
+dest_files=["res://.godot/imported/broom.obj-c828e7dff5ffa7186d522786628025c5.mesh", "res://.godot/imported/broom.obj-c828e7dff5ffa7186d522786628025c5.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=true
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

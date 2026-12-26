@@ -1,0 +1,32 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/pixel_lit_two_faces.gdshader" id="1_4ksh6"]
+[ext_resource type="Texture2D" path="res://art/textures/paper_sprigs_n.png" id="2_bmu27"]
+[ext_resource type="Texture2D" path="res://art/textures/paper_sprigs.png" id="3_wfwx2"]
+[ext_resource type="Texture2D" path="res://art/textures/kitchen_mint_n.png" id="4_2q1v8"]
+[ext_resource type="Texture2D" path="res://art/textures/kitchen_mint.png" id="5_jxh4m"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_4ksh6")
+shader_parameter/picture = ExtResource("5_jxh4m")
+shader_parameter/bumps = ExtResource("4_2q1v8")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.25, 0.35714287)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.6
+shader_parameter/shine = 0.35
+shader_parameter/metal = null
+shader_parameter/back_picture = ExtResource("3_wfwx2")
+shader_parameter/back_bumps = ExtResource("2_bmu27")
+shader_parameter/back_bump_strength = 1.0
+shader_parameter/back_repeat_per_meter = Vector2(0.25, 0.35714287)
+shader_parameter/back_tint = Color(0.88, 0.96, 1, 1)
+shader_parameter/back_roughness = 0.85
+shader_parameter/back_shine = 0.2
+shader_parameter/has_core = null
+shader_parameter/core_repeat_per_meter = null
+shader_parameter/core_tint = null
+shader_parameter/torn_color = null
+shader_parameter/torn_width = null
+shader_parameter/use_baked = null

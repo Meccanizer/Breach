@@ -1,0 +1,36 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/pixel_lit_two_faces.gdshader" id="1_xen22"]
+[ext_resource type="Texture2D" path="res://art/textures/facade_n.png" id="2_0dxwm"]
+[ext_resource type="Texture2D" path="res://art/textures/facade.png" id="3_2sq5f"]
+[ext_resource type="Texture2D" path="res://art/textures/kitchen_wall_n.png" id="4_pt2nh"]
+[ext_resource type="Texture2D" path="res://art/textures/bricks_n.png" id="5_it8vs"]
+[ext_resource type="Texture2D" path="res://art/textures/bricks.png" id="6_x5v7i"]
+[ext_resource type="Texture2D" path="res://art/textures/kitchen_wall.png" id="7_n6hv3"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_xen22")
+shader_parameter/picture = ExtResource("7_n6hv3")
+shader_parameter/bumps = ExtResource("4_pt2nh")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.25, 0.35714287)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.6
+shader_parameter/shine = 0.35
+shader_parameter/metal = null
+shader_parameter/back_picture = ExtResource("3_2sq5f")
+shader_parameter/back_bumps = ExtResource("2_0dxwm")
+shader_parameter/back_bump_strength = 1.0
+shader_parameter/back_repeat_per_meter = Vector2(0.16666667, 0.32786885)
+shader_parameter/back_tint = Color(0.74, 0.75, 0.77, 1)
+shader_parameter/back_roughness = 0.9
+shader_parameter/back_shine = 0.15
+shader_parameter/has_core = true
+shader_parameter/core_picture = ExtResource("6_x5v7i")
+shader_parameter/core_bumps = ExtResource("5_it8vs")
+shader_parameter/core_repeat_per_meter = Vector2(1, 2.399808)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.7, 0.66, 0.57, 1)
+shader_parameter/torn_width = null
+shader_parameter/use_baked = null

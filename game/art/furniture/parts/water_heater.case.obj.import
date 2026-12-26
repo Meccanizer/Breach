@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c22ked4j0q7nj"
+path="res://.godot/imported/water_heater.case.obj-e70a2242755a8364eb3e8a7e8abb9f2c.mesh"
+
+[deps]
+
+files=["res://.godot/imported/water_heater.case.obj-e70a2242755a8364eb3e8a7e8abb9f2c.mesh"]
+
+source_file="res://art/furniture/parts/water_heater.case.obj"
+dest_files=["res://.godot/imported/water_heater.case.obj-e70a2242755a8364eb3e8a7e8abb9f2c.mesh", "res://.godot/imported/water_heater.case.obj-e70a2242755a8364eb3e8a7e8abb9f2c.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

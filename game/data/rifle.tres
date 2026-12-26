@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponStats" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Rifle"
+gun = 2
+rounds_per_minute = 600.0
+magazine = 30
+reload_time = 1.75
+empty_reload_time = 2.3
+aim_time = 0.3
+stray = 0.01
+kick = 1.0
+run_speed = 4.5
+catch_up = 0.15
+waver = 0.0

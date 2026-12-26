@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cg1e8a6kgvhob"
+path="res://.godot/imported/stair_railing.obj-d261823f4ace686732e22b1f0ba604ac.mesh"
+
+[deps]
+
+files=["res://.godot/imported/stair_railing.obj-d261823f4ace686732e22b1f0ba604ac.mesh"]
+
+source_file="res://art/furniture/stair_railing.obj"
+dest_files=["res://.godot/imported/stair_railing.obj-d261823f4ace686732e22b1f0ba604ac.mesh", "res://.godot/imported/stair_railing.obj-d261823f4ace686732e22b1f0ba604ac.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=true
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

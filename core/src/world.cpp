@@ -1,0 +1,921 @@
+#include "core/world.h"
+
+#include "core/noise.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace core {
+namespace {
+
+constexpr float EDGE = 1e-4f; // panels reach this far past their edge, so neighbors leave no gap
+
+// Narrows [t0, t1] to where p + d * t lies within [low, high]. False when nothing is left.
+bool clip(float p, float d, float low, float high, float &t0, float &t1) {
+    if (d == 0) return p >= low && p <= high;
+    float a = (low - p) / d, b = (high - p) / d;
+    if (a > b) std::swap(a, b);
+    t0 = std::max(t0, a);
+    t1 = std::min(t1, b);
+    return t0 <= t1;
+}
+
+Vec3 to_local(const Pose &pose, Vec3 v) {
+    return {v.dot(pose.right), v.dot(pose.up), v.dot(pose.normal)};
+}
+
+float box_width(const PanelGrid &g) { return g.cols() * g.piece(); }
+float box_height(const PanelGrid &g) { return g.rows() * g.piece(); }
+
+// Follows the segment from piece to piece and reports the first solid one.
+bool first_solid(const PanelGrid &g, Vec3 p, Vec3 d, float t0, float t1, float &t_hit, Cell &cell) {
+    const float size = g.piece();
+    const float x = (p.x + d.x * t0) / size, y = (p.y + d.y * t0) / size;
+    int c = std::clamp(int(std::floor(x)), 0, g.cols() - 1);
+    int r = std::clamp(int(std::floor(y)), 0, g.rows() - 1);
+    const float dx = d.x / size, dy = d.y / size;
+    const int step_c = dx > 0 ? 1 : -1, step_r = dy > 0 ? 1 : -1;
+    constexpr float NEVER = 1e9f;
+    float next_c = dx != 0 ? t0 + (c + (dx > 0 ? 1 : 0) - x) / dx : NEVER;
+    float next_r = dy != 0 ? t0 + (r + (dy > 0 ? 1 : 0) - y) / dy : NEVER;
+    const float every_c = dx != 0 ? std::abs(1 / dx) : NEVER, every_r = dy != 0 ? std::abs(1 / dy) : NEVER;
+    float t = t0;
+    while (true) {
+        if (g.solid(c, r)) {
+            t_hit = t;
+            cell = {c, r};
+            return true;
+        }
+        if (next_c < next_r) {
+            t = next_c;
+            next_c += every_c;
+            c += step_c;
+        } else {
+            t = next_r;
+            next_r += every_r;
+            r += step_r;
+        }
+        if (t > t1 || c < 0 || r < 0 || c >= g.cols() || r >= g.rows()) return false;
+    }
+}
+
+} // namespace
+
+float damage_at(const BulletDef &def, float travelled) {
+    const float fade = std::clamp((travelled - def.full_to) / (def.half_at - def.full_to), 0.0f, 1.0f);
+    return def.damage * (1 - 0.5f * fade);
+}
+
+uint32_t World::add_panel(const Pose &pose, PanelGrid grid) {
+    panels_.push_back({pose, std::move(grid)});
+    sorted_ = false;
+    return uint32_t(panels_.size());
+}
+
+const Door *World::door(uint32_t panel) const {
+    for (const Door &one : doors_)
+        if (one.panel == panel) return &one;
+    return nullptr;
+}
+
+void World::hang(uint32_t panel, bool right_hinge) {
+    Door one;
+    one.panel = panel;
+    one.right_hinge = right_hinge;
+    one.closed = panels_[panel - 1].pose;
+    doors_.push_back(one);
+    sorted_ = false;
+}
+
+void World::set_door(uint32_t panel, float angle) {
+    if (Door *one = door(panel)) {
+        one->target = angle;
+        swing(*one, angle);
+    }
+}
+
+void World::set_door(uint32_t panel, float angle, float target) {
+    if (Door *one = door(panel)) {
+        one->target = target;
+        swing(*one, angle);
+    }
+}
+
+void World::use_door(uint32_t panel, Vec3 user) {
+    Door *one = door(panel);
+    if (!one) return;
+    const bool in_front = (user - one->closed.origin).dot(one->closed.normal) > 0;
+    one->target = one->target != 0 ? 0 : in_front ? -tuning::DOOR_OPEN : tuning::DOOR_OPEN;
+}
+
+bool World::hurt_door(uint32_t id, float share, Vec3 pos, Vec3 way) {
+    Door *one = door(id);
+    if (!one || follows_ || share <= 0 || one->angle != 0 || one->target != 0) return false;
+    one->hurt += share;
+    if (one->hurt < 0.999f) return false;
+    one->hurt = 0;
+    one->target = way.dot(one->closed.normal) > 0 ? tuning::DOOR_OPEN : -tuning::DOOR_OPEN;
+    one->flung = true;
+    Event e;
+    e.type = Event::DoorBurst;
+    e.panel = id;
+    e.pos = pos;
+    e.way = way;
+    e.normal = way * -1;
+    events_.push_back(e);
+    strike(id, pos, way, tuning::DOOR_BURST);
+    return true;
+}
+
+World::Landed World::blow(Vec3 eye, Vec3 way, const BlowDef &def, uint32_t owner) {
+    way = way.normalized();
+    const Vec3 side = (std::abs(way.y) < 0.9f ? Vec3{-way.z, 0, way.x} : Vec3{0, way.z, -way.y}).normalized();
+    const Vec3 up{side.y * way.z - side.z * way.y, side.z * way.x - side.x * way.z, side.x * way.y - side.y * way.x};
+    constexpr float WIDE = 0.12f; // what is struck needn't be right in the middle
+    const Vec3 around[] = {{}, side * WIDE, side * -WIDE, up * WIDE, up * -WIDE};
+    Landed out;
+    for (const Vec3 &off : around) {
+        const Vec3 delta = (way + off).normalized() * BLOW_REACH;
+        const Contact hit = first_contact(eye, delta);
+        Bullet hand;
+        hand.owner = owner;
+        hand.pos = eye;
+        float t = std::min(hit.t, 1.001f);
+        uint32_t body = 0;
+        const BodyPart *part = first_body(hand, delta, t, body);
+        if (!part && hit.t > 1) continue;
+        out.landed = true;
+        out.pos = eye + delta * t;
+        Event e;
+        e.pos = out.pos;
+        e.way = way;
+        e.normal = part ? way * -1 : hit.normal;
+        e.owner = owner;
+        e.gun = def.kind;
+        e.damage = def.damage;
+        if (part) {
+            out.body = e.body = body;
+            e.type = Event::BodyHit;
+            e.zone = part->zone;
+            e.far = CLOSE_UNTIL; // no shot from right in front, which would count more for the head
+            events_.push_back(e);
+        } else if (hit.panel) {
+            out.panel = hit.panel;
+            if (door(hit.panel)) {
+                if (!hurt_door(hit.panel, def.door, out.pos, way)) strike(hit.panel, out.pos, way, def.energy);
+            } else {
+                strike(hit.panel, out.pos, way, def.energy);
+                strike_beside(hit.panel, out.pos, way, def.energy);
+            }
+        } else {
+            e.type = Event::BoxHit;
+            e.box = hit.box;
+            events_.push_back(e);
+        }
+        return out;
+    }
+    return out;
+}
+
+// The glass and the frame of a window lie so close together that one blow meets both.
+void World::strike_beside(uint32_t id, Vec3 pos, Vec3 way, float energy) {
+    constexpr float NEAR = 0.08f, ASIDE = 0.14f;
+    auto thin = [&](uint32_t one) { return panel(one).material() == Material::Glass || panel(one).material() == Material::Wood; };
+    if (!thin(id)) return;
+    for (uint32_t other = 1; other <= panels_.size(); other++) {
+        const Pose &pose = panels_[other - 1].pose;
+        if (other == id || !thin(other) || door(other) || panel(other).material() == panel(id).material() || std::abs(pose.normal.dot(panels_[id - 1].pose.normal)) < 0.99f) continue;
+        const PanelGrid &grid = panel(other);
+        const Vec3 local = to_local(pose, pos - pose.origin);
+        if (std::abs(local.z) > NEAR) continue;
+        const float p = grid.piece();
+        float best = ASIDE * ASIDE;
+        Vec2 at{-1, 0};
+        for (int r = int(std::floor((local.y - ASIDE) / p)); r <= int((local.y + ASIDE) / p); r++) {
+            for (int c = int(std::floor((local.x - ASIDE) / p)); c <= int((local.x + ASIDE) / p); c++) {
+                const Vec2 middle{(c + 0.5f) * p, (r + 0.5f) * p};
+                const float x = middle.x - local.x, y = middle.y - local.y;
+                if (!grid.solid(c, r) || x * x + y * y >= best) continue;
+                best = x * x + y * y;
+                at = middle;
+            }
+        }
+        if (at.x >= 0) strike(other, pose.origin + pose.right * at.x + pose.up * at.y, way, energy);
+    }
+}
+
+void World::hold_door(uint32_t panel, bool held) {
+    if (Door *one = door(panel)) one->held = held;
+}
+
+// Turns the leaf around the middle of its hinge edge.
+void World::swing(Door &door, float angle) {
+    door.angle = angle;
+    Pose &now = panels_[door.panel - 1].pose;
+    if (angle == 0) {
+        now = door.closed; // exactly
+        return;
+    }
+    const PanelGrid &grid = panel(door.panel);
+    const float hinge = door.right_hinge ? box_width(grid) : 0, half = grid.thickness() / 2;
+    const float c = std::cos(angle), s = std::sin(angle) * (door.right_hinge ? -1.0f : 1.0f);
+    const Pose &closed = door.closed;
+    const Vec3 post = closed.origin + closed.right * hinge - closed.normal * half;
+    now.right = closed.right * c + closed.normal * s;
+    now.normal = closed.normal * c - closed.right * s;
+    now.origin = post - now.right * hinge + now.normal * half;
+}
+
+int World::put_box(const Pose &middle, Vec3 half, float keeps) {
+    int id = int(boxes_.size());
+    if (free_boxes_.empty()) boxes_.emplace_back();
+    else {
+        id = free_boxes_.back();
+        free_boxes_.pop_back();
+        boxes_[id] = {};
+    }
+    Box &box = boxes_[id];
+    box.pose = middle;
+    box.half = half;
+    box.radius = half.length();
+    box.keeps = keeps;
+    if (sorted_) list_box(id);
+    return id;
+}
+
+int World::add_box(Vec3 min, Vec3 max) {
+    return put_box({(min + max) * 0.5f, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, (max - min) * 0.5f, 0);
+}
+
+int World::add_solid(const Pose &middle, Vec3 size, float keeps) {
+    const int id = put_box(middle, size * 0.5f, keeps);
+    boxes_[id].thing = true;
+    return id;
+}
+
+void World::move_box(int id, Vec3 min, Vec3 max) {
+    Box &box = boxes_[id];
+    box.half = (max - min) * 0.5f;
+    box.radius = box.half.length();
+    move_solid(id, {(min + max) * 0.5f, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}});
+}
+
+void World::move_solid(int id, const Pose &middle) {
+    if (sorted_) unlist_box(id);
+    boxes_[id].pose = middle;
+    if (sorted_) list_box(id);
+}
+
+void World::remove_box(int id) {
+    if (!boxes_[id].there) return;
+    if (sorted_) unlist_box(id);
+    boxes_[id].there = false;
+    free_boxes_.push_back(id);
+}
+
+uint32_t World::fire(const BulletDef &def, Vec3 pos, Vec3 dir, float stray, uint32_t seed, uint32_t owner, int kind) {
+    if (def.pellets < 2) return send(def, pos, dir, stray, seed, owner, kind);
+    const uint32_t first = next_bullet_;
+    if (!seed) seed = first;
+    const Vec3 ahead = dir.normalized();
+    const Vec3 side = (std::abs(ahead.y) < 0.9f ? Vec3{-ahead.z, 0, ahead.x} : Vec3{0, ahead.z, -ahead.y}).normalized();
+    const Vec3 up{side.y * ahead.z - side.z * ahead.y, side.z * ahead.x - side.x * ahead.z, side.x * ahead.y - side.y * ahead.x};
+    for (int i = 0; i < def.pellets; i++) {
+        // spread evenly around, so no shell is much luckier than another
+        const float angle = (i + chance(seed, i, 7)) * 6.2831853f / def.pellets * 3;
+        const float off = def.spread / 10 * std::sqrt((i + chance(seed, i, 8)) / def.pellets);
+        const Vec3 way = (ahead + (side * std::cos(angle) + up * std::sin(angle)) * off).normalized();
+        send(def, pos, way, stray, seed * 16 + i + 1, owner, kind);
+        if (def.door > 0) batter_door(pos, way, def.door);
+    }
+    return first;
+}
+
+// A pellet that flies through the hole of the one before it still shakes the lock, so holes don't count here.
+void World::batter_door(Vec3 pos, Vec3 way, float share) {
+    for (const Door &one : doors_) {
+        if (one.angle != 0 || one.target != 0) continue;
+        const float down = way.dot(one.closed.normal);
+        if (std::abs(down) < 0.05f) continue;
+        const float far = (one.closed.origin - pos).dot(one.closed.normal) / down;
+        if (far < 0 || far > tuning::DOOR_FAR) continue;
+        const Vec3 at = pos + way * far, on = to_local(one.closed, at - one.closed.origin);
+        const PanelGrid &grid = panel(one.panel);
+        if (on.x < 0 || on.y < 0 || on.x > box_width(grid) || on.y > box_height(grid)) continue;
+        const Contact first = first_contact(pos, at - pos);
+        if (first.t < 1 && first.panel != one.panel) continue; // something is in between
+        hurt_door(one.panel, share * std::clamp((tuning::DOOR_FAR - far) / (tuning::DOOR_FAR - tuning::DOOR_CLOSE_UP), 0.0f, 1.0f), at, way);
+        return;
+    }
+}
+
+uint32_t World::send(const BulletDef &def, Vec3 pos, Vec3 dir, float stray, uint32_t seed, uint32_t owner, int kind) {
+    Bullet b;
+    b.id = next_bullet_++;
+    b.seed = seed ? seed : b.id;
+    b.owner = owner;
+    b.kind = kind;
+    b.pos = pos;
+    b.vel = dir.normalized() * def.speed;
+    b.gun = def;
+    if (stray > 0) {
+        const Vec3 ahead = dir.normalized();
+        const Vec3 side = (std::abs(ahead.y) < 0.9f ? Vec3{-ahead.z, 0, ahead.x} : Vec3{0, ahead.z, -ahead.y}).normalized();
+        const Vec3 up{side.y * ahead.z - side.z * ahead.y, side.z * ahead.x - side.x * ahead.z, side.x * ahead.y - side.y * ahead.x};
+        const float angle = chance(b.seed, 1, 0) * 6.2831853f;
+        // being off by k * distance^2 / 2 means turning by k per meter
+        const float most = stray / 50 * std::sqrt(chance(b.seed, 2, 0));
+        b.turn = (side * std::cos(angle) + up * std::sin(angle)) * most;
+    }
+    bullets_.push_back(b);
+    Event e;
+    e.type = Event::Fired;
+    e.bullet = b.id;
+    e.pos = pos;
+    e.normal = dir.normalized();
+    events_.push_back(e);
+    for (int i = 0; i < 2; i++)
+        puff(pos + e.normal * (0.04f + 0.08f * i), e.normal * (0.9f + 0.9f * chance(b.id, i, 3)) + Vec3{0, 0.3f, 0}, Cloud::Gun, 0.1f + 0.07f * chance(b.id, i, 4), 0.35f, 0.6f + 0.5f * chance(b.id, i, 5));
+    return b.id;
+}
+
+std::vector<std::pair<uint32_t, Vec2>> World::in_line_with(uint32_t id) const {
+    const Panel &from = panels_[id - 1];
+    std::vector<std::pair<uint32_t, Vec2>> found{{id, {}}};
+    constexpr float NEAR = 0.02f;
+    std::vector<uint8_t> known(panels_.size(), 0);
+    known[id - 1] = 1;
+    for (size_t i = 0; i < found.size(); i++) {
+        const Vec2 low = found[i].second;
+        const PanelGrid &grid = panels_[found[i].first - 1].grid;
+        const Vec2 high{low.x + box_width(grid), low.y + box_height(grid)};
+        for (size_t k = 0; k < panels_.size(); k++) {
+            const Panel &other = panels_[k];
+            if (known[k] || other.pose.normal.dot(from.pose.normal) < 0.999f || other.pose.up.dot(from.pose.up) < 0.999f) continue;
+            const Vec3 at = to_local(from.pose, other.pose.origin - from.pose.origin);
+            if (std::abs(at.z) > NEAR || at.x > high.x + NEAR || at.y > high.y + NEAR || at.x + box_width(other.grid) < low.x - NEAR || at.y + box_height(other.grid) < low.y - NEAR) continue;
+            known[k] = 1;
+            found.push_back({uint32_t(k + 1), {at.x, at.y}});
+        }
+    }
+    found.erase(found.begin());
+    return found;
+}
+
+std::vector<uint32_t> World::apply(const Change &change) {
+    if (change.panel == 0 || change.panel > panels_.size()) return {};
+    PanelGrid &grid = panel(change.panel);
+    switch (change.type) {
+        case Change::Blasted: return blast(change.panel, change.at, change.heavy ? Blast::Heavy : Blast::Strip, change.seed);
+        case Change::Wrecked: wreck(change.panel); break;
+        case Change::Cleared: clear_out(change.panel); break;
+        case Change::Struck: {
+            BulletDef blow{};
+            blow.hole = change.hole;
+            blow.wall_wear = change.wear;
+            blow.through_brick = change.through_brick;
+            const int whole = grid.solid_count();
+            const Pose &pose = panels_[change.panel - 1].pose;
+            grid.hit(change.at, blow, change.from_back, change.seed);
+            const float gone = (whole - grid.solid_count()) * grid.piece() * grid.piece();
+            const Vec3 at = pose.origin + pose.right * change.at.x + pose.up * change.at.y - pose.normal * (change.from_back ? grid.thickness() : 0);
+            if (gone > 0) dust(at, change.from_back ? pose.normal * -1 : pose.normal, grid.material(), gone);
+            break;
+        }
+    }
+    return {change.panel};
+}
+
+void World::set_body(uint32_t id, std::vector<BodyPart> parts) {
+    Body *body = nullptr;
+    for (Body &one : bodies_)
+        if (one.id == id) body = &one;
+    if (!body) body = &bodies_.emplace_back();
+    body->id = id;
+    body->parts = std::move(parts);
+    body->middle = {};
+    for (const BodyPart &part : body->parts) body->middle = body->middle + (part.a + part.b) * (0.5f / body->parts.size());
+    body->radius = 0;
+    for (const BodyPart &part : body->parts)
+        for (const Vec3 &end : {part.a, part.b}) body->radius = std::max(body->radius, (end - body->middle).length() + part.radius);
+}
+
+void World::remove_body(uint32_t id) {
+    bodies_.erase(std::remove_if(bodies_.begin(), bodies_.end(), [&](const Body &b) { return b.id == id; }), bodies_.end());
+}
+
+const BodyPart *World::first_body(const Bullet &b, Vec3 delta, float &t, uint32_t &body) const {
+    const BodyPart *found = nullptr;
+    for (const Body &one : bodies_) {
+        if (one.id == b.owner || one.id == b.struck) continue;
+        if (meet({one.middle, one.middle, one.radius}, b.pos, delta) > 1) continue;
+        for (const BodyPart &part : one.parts) {
+            const float at = meet(part, b.pos, delta);
+            if (at > 1 || at >= t) continue;
+            t = at;
+            body = one.id;
+            found = &part;
+        }
+    }
+    return found;
+}
+
+std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_t seed) {
+    Change change;
+    change.type = Change::Blasted;
+    change.heavy = kind == Blast::Heavy;
+    change.panel = id;
+    change.seed = seed;
+    change.at = center;
+    note(change);
+    PanelGrid &grid = panel(id);
+    const auto beside = in_line_with(id);
+    Area all{{0, 0}, {box_width(grid), box_height(grid)}};
+    for (const auto &[other, low] : beside) {
+        all.low = {std::min(all.low.x, low.x), std::min(all.low.y, low.y)};
+        all.high = {std::max(all.high.x, low.x + box_width(panel(other))), std::max(all.high.y, low.y + box_height(panel(other)))};
+    }
+    std::vector<uint32_t> changed{id};
+    const int whole = grid.solid_count();
+    grid.blast(center, kind, seed, all);
+    blast_dust(id, center, (whole - grid.solid_count()) * grid.piece() * grid.piece());
+    const Vec2 half = grid.blast_half(kind);
+    if (half.x == 0) return changed; // blown away whole, or not at all
+    const Vec2 middle = PanelGrid::blast_middle(center, half, all);
+    const Vec2 reach = half + Vec2{tuning::RAGGED, tuning::RAGGED};
+    for (const auto &[other, low] : beside) {
+        PanelGrid &next = panel(other);
+        if (middle.x + reach.x < low.x || middle.y + reach.y < low.y || middle.x - reach.x > low.x + box_width(next) || middle.y - reach.y > low.y + box_height(next)) continue;
+        const int before = next.solid_count();
+        next.blast_beside(middle - low, kind, seed);
+        const Vec2 at{std::clamp(middle.x - low.x, 0.0f, box_width(next)), std::clamp(middle.y - low.y, 0.0f, box_height(next))};
+        blast_dust(other, at, (before - next.solid_count()) * next.piece() * next.piece());
+        changed.push_back(other);
+    }
+    return changed;
+}
+
+void World::wreck(uint32_t id) {
+    PanelGrid &grid = panel(id);
+    const float gone = grid.solid_count() * grid.piece() * grid.piece();
+    if (gone == 0) return;
+    Change change;
+    change.type = Change::Wrecked;
+    change.panel = id;
+    note(change);
+    grid.remove_all();
+    blast_dust(id, {box_width(grid) / 2, box_height(grid) / 2}, gone);
+}
+
+bool World::clear_out(uint32_t id) {
+    PanelGrid &grid = panel(id);
+    const int gone = int((grid.material() == Material::Glass ? grid.remove_all() : grid.remove_inside()).size());
+    if (gone == 0) return false;
+    Change change;
+    change.type = Change::Cleared;
+    change.panel = id;
+    note(change);
+    return true;
+}
+
+bool World::strike(uint32_t id, Vec3 pos, Vec3 way, float energy) {
+    PanelGrid &grid = panel(id);
+    float needed = 0;
+    switch (grid.material()) {
+        case Material::Glass: needed = STRIKE_GLASS; break;
+        case Material::Drywall: needed = STRIKE_DRYWALL; break;
+        case Material::Wood: needed = STRIKE_WOOD; break;
+        default: return false;
+    }
+    if (follows_ || energy < needed) return false;
+    const Pose &pose = panels_[id - 1].pose;
+    const Vec3 local = to_local(pose, pos - pose.origin);
+    const Vec2 at{std::clamp(local.x, 0.001f, box_width(grid) - 0.001f), std::clamp(local.y, 0.001f, box_height(grid) - 0.001f)};
+    const bool from_back = to_local(pose, way).z > 0;
+    BulletDef blow{};
+    // thin bars snap where a board only gets a hole
+    blow.hole = std::min((grid.is_frame() ? 0.13f : 0.05f) * std::sqrt(energy / needed), grid.material() == Material::Glass ? 0.3f : grid.is_frame() ? 0.2f : 0.14f);
+    const int whole = grid.solid_count();
+    Event e;
+    e.type = Event::PanelHit;
+    e.pos = pos;
+    e.normal = from_back ? pose.normal * -1 : pose.normal;
+    e.panel = id;
+    const uint32_t seed = id * 31 + uint32_t(whole);
+    note({Change::Struck, 0, from_back, 0, id, seed, at, blow.hole, 0});
+    e.hit = grid.hit(at, blow, from_back, seed);
+    if (grid.solid_count() == whole) return false;
+    dust(pos, e.normal, grid.material(), (whole - grid.solid_count()) * grid.piece() * grid.piece());
+    events_.push_back(e);
+    return true;
+}
+
+std::vector<Event> World::take_events() { return std::exchange(events_, {}); }
+
+void World::step() {
+    for (Door &door : doors_) {
+        const float left = door.target - door.angle;
+        if (door.held || left == 0) continue;
+        const float speed = door.flung ? tuning::DOOR_FLUNG : std::min(tuning::DOOR_SPEED, 0.15f + std::abs(left) * tuning::DOOR_EASE);
+        swing(door, std::abs(left) <= speed * TICK ? door.target : door.angle + std::copysign(speed * TICK, left));
+        if (door.angle == door.target) door.flung = false;
+    }
+    size_t kept = 0;
+    for (size_t i = 0; i < bullets_.size(); i++) {
+        if (fly(bullets_[i])) bullets_[kept++] = bullets_[i];
+    }
+    bullets_.resize(kept);
+    for (Can &can : cans_) roll(can);
+    cans_.erase(std::remove_if(cans_.begin(), cans_.end(), [](const Can &c) { return c.age > tuning::CAN_STAYS; }), cans_.end());
+    smoke_.step(*this);
+}
+
+Touch World::touch(Vec3 from, Vec3 delta) const {
+    const Contact hit = first_contact(from, delta);
+    return {hit.t, hit.normal};
+}
+
+bool World::lets_light(Vec3 a, Vec3 b) const { return first_contact(a, b - a, nullptr, true).t > 1; }
+
+void World::puff(Vec3 pos, Vec3 vel, Cloud kind, float radius, float strength, float life) {
+    Puff p;
+    p.pos = pos;
+    p.vel = vel;
+    p.kind = kind;
+    p.full = radius;
+    p.strength = strength;
+    p.life = life;
+    p.seed = next_puff_++;
+    smoke_.add(p, *this);
+}
+
+// A quick jet straight out of the hole and a few clouds, as large as what was knocked out (in square meters).
+void World::dust(Vec3 at, Vec3 normal, Material m, float gone) {
+    const uint32_t seed = next_puff_;
+    const float thick = m == Material::Glass ? 0.4f : m == Material::Blind ? 0.2f : 1.0f;
+    const float size = std::min(0.8f, 0.13f + 1.15f * std::sqrt(gone));
+    const int count = 2 + std::min(6, int(gone * 60));
+    puff(at + normal * 0.05f, normal * 3.6f, dust_of(m), 0.13f + 0.3f * std::sqrt(gone), 0.7f * thick, 0.4f);
+    for (int i = 0; i < count; i++) {
+        const Vec3 way = (normal * (i % 3 == 2 && gone > 0 ? -1.0f : 1.0f) + Vec3{chance(seed, i, 1) * 1.8f - 0.9f, chance(seed, i, 2) * 1.4f - 0.5f, chance(seed, i, 3) * 1.8f - 0.9f}).normalized();
+        puff(at + normal * 0.05f, way * (0.5f + chance(seed, i, 4)), dust_of(m), size * (0.8f + 0.5f * chance(seed, i, 5)), 0.6f * thick, (0.7f + 0.5f * chance(seed, i, 6)) * (1 + 3 * size));
+    }
+}
+
+void World::blast_dust(uint32_t id, Vec2 center, float gone) {
+    const Pose &pose = panels_[id - 1].pose;
+    const PanelGrid &grid = panel(id);
+    const Vec3 middle = pose.origin + pose.right * center.x + pose.up * center.y - pose.normal * (grid.thickness() / 2);
+    const int count = std::clamp(int((grid.material() == Material::Glass || grid.material() == Material::Blind ? 2 : 11) * gone), 2, 60); // on each side
+    const float wide = 0.5f * std::sqrt(gone);
+    for (float side : {1.0f, -1.0f}) {
+        const Vec3 out = pose.normal * side;
+        smoke_.push(middle + out * (grid.thickness() / 2 + 0.05f), tuning::BLAST_REACH, *this);
+        const uint32_t seed = next_puff_;
+        for (int i = 0; i < count; i++) {
+            const Vec3 spread = pose.right * (chance(seed, i, 1) * 2 - 1) + pose.up * (chance(seed, i, 2) * 2 - 1);
+            puff(middle + out * (grid.thickness() / 2 + 0.08f) + spread * (wide * 0.6f), out * (0.6f + 3.4f * chance(seed, i, 3)) + spread * 1.6f, dust_of(grid.material()), 0.5f + 0.4f * chance(seed, i, 4), 0.9f, 3 + 2.5f * chance(seed, i, 5));
+        }
+    }
+}
+
+uint32_t World::throw_can(Vec3 pos, Vec3 vel) {
+    Can can;
+    can.id = next_can_++;
+    can.pos = pos;
+    can.vel = vel;
+    cans_.push_back(can);
+    return can.id;
+}
+
+void World::pour_smoke(Vec3 pos) {
+    throw_can(pos, {});
+    cans_.back().age = tuning::CAN_FUSE;
+}
+
+void World::roll(Can &can) {
+    can.age += TICK;
+    can.vel.y -= 9.8f * TICK;
+    float left = TICK;
+    for (int i = 0; i < 4 && left > 1e-5f; i++) {
+        const Vec3 step = can.vel * left;
+        const float length = step.length();
+        if (length < 1e-6f) break;
+        const Touch hit = touch(can.pos, step * ((length + CAN_RADIUS) / length));
+        if (hit.share > 1) {
+            can.pos = can.pos + step;
+            break;
+        }
+        const float went = std::max(0.0f, hit.share * (length + CAN_RADIUS) - CAN_RADIUS);
+        can.pos = can.pos + step * (went / length);
+        left *= 1 - went / length;
+        const float into = can.vel.dot(hit.normal);
+        if (into >= 0) break;
+        const Vec3 along = can.vel - hit.normal * into;
+        // it bounces while it is fast and rolls to a stop
+        can.vel = along * (into < -0.6f ? 0.72f : 0.95f) + hit.normal * (into < -0.6f ? -into * 0.35f : 0.0f);
+        if (can.vel.length() < 0.12f) can.vel = {};
+    }
+    if (can.age < tuning::CAN_FUSE || can.poured >= tuning::CAN_PUFFS) return;
+    can.owed += tuning::CAN_PUFFS * TICK / tuning::CAN_POURS;
+    for (; can.owed >= 1 && can.poured < tuning::CAN_PUFFS; can.owed -= 1, can.poured++) {
+        auto dice = [&](int k) { return chance(can.id * 131 + can.poured, k, 9); };
+        const Vec3 way{dice(1) * 2 - 1, 0.4f + dice(2), dice(3) * 2 - 1};
+        puff(can.pos + Vec3{0, 0.06f, 0}, way.normalized() * (1.5f + 2 * dice(4)), Cloud::Smoke, 0.95f + 0.3f * dice(5), 1, 12 + 5 * dice(6));
+    }
+}
+
+bool World::fly(Bullet &b) {
+    b.vel.y -= b.gun.drop * TICK;
+    // Air resistance grows with the square of the speed, which makes the speed fall off exponentially with distance.
+    const float push = b.gun.drag * b.vel.length() * TICK;
+    const float covered = push > 1e-6f ? std::log1p(push) / push : 1; // of the way it would go without slowing down
+    // A bullet that strays flies in short straight pieces, so its curve is right within a single step too.
+    const bool strays = b.turn.dot(b.turn) > 0;
+    const int pieces = strays ? int(std::ceil(b.vel.length() * TICK / tuning::CURVE_PIECE)) : 1;
+    for (int i = 0; i < pieces; i++) {
+        const float time = TICK * covered / pieces;
+        const Vec3 half_turn = b.turn * (b.vel.dot(b.vel) * time * 0.5f);
+        b.vel = b.vel + half_turn;
+        if (!fly_straight(b, time)) return false;
+        b.vel = b.vel + half_turn;
+    }
+    forget_passed(b);
+    b.vel = b.vel * (1 / (1 + push));
+    b.age += TICK;
+    if (b.age < tuning::BULLET_MAX_AGE && b.vel.length() > b.gun.speed * tuning::SPENT) return true;
+    Event e;
+    e.type = Event::Expired;
+    e.bullet = b.id;
+    e.pos = b.pos;
+    events_.push_back(e);
+    return false;
+}
+
+bool World::fly_straight(Bullet &b, float time) {
+    while (true) {
+        const Vec3 delta = b.vel * time;
+        const Contact hit = first_contact(b.pos, delta, &b);
+        float t = std::min(hit.t, 1.0f);
+        uint32_t body = 0;
+        float nearest = std::min(hit.t, 1.001f);
+        const BodyPart *part = first_body(b, delta, nearest, body);
+        if (part) t = nearest;
+        smoke_.cut(b.pos, b.pos + delta * t);
+        b.pos = b.pos + delta * t;
+        b.travelled += delta.length() * t;
+        if (part) {
+            Event e;
+            e.type = Event::BodyHit;
+            e.bullet = b.id;
+            e.body = body;
+            e.owner = b.owner;
+            e.gun = b.kind;
+            e.zone = part->zone;
+            e.far = b.travelled;
+            e.damage = damage_at(b.gun, b.travelled) * b.power;
+            e.pos = b.pos;
+            e.way = b.vel.normalized();
+            e.normal = e.way * -1;
+            e.ended = !b.gun.through_brick;
+            events_.push_back(e);
+            if (e.ended) return false;
+            b.struck = body;
+            b.power *= tuning::PASS_BODY;
+            b.vel = b.vel * tuning::PASS_BODY;
+            time *= 1 - t;
+            continue;
+        }
+        if (hit.t > 1) return true;
+
+        Event e;
+        e.bullet = b.id;
+        e.pos = b.pos;
+        e.normal = hit.normal;
+        if (hit.panel == 0) {
+            const Box &box = boxes_[hit.box];
+            e.type = Event::BoxHit;
+            e.box = hit.box;
+            e.damage = damage_at(b.gun, b.travelled) * b.power;
+            e.way = b.vel.normalized();
+            e.ended = box.keeps <= 0;
+            if (!box.thing) dust(b.pos, hit.normal, Material::Concrete, 0);
+            events_.push_back(e);
+            if (e.ended) return false;
+            b.power *= box.keeps;
+            b.vel = b.vel * (0.4f + 0.6f * box.keeps);
+            b.pos = b.pos + e.way * 0.001f; // just inside, where it isn't met again
+            time *= 1 - t;
+            continue;
+        }
+        e.type = Event::PanelHit;
+        PanelGrid &grid = panel(hit.panel);
+        const int whole = grid.solid_count();
+        e.panel = hit.panel;
+        e.cell = hit.cell;
+        const uint32_t seed = b.seed * 31 + hit.panel;
+        if (!follows_) {
+            note({Change::Struck, 0, hit.from_back, b.gun.through_brick, hit.panel, seed, hit.at, b.gun.hole, b.gun.wall_wear});
+            e.hit = grid.hit(hit.at, b.gun, hit.from_back, seed);
+        }
+        e.ended = grid.stops(b.gun);
+        dust(b.pos, hit.normal, grid.material(), (whole - grid.solid_count()) * grid.piece() * grid.piece());
+        events_.push_back(e);
+        if (e.ended) return false;
+        const bool blind = grid.material() == Material::Blind;
+        b.power *= blind ? tuning::PASS_BLIND : tuning::PASS_DAMAGE;
+        b.vel = b.vel * (blind ? tuning::PASS_BLIND : tuning::PASS_SPEED);
+        auto place = std::find(b.passing.begin(), b.passing.end(), 0u);
+        if (place == b.passing.end()) {
+            forget_passed(b);
+            place = std::find(b.passing.begin(), b.passing.end(), 0u);
+        }
+        if (place == b.passing.end()) return true; // in more at once than any house has: it goes on in the next step
+        *place = hit.panel;
+        time *= 1 - t;
+    }
+}
+
+World::Contact World::first_contact(Vec3 pos, Vec3 delta, const Bullet *by, bool through_glass) const {
+    if (!sorted_) sort_panels();
+    Contact best;
+    for (int id : wide_boxes_)
+        if (!(through_glass && boxes_[id].thing)) check_box(id, pos, delta, best);
+    if (cubes_.empty()) return best;
+
+    // Walk through the cubes of space along the way, nearest first.
+    const float p[3] = {pos.x - low_.x, pos.y - low_.y, pos.z - low_.z}, d[3] = {delta.x, delta.y, delta.z};
+    const int n[3] = {nx_, ny_, nz_};
+    float t0 = 0, t1 = 1;
+    for (int axis = 0; axis < 3; axis++)
+        if (!clip(p[axis], d[axis], 0, n[axis] * cube_, t0, t1)) return best;
+    int cell[3], way[3];
+    float next[3], every[3];
+    for (int axis = 0; axis < 3; axis++) {
+        cell[axis] = std::clamp(int((p[axis] + d[axis] * t0) / cube_), 0, n[axis] - 1);
+        way[axis] = d[axis] > 0 ? 1 : -1;
+        next[axis] = d[axis] != 0 ? ((cell[axis] + (d[axis] > 0 ? 1 : 0)) * cube_ - p[axis]) / d[axis] : 1e9f;
+        every[axis] = d[axis] != 0 ? cube_ / std::abs(d[axis]) : 1e9f;
+    }
+    while (true) {
+        const size_t here = (size_t(cell[2]) * ny_ + cell[1]) * nx_ + cell[0];
+        for (int id : box_cubes_[here])
+            if (!(through_glass && boxes_[id].thing)) check_box(id, pos, delta, best);
+        for (uint32_t id : cubes_[here])
+            if (!(by && std::find(by->passing.begin(), by->passing.end(), id) != by->passing.end()) && !(through_glass && panels_[id - 1].grid.material() == Material::Glass)) check_panel(id, pos, delta, best);
+        const int axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : (next[1] < next[2] ? 1 : 2);
+        if (next[axis] > t1 || best.t < next[axis]) return best;
+        cell[axis] += way[axis];
+        if (cell[axis] < 0 || cell[axis] >= n[axis]) return best;
+        next[axis] += every[axis];
+    }
+}
+
+void World::check_box(int id, Vec3 pos, Vec3 delta, Contact &best) const {
+    const Box &box = boxes_[id];
+    const Vec3 off = pos - box.pose.origin;
+    // most are nowhere near: how close does the way come to the middle?
+    const float length = delta.dot(delta), share = length > 0 ? std::clamp(-off.dot(delta) / length, 0.0f, 1.0f) : 0;
+    const Vec3 nearest = off + delta * share;
+    if (nearest.dot(nearest) > box.radius * box.radius) return;
+    const Vec3 lp = to_local(box.pose, off), ld = to_local(box.pose, delta);
+    const float p[3] = {lp.x, lp.y, lp.z}, d[3] = {ld.x, ld.y, ld.z}, half[3] = {box.half.x, box.half.y, box.half.z};
+    float t0 = 0, t1 = 1;
+    int face = -1;
+    for (int axis = 0; axis < 3; axis++) {
+        const float before = t0;
+        if (!clip(p[axis], d[axis], -half[axis], half[axis], t0, t1)) return;
+        if (t0 > before) face = axis;
+    }
+    if (t0 >= best.t) return;
+    if (face < 0 && box.keeps > 0) return; // started inside, on its way through
+    best.t = t0;
+    best.panel = 0;
+    best.box = id;
+    const Vec3 sides[3] = {box.pose.right, box.pose.up, box.pose.normal};
+    best.normal = face >= 0 ? sides[face] * (d[face] > 0 ? -1.0f : 1.0f) : delta.normalized() * -1;
+}
+
+void World::list_box(int id) const {
+    Box &box = boxes_[id];
+    const Vec3 r{std::abs(box.pose.right.x) * box.half.x + std::abs(box.pose.up.x) * box.half.y + std::abs(box.pose.normal.x) * box.half.z,
+            std::abs(box.pose.right.y) * box.half.x + std::abs(box.pose.up.y) * box.half.y + std::abs(box.pose.normal.y) * box.half.z,
+            std::abs(box.pose.right.z) * box.half.x + std::abs(box.pose.up.z) * box.half.y + std::abs(box.pose.normal.z) * box.half.z};
+    const Vec3 a = (box.pose.origin - r - low_) * (1 / cube_), b = (box.pose.origin + r - low_) * (1 / cube_);
+    const float low[3] = {a.x, a.y, a.z}, high[3] = {b.x, b.y, b.z};
+    const int n[3] = {nx_, ny_, nz_};
+    box.wide = cubes_.empty();
+    for (int axis = 0; axis < 3 && !box.wide; axis++) {
+        box.wide = low[axis] < 0 || high[axis] >= n[axis];
+        box.from[axis] = int(low[axis]);
+        box.to[axis] = int(high[axis]);
+    }
+    if (!box.wide) box.wide = (box.to[0] - box.from[0] + 1) * (box.to[1] - box.from[1] + 1) * (box.to[2] - box.from[2] + 1) > 32;
+    if (box.wide) {
+        wide_boxes_.push_back(id);
+        return;
+    }
+    for (int z = box.from[2]; z <= box.to[2]; z++)
+        for (int y = box.from[1]; y <= box.to[1]; y++)
+            for (int x = box.from[0]; x <= box.to[0]; x++) box_cubes_[(size_t(z) * ny_ + y) * nx_ + x].push_back(id);
+}
+
+void World::unlist_box(int id) const {
+    const Box &box = boxes_[id];
+    auto strike = [&](std::vector<int> &list) { list.erase(std::remove(list.begin(), list.end(), id), list.end()); };
+    if (box.wide) {
+        strike(wide_boxes_);
+        return;
+    }
+    for (int z = box.from[2]; z <= box.to[2]; z++)
+        for (int y = box.from[1]; y <= box.to[1]; y++)
+            for (int x = box.from[0]; x <= box.to[0]; x++) strike(box_cubes_[(size_t(z) * ny_ + y) * nx_ + x]);
+}
+
+void World::check_panel(uint32_t id, Vec3 pos, Vec3 delta, Contact &best) const {
+    const Panel &panel = panels_[id - 1];
+    if (panel.away) return;
+    const Vec3 p = to_local(panel.pose, pos - panel.pose.origin), d = to_local(panel.pose, delta);
+    float t0 = 0, t1 = 1;
+    if (!clip(p.z, d.z, -panel.grid.thickness(), 0, t0, t1)) return;
+    if (!clip(p.x, d.x, -EDGE, box_width(panel.grid) + EDGE, t0, t1)) return;
+    if (!clip(p.y, d.y, -EDGE, box_height(panel.grid) + EDGE, t0, t1)) return;
+    if (t0 >= best.t) return;
+    float t;
+    Cell cell;
+    if (!first_solid(panel.grid, p, d, t0, t1, t, cell) || t >= best.t) return;
+    // kept inside the struck piece, whatever rounding did
+    const float size = panel.grid.piece(), hair = size * 0.01f;
+    const Vec2 at{std::clamp(p.x + d.x * t, cell.c * size + hair, (cell.c + 1) * size - hair), std::clamp(p.y + d.y * t, cell.r * size + hair, (cell.r + 1) * size - hair)};
+    best = {t, id, -1, cell, at, d.z > 0, d.z > 0 ? panel.pose.normal * -1 : panel.pose.normal};
+}
+
+void World::forget_passed(Bullet &b) const {
+    for (uint32_t &one : b.passing)
+        if (one && !inside_panel(one, b.pos)) one = 0;
+}
+
+bool World::inside_panel(uint32_t id, Vec3 pos) const {
+    const Panel &panel = panels_[id - 1];
+    const Vec3 p = to_local(panel.pose, pos - panel.pose.origin);
+    return p.z <= 0 && p.z >= -panel.grid.thickness() && p.x >= -EDGE && p.x <= box_width(panel.grid) + EDGE &&
+            p.y >= -EDGE && p.y <= box_height(panel.grid) + EDGE;
+}
+
+void World::sort_panels() const {
+    sorted_ = true;
+    cubes_.clear();
+    box_cubes_.clear();
+    wide_boxes_.clear();
+    auto list_boxes = [&] {
+        for (int i = 0; i < int(boxes_.size()); i++)
+            if (boxes_[i].there) list_box(i);
+    };
+    if (panels_.empty()) return list_boxes();
+
+    std::vector<Bounds> bounds;
+    Bounds all{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+    auto grow = [](Bounds &box, Vec3 v) {
+        box.min = {std::min(box.min.x, v.x), std::min(box.min.y, v.y), std::min(box.min.z, v.z)};
+        box.max = {std::max(box.max.x, v.x), std::max(box.max.y, v.y), std::max(box.max.z, v.z)};
+    };
+    for (const Panel &panel : panels_) {
+        Bounds box{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+        for (int i = 0; i < 8; i++) {
+            const float x = i & 1 ? box_width(panel.grid) + EDGE : -EDGE, y = i & 2 ? box_height(panel.grid) + EDGE : -EDGE;
+            const float z = i & 4 ? EDGE : -panel.grid.thickness() - EDGE;
+            grow(box, panel.pose.origin + panel.pose.right * x + panel.pose.up * y + panel.pose.normal * z);
+        }
+        // a door is listed everywhere it can swing to
+        if (const Door *hung = door(uint32_t(bounds.size() + 1))) {
+            const float width = box_width(panel.grid), reach = width + panel.grid.thickness();
+            const Vec3 post = hung->closed.origin + hung->closed.right * (hung->right_hinge ? width : 0);
+            for (float side : {-reach, reach}) grow(box, post + hung->closed.right * side + hung->closed.normal * side);
+            for (float side : {-reach, reach}) grow(box, post + hung->closed.right * side - hung->closed.normal * side);
+        }
+        grow(all, box.min);
+        grow(all, box.max);
+        bounds.push_back(box);
+    }
+    low_ = all.min;
+    const Vec3 size = all.max - all.min;
+    for (cube_ = 2;; cube_ *= 2) {
+        nx_ = int(size.x / cube_) + 1;
+        ny_ = int(size.y / cube_) + 1;
+        nz_ = int(size.z / cube_) + 1;
+        if (double(nx_) * ny_ * nz_ <= 1e6) break;
+    }
+    cubes_.resize(size_t(nx_) * ny_ * nz_);
+    for (size_t i = 0; i < bounds.size(); i++) {
+        const Vec3 a = (bounds[i].min - low_) * (1 / cube_), b = (bounds[i].max - low_) * (1 / cube_);
+        for (int z = int(a.z); z <= std::min(int(b.z), nz_ - 1); z++)
+            for (int y = int(a.y); y <= std::min(int(b.y), ny_ - 1); y++)
+                for (int x = int(a.x); x <= std::min(int(b.x), nx_ - 1); x++)
+                    cubes_[(size_t(z) * ny_ + y) * nx_ + x].push_back(uint32_t(i + 1));
+    }
+    box_cubes_.resize(cubes_.size());
+    list_boxes();
+}
+
+} // namespace core

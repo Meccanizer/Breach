@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://deiwrwejn57t0"
+path="res://.godot/imported/sink_unit.door_r.obj-2512ec71acc9c8f8504e89bb8de9f451.mesh"
+
+[deps]
+
+files=["res://.godot/imported/sink_unit.door_r.obj-2512ec71acc9c8f8504e89bb8de9f451.mesh"]
+
+source_file="res://art/furniture/parts/sink_unit.door_r.obj"
+dest_files=["res://.godot/imported/sink_unit.door_r.obj-2512ec71acc9c8f8504e89bb8de9f451.mesh", "res://.godot/imported/sink_unit.door_r.obj-2512ec71acc9c8f8504e89bb8de9f451.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

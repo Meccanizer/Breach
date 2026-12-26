@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://art/sky/glass.gdshader" id="1_ck034"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ck034")
+shader_parameter/pane = Vector4(1, 2.125, 1, 0.93)
+shader_parameter/dust = Color(0.33, 0.32, 0.25, 1)
+shader_parameter/glare = Color(0.9, 1, 0.95, 1)
+shader_parameter/room = Color(0.4, 0.42, 0.34, 1)
+shader_parameter/film = null
+shader_parameter/film_strength = null
+shader_parameter/dust_strength = 0.42
+shader_parameter/glare_strength = 0.06
+shader_parameter/crack = null

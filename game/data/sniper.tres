@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="WeaponStats" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Sniper rifle"
+gun = 4
+rounds_per_minute = 50.0
+magazine = 5
+reload_time = 2.3
+empty_reload_time = 3.0
+aim_time = 0.5
+stray = 0.0015
+kick = 3.2
+run_speed = 3.75
+catch_up = 0.35
+waver = 0.1
+model = "res://art/sniper/sniper.glb"
+rear_sight = Vector3(0, 0.05, -0.215)
+front_sight = Vector3(0, 0.0472, -0.675)
+moments = {
+"push_door": {
+"door_pushed": 0.31
+},
+"reload": {
+"magazine_dropped": 0.742
+},
+"reload_empty": {
+"case_out": 2.3545,
+"magazine_dropped": 0.697
+},
+"work_bolt": {
+"case_out": 0.565
+}
+}

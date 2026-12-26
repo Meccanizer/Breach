@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://ched5y4ajrl85"
+path="res://.godot/imported/potted_plant.plant.obj-396f51e029753c03094d34b0cbe07a2f.mesh"
+
+[deps]
+
+files=["res://.godot/imported/potted_plant.plant.obj-396f51e029753c03094d34b0cbe07a2f.mesh"]
+
+source_file="res://art/furniture/parts/potted_plant.plant.obj"
+dest_files=["res://.godot/imported/potted_plant.plant.obj-396f51e029753c03094d34b0cbe07a2f.mesh", "res://.godot/imported/potted_plant.plant.obj-396f51e029753c03094d34b0cbe07a2f.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

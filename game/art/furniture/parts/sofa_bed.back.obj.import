@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dm015ll5y87dg"
+path="res://.godot/imported/sofa_bed.back.obj-8c3463b0432500c6328bf085aa5b075d.mesh"
+
+[deps]
+
+files=["res://.godot/imported/sofa_bed.back.obj-8c3463b0432500c6328bf085aa5b075d.mesh"]
+
+source_file="res://art/furniture/parts/sofa_bed.back.obj"
+dest_files=["res://.godot/imported/sofa_bed.back.obj-8c3463b0432500c6328bf085aa5b075d.mesh", "res://.godot/imported/sofa_bed.back.obj-8c3463b0432500c6328bf085aa5b075d.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

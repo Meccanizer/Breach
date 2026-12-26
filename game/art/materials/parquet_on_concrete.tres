@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/pixel_lit.gdshader" id="1_sjlr6"]
+[ext_resource type="Texture2D" path="res://art/textures/parquet_n.png" id="2_6uvct"]
+[ext_resource type="Texture2D" path="res://art/textures/concrete_n.png" id="3_gqjxs"]
+[ext_resource type="Texture2D" path="res://art/textures/concrete.png" id="4_6m3o3"]
+[ext_resource type="Texture2D" path="res://art/textures/parquet.png" id="5_1ik0b"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_sjlr6")
+shader_parameter/picture = ExtResource("5_1ik0b")
+shader_parameter/bumps = ExtResource("2_6uvct")
+shader_parameter/bump_strength = 0.7
+shader_parameter/repeat_per_meter = Vector2(0.25, 0.25)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.4
+shader_parameter/shine = 0.4
+shader_parameter/metal = null
+shader_parameter/has_core = true
+shader_parameter/core_picture = ExtResource("4_6m3o3")
+shader_parameter/core_bumps = ExtResource("3_gqjxs")
+shader_parameter/core_repeat_per_meter = Vector2(0.5, 0.5)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.66, 0.65, 0.6, 1)
+shader_parameter/torn_width = null
+shader_parameter/use_baked = null

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://kdbyqv7tngmj"
+path="res://.godot/imported/fridge.shelf_3.obj-6e18cc45e1e9cc54e008e84fd93c8b4b.mesh"
+
+[deps]
+
+files=["res://.godot/imported/fridge.shelf_3.obj-6e18cc45e1e9cc54e008e84fd93c8b4b.mesh"]
+
+source_file="res://art/furniture/parts/fridge.shelf_3.obj"
+dest_files=["res://.godot/imported/fridge.shelf_3.obj-6e18cc45e1e9cc54e008e84fd93c8b4b.mesh", "res://.godot/imported/fridge.shelf_3.obj-6e18cc45e1e9cc54e008e84fd93c8b4b.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

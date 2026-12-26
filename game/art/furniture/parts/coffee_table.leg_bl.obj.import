@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dbcoqh6b4bsbm"
+path="res://.godot/imported/coffee_table.leg_bl.obj-d17f6933a0c9d565542ecde612c8a948.mesh"
+
+[deps]
+
+files=["res://.godot/imported/coffee_table.leg_bl.obj-d17f6933a0c9d565542ecde612c8a948.mesh"]
+
+source_file="res://art/furniture/parts/coffee_table.leg_bl.obj"
+dest_files=["res://.godot/imported/coffee_table.leg_bl.obj-d17f6933a0c9d565542ecde612c8a948.mesh", "res://.godot/imported/coffee_table.leg_bl.obj-d17f6933a0c9d565542ecde612c8a948.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

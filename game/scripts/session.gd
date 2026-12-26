@@ -1,0 +1,560 @@
+extends Node
+## Playing together: hosts a game or joins one by its code, knows who is there, and starts the rounds.
+## The host's game is the server. Nothing here knows what happens within a round: that is Match, which sends its messages
+## through tell() so that they can't arrive before its map is there.
+
+signal changed ## who is here, or in which team
+signal code_made(code: String, reach: String) ## reach: how others get in, see `reach`
+signal answer_made(answer: String) ## for a guest: the host has to type this in
+signal joined
+signal ended(why: String) ## the game with the others is over; why: for people to read
+signal round_begins(round: Dictionary)
+
+const VERSION := 1 ## of the messages; both sides need the same
+const PORT := 24565
+const PORTS := 10 ## tries this many from there on
+const MOST := 32
+const TRY_TIME := 3.0 ## seconds for each address
+const PATIENCE := 600.0 ## seconds a guest waits for the host to type in the answer
+const CALL_TIME := 90.0 ## seconds the host calls out to a guest
+const CALL_EVERY := 0.25
+const STAY_EVERY := 12.0
+const PLAY := "res://scenes/play.tscn"
+const MENU := "res://scenes/menu.tscn"
+const WINS := 4 ## rounds a team needs to win the match
+const SWAPS: Array[int] = [3, 6] ## the teams change sides after these rounds
+const ATTACKERS := 0
+const DEFENDERS := 1
+
+var players := {} ## by number: {name, team}
+var round := {} ## {number, dice, teams: {player: team}, practice, score}; empty while no round is on
+var score := [0, 0] ## rounds won by those who attack now, and by those who defend
+var my_name := "Player"
+var code := ""
+var reach := "" ## "internet"; "answer": only those whose answer was let in; "vpn": who is in the same virtual network; "home"; "strict": home, and the router is why
+var answer := "" ## what a guest has to send back to the host
+var last_words := "" ## why the last game ended, for the menu
+var match_node: Node ## the round's Match, once its map is there. It has `hears`: what it understands
+var only_here := false ## for tests: nobody from outside, and the router is left alone
+var changes_scene := true ## tests don't
+var helpers: Array = Outside.HELPERS ## tests have their own
+var first_port := PORT ## tests take others, so that several can run at once
+
+var _secret := 0
+var _addresses: Array = [] ## still to try
+var _port := 0
+var _wait := 0.0
+var _joining := false
+var _refused := ""
+var _router: Thread
+var _opening := false ## asks around before the port is taken
+var _helper: Array = [] ## [address, port]: hears from us now and then, so that the router keeps our place
+var _calls: Array = [] ## [address, port, seconds left]: guests we write to, so that the router lets them in
+var _call_wait := 0.0
+var _stay_wait := 0.0
+var _own_port := 0 ## a guest's, the same for every try once it has sent an answer
+var _host_at: Array = [] ## [address, port] of a host that has to let us in first
+var _patience := 0.0
+var _opened := 0 ## port on the router
+
+
+func _ready() -> void:
+	only_here = only_here or OS.has_environment("BREACH_QUIET") or DisplayServer.get_name() == "headless"
+	var api := multiplayer as SceneMultiplayer
+	api.auth_callback = _on_auth
+	api.auth_timeout = 4.0
+	api.server_relay = false
+	api.peer_authenticating.connect(_on_authenticating)
+	api.peer_connected.connect(_on_connected)
+	api.peer_disconnected.connect(_on_left)
+	api.connected_to_server.connect(_on_joined)
+	api.connection_failed.connect(_try_next)
+	api.server_disconnected.connect(func() -> void: leave("The host has left the game."))
+
+
+func _exit_tree() -> void:
+	_close_router()
+
+
+func is_host() -> bool:
+	return multiplayer.multiplayer_peer == null or multiplayer.is_server()
+
+
+func is_online() -> bool:
+	return _opening or multiplayer.multiplayer_peer is ENetMultiplayerPeer
+
+
+func me() -> int:
+	return multiplayer.get_unique_id() if multiplayer.multiplayer_peer else 1
+
+
+# --- hosting ---
+
+## Opens a game for others. False when this computer has no free port.
+func host() -> bool:
+	leave()
+	var peer := ENetMultiplayerPeer.new()
+	if only_here:
+		peer.set_bind_ip("127.0.0.1")
+	for i in PORTS:
+		if peer.create_server(first_port + i, MOST - 1) == OK:
+			_port = first_port + i
+			break
+		peer = ENetMultiplayerPeer.new()
+		if only_here:
+			peer.set_bind_ip("127.0.0.1")
+	if peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+		return false
+	_secret = randi_range(1, JoinCode.NEEDS_ANSWER - 1)
+	players = {1: {"name": my_name, "team": ATTACKERS}}
+	if only_here:
+		multiplayer.multiplayer_peer = peer
+		changed.emit()
+		_show_code("127.0.0.1", "", _port, "home")
+	else:
+		peer.close() # the port has to be free to ask how it looks from outside
+		_opening = true
+		changed.emit()
+		_router = Thread.new()
+		_router.start(_find_ways.bind(_port))
+	return true
+
+
+func _open(port: int) -> void:
+	if not _opening:
+		return
+	_opening = false
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_server(port, MOST - 1) != OK:
+		leave("Hosting didn't work: another program has taken the port.")
+		return
+	multiplayer.multiplayer_peer = peer
+
+
+## Alone, with the same rules as together.
+func practice(team: int) -> void:
+	leave()
+	players = {1: {"name": my_name, "team": team}}
+	begin_round(true)
+
+
+## Runs on its own thread, since each question can take seconds: how do we look from outside, and does the router let friends in?
+func _find_ways(port: int) -> void:
+	var seen := Outside.ask(port, helpers)
+	_open.call_deferred(port)
+	var home := _home_address()
+	var internet := ""
+	var router := UPNP.new()
+	if router.discover(2000, 2, "InternetGatewayDevice") == UPNP.UPNP_RESULT_SUCCESS and router.get_gateway() and router.get_gateway().is_valid_gateway():
+		if router.get_gateway().igd_our_addr:
+			home = router.get_gateway().igd_our_addr
+		if router.add_port_mapping(port, port, "Game", "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS:
+			_opened = port
+			internet = router.query_external_address()
+	var virtual := _virtual_address(IP.get_local_addresses())
+	if _is_public(internet):
+		_show_code.call_deferred(home, internet, port, "internet")
+	elif virtual:
+		_show_code.call_deferred(home, virtual, port, "vpn")
+	elif seen and not seen.strict and _is_public(seen.address):
+		_helper = seen.helper
+		_show_code.call_deferred(home, seen.address, seen.port, "answer")
+	else:
+		_show_code.call_deferred(home, "", port, "strict" if seen else "home")
+
+
+func _show_code(home: String, internet: String, outer: int, how: String) -> void:
+	if not is_online(): # left meanwhile
+		return
+	code = JoinCode.make(home, internet, _port, _secret, outer, how == "answer")
+	reach = how
+	code_made.emit(code, reach)
+
+
+## The host types in what a guest sent back. Our router lets in whoever we have written to, so we write there for a while.
+func let_in(with_answer: String) -> bool:
+	var at := JoinCode.read_answer(with_answer)
+	if at.is_empty() or not is_host() or not multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		return false
+	_calls.append([at.address, at.port, CALL_TIME])
+	_call_wait = 0.0
+	return true
+
+
+## The host writes a few bytes to guests who are on their way, and to the helper. ENet throws such messages away.
+func _call_out(delta: float) -> void:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer == null or not multiplayer.is_server():
+		return
+	_call_wait -= delta
+	if _calls and _call_wait <= 0.0:
+		_call_wait = CALL_EVERY
+		for call: Array in _calls.duplicate():
+			peer.host.socket_send(call[0], call[1], PackedByteArray([0]))
+			call[2] -= CALL_EVERY
+			if call[2] <= 0.0:
+				_calls.erase(call)
+	_stay_wait -= delta
+	if _helper and _stay_wait <= 0.0:
+		_stay_wait = STAY_EVERY
+		peer.host.socket_send(_helper[0], _helper[1], Outside.question())
+
+
+func _close_router() -> void:
+	if _router:
+		_router.wait_to_finish()
+		_router = null
+	if _opened:
+		var port := _opened
+		_opened = 0
+		var router := UPNP.new()
+		if router.discover(1000, 2, "InternetGatewayDevice") == UPNP.UPNP_RESULT_SUCCESS and router.get_gateway():
+			router.delete_port_mapping(port, "UDP")
+
+
+static func _home_address() -> String:
+	var best := ""
+	for address in IP.get_local_addresses():
+		if address.begins_with("192.168.") or address.begins_with("10.") and best == "" or _is_172(address) and best == "":
+			best = address
+			if address.begins_with("192.168.") and not address.ends_with(".1"): # those are mostly made up by other programs
+				return address
+	return best
+
+
+## This computer's place in a virtual network that friends share, such as Radmin VPN (26.), Hamachi (25.) or Tailscale (100.64. and up).
+static func _virtual_address(all: PackedStringArray) -> String:
+	for address in all:
+		var second := int(address.get_slice(".", 1))
+		if address.count(".") == 3 and (address.begins_with("26.") or address.begins_with("25.") or address.begins_with("100.") and second >= 64 and second < 128):
+			return address
+	return ""
+
+
+static func _is_172(address: String) -> bool:
+	return address.begins_with("172.") and int(address.get_slice(".", 1)) >= 16 and int(address.get_slice(".", 1)) < 32
+
+
+## Reachable from everywhere. Some internet providers give their customers one that isn't.
+static func _is_public(address: String) -> bool:
+	if address.count(".") != 3 or address == "0.0.0.0":
+		return false
+	var second := int(address.get_slice(".", 1))
+	return not (address.begins_with("192.168.") or address.begins_with("10.") or address.begins_with("127.") or _is_172(address)
+			or address.begins_with("169.254.") or address.begins_with("100.") and second >= 64 and second < 128)
+
+
+# --- joining ---
+
+## False when the code can't be right. Otherwise `joined` or `ended` follows.
+func join(with_code: String) -> bool:
+	var at := JoinCode.read(with_code)
+	if at.is_empty():
+		return false
+	leave()
+	_secret = at.secret
+	_port = at.port
+	_refused = ""
+	_own_port = 0
+	_host_at = [at.internet, at.outer] if at.needs_answer else []
+	_addresses = [[at.home, at.port], [at.internet, at.outer]]
+	if not _is_near(at.home):
+		_addresses.reverse()
+	_addresses = _addresses.filter(func(one: Array) -> bool: return one[0] != "" and not (at.needs_answer and one[0] == at.internet))
+	if at.needs_answer and not _is_near(at.home):
+		_addresses = [] # somebody else's home: no use trying
+	_joining = true
+	_try_next()
+	return true
+
+
+## In the same house, as far as one can tell.
+static func _is_near(address: String) -> bool:
+	if address == "127.0.0.1":
+		return true
+	var house := address.get_base_dir() if address == "" else address.rsplit(".", true, 1)[0] + "."
+	return address != "" and Array(IP.get_local_addresses()).any(func(mine: String) -> bool: return mine.begins_with(house))
+
+
+func _try_next() -> void:
+	if not _joining:
+		return
+	if _addresses.is_empty() and _host_at and not _refused:
+		if _own_port == 0:
+			_ask_for_answer()
+			return
+		if _patience > 0.0:
+			_addresses = [_host_at]
+	if _refused or _addresses.is_empty():
+		leave(_refused if _refused else "Nobody answers. Is the host still there, and is the code up to date?")
+		return
+	var peer := ENetMultiplayerPeer.new()
+	if only_here:
+		peer.set_bind_ip("127.0.0.1")
+	var at: Array = _addresses.pop_front()
+	if peer.create_client(at[0], at[1], 0, 0, 0, _own_port) != OK:
+		if _own_port: # Windows gives a port back a moment later
+			_addresses = []
+			_wait = 0.2
+			return
+		_try_next()
+		return
+	multiplayer.multiplayer_peer = peer
+	_wait = TRY_TIME
+
+
+## The host's router keeps us out until the host has written to us. So we find out where we are, and the host has to be told.
+func _ask_for_answer() -> void:
+	_own_port = randi_range(30000, 60000)
+	_wait = INF
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	_close_router()
+	_router = Thread.new()
+	_router.start(func() -> void: _show_answer.call_deferred(Outside.ask(_own_port, helpers, "127.0.0.1" if only_here else "*")))
+
+
+func _show_answer(seen: Dictionary) -> void:
+	if not _joining or _host_at.is_empty():
+		return
+	if seen.is_empty() or seen.strict:
+		leave("Your router or internet provider doesn't allow a direct connection. A free virtual network such as Radmin VPN gets around that: when both of you are in it, host again and use the new code.")
+		return
+	answer = JoinCode.make_answer(seen.address, seen.port)
+	_patience = PATIENCE
+	answer_made.emit(answer)
+	_try_next() # from now on without a break, which also keeps our router open
+
+
+func _process(delta: float) -> void:
+	_call_out(delta)
+	if _joining:
+		_wait -= delta
+		_patience -= delta
+		if _wait <= 0:
+			multiplayer.multiplayer_peer.close()
+			_try_next()
+
+
+## Before anyone is let in they have to show the secret from the code, and speak the same version.
+func _on_authenticating(id: int) -> void:
+	if not multiplayer.is_server():
+		(multiplayer as SceneMultiplayer).send_auth(id, var_to_bytes([VERSION, _secret, my_name]))
+
+
+func _on_auth(id: int, data: PackedByteArray) -> void:
+	var api := multiplayer as SceneMultiplayer
+	var said: Variant = bytes_to_var(data)
+	if not multiplayer.is_server():
+		if said is String and said != "":
+			_refused = said
+		else:
+			api.complete_auth(id)
+		return
+	var why := "That is not a game of the same kind."
+	if said is Array and said.size() == 3 and said[0] is int and said[1] is int and said[2] is String:
+		if said[0] != VERSION:
+			why = "Host and guest have different versions of the game."
+		elif said[1] != _secret:
+			why = "This code is no longer right. Ask the host for the new one."
+		elif players.size() >= MOST:
+			why = "The game is full."
+		else:
+			why = ""
+			players[id] = {"name": _clean(said[2]), "team": _smaller_team(), "here": false}
+	api.send_auth(id, var_to_bytes(why))
+	if why == "":
+		api.complete_auth(id)
+
+
+static func _clean(name: String) -> String:
+	var out := ""
+	for letter in name.strip_edges().left(20):
+		if letter.unicode_at(0) >= 32:
+			out += letter
+	return out if out else "Player"
+
+
+func _smaller_team() -> int:
+	var count := [0, 0]
+	for one: Dictionary in players.values():
+		count[one.team] += 1
+	return DEFENDERS if count[1] < count[0] else ATTACKERS
+
+
+func _on_connected(id: int) -> void:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer and peer.get_peer(id):
+		peer.get_peer(id).set_timeout(32, 6000, 15000) # loading a map may take a while
+		peer.get_peer(id).throttle_configure(5000, 32, 0) # else ENet throws away most of what may get lost as soon as answers take a little longer
+	if multiplayer.is_server():
+		players[id].erase("here")
+		_share()
+
+
+func _on_joined() -> void:
+	_joining = false
+	joined.emit()
+
+
+func _on_left(id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	players.erase(id)
+	if match_node:
+		match_node.player_left(id)
+	_share()
+
+
+func leave(why := "") -> void:
+	var in_round := not round.is_empty()
+	var was_on := is_online() or in_round
+	_joining = false
+	_opening = false
+	_addresses = []
+	_host_at = []
+	_helper = []
+	_calls = []
+	answer = ""
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	_close_router()
+	players = {}
+	round = {}
+	score = [0, 0]
+	code = ""
+	reach = ""
+	match_node = null
+	if was_on or why:
+		ended.emit(why)
+	if in_round and changes_scene:
+		last_words = why
+		get_tree().change_scene_to_file(MENU)
+
+
+# --- who is in which team ---
+
+func _share() -> void:
+	changed.emit()
+	if is_online():
+		_know.rpc(players)
+
+
+@rpc("authority", "reliable")
+func _know(all: Dictionary) -> void:
+	players = all
+	changed.emit()
+
+
+## Goes over to the other team, from the next round on.
+func change_team(team: int) -> void:
+	if is_host():
+		_set_team(me(), team)
+	else:
+		_ask_team.rpc_id(1, team)
+
+
+@rpc("any_peer", "reliable")
+func _ask_team(team: int) -> void:
+	if multiplayer.is_server():
+		_set_team(multiplayer.get_remote_sender_id(), team)
+
+
+func _set_team(id: int, team: int) -> void:
+	if players.has(id) and team in [ATTACKERS, DEFENDERS]:
+		players[id].team = team
+		_share()
+
+
+# --- rounds ---
+
+## Only the host starts one. swap: the teams change sides.
+func begin_round(alone := false, swap := false) -> void:
+	var teams := {}
+	for id: int in players:
+		if swap:
+			players[id].team = 1 - players[id].team
+		teams[id] = players[id].team
+	if swap:
+		score.reverse()
+	_share()
+	var next := {"number": round.get("number", 0) + 1, "dice": randi_range(1, 0x7fffffff), "teams": teams, "practice": alone, "score": score}
+	if is_online():
+		_begin.rpc(next)
+	_begin(next)
+
+
+@rpc("authority", "reliable")
+func _begin(next: Dictionary) -> void:
+	round = next
+	score = next.score.duplicate()
+	match_node = null
+	round_begins.emit(round)
+	if changes_scene:
+		get_tree().change_scene_to_file(PLAY)
+
+
+## For the host's Match: this team has won a round.
+func count_win(team: int) -> void:
+	score[team] += 1
+
+
+## After a round: the next one, or back to where everyone waits when the match is won or a team is empty.
+func next_round() -> void:
+	if not is_host():
+		return
+	var teams := [0, 0]
+	for one: Dictionary in players.values():
+		teams[one.team] += 1
+	if round.practice:
+		begin_round(true)
+	elif score.max() >= WINS or teams.min() == 0:
+		to_lobby()
+	else:
+		begin_round(false, round.number in SWAPS)
+
+
+## Ends the match for everybody; they stay together.
+func to_lobby() -> void:
+	if is_online():
+		_gather.rpc()
+	_gather()
+
+
+@rpc("authority", "reliable")
+func _gather() -> void:
+	round = {}
+	score = [0, 0]
+	match_node = null
+	changed.emit()
+	if changes_scene:
+		get_tree().change_scene_to_file(MENU)
+
+
+# --- messages within a round ---
+
+## Sends something to the Match of another computer, or of all others (to = 0). Lost when no map is there yet.
+func tell(to: int, what: StringName, about: Array, surely := true) -> void:
+	if not is_online():
+		return
+	for id in multiplayer.get_peers() if to == 0 else PackedInt32Array([to]):
+		if surely:
+			_hear.rpc_id(id, round.number, what, about)
+		else:
+			_hear_maybe.rpc_id(id, round.number, what, about)
+
+
+@rpc("any_peer", "reliable", "call_remote", 1)
+func _hear(number: int, what: StringName, about: Array) -> void:
+	_pass_on(multiplayer.get_remote_sender_id(), number, what, about)
+
+
+@rpc("any_peer", "unreliable", "call_remote", 2)
+func _hear_maybe(number: int, what: StringName, about: Array) -> void:
+	_pass_on(multiplayer.get_remote_sender_id(), number, what, about)
+
+
+func _pass_on(from: int, number: int, what: StringName, about: Array) -> void:
+	if match_node == null or number != round.get("number", 0) or not match_node.hears.has(what):
+		return
+	match_node.hears[what].call(from, about)

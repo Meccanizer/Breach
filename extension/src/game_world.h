@@ -1,0 +1,99 @@
+#pragma once
+#include "breakable_panel.h"
+#include "core/world.h"
+
+#include <godot_cpp/classes/multi_mesh.hpp>
+#include <godot_cpp/classes/node3d.hpp>
+
+#include <set>
+#include <unordered_map>
+
+// Runs the core: owns the walls and bullets of everything below it and announces what happens.
+class GameWorld : public godot::Node3D {
+    GDCLASS(GameWorld, godot::Node3D)
+
+public:
+    // gun: 0 pistol, 1 SMG, 2 rifle, 3 machine gun, 4 sniper
+    // stray: meters off course after 10 m, at most. The same seed flies the same way on every computer.
+    // owner: number of the person who fires; their own bullets never strike them.
+    int fire(int gun, const godot::Vector3 &pos, const godot::Vector3 &dir, float stray, int64_t seed, int64_t owner);
+    // People. parts: eight numbers each: from, to, radius, zone (0 head, 1 chest, 2 belly, 3 arm, 4 leg).
+    void set_body(int64_t id, const godot::PackedFloat32Array &parts);
+    void remove_body(int64_t id);
+    // Playing together, see core/world.h: the host leads, everybody else follows.
+    void lead() { world.lead(); }
+    void follow() { world.follow(); }
+    godot::PackedByteArray take_changes();
+    void apply_changes(const godot::PackedByteArray &bytes);
+    int panel_number(BreakablePanel *panel) const { return int(id_of(panel)); } // the same on every computer; 0 for none
+    BreakablePanel *panel_by_number(int number) const { return panel_for(uint32_t(number)); }
+    void blast(BreakablePanel *panel, const godot::Vector3 &world_pos, bool heavy);
+    void use_door(BreakablePanel *door, const godot::Vector3 &user); // swings it open, away from the user, or shut
+    void set_door(BreakablePanel *door, float angle, float target);  // in degrees: where it is and where it is going
+    float door_target(BreakablePanel *door) const;
+    void hold_door(BreakablePanel *door, bool held);                 // while held it doesn't move
+    float door_angle(BreakablePanel *door) const;                    // degrees; above 0 towards its front
+    int door_turns(BreakablePanel *door) const;                      // -1, 0 or 1: which way it is moving, 1 towards its front
+    int add_box(const godot::AABB &box);
+    void move_box(int id, const godot::AABB &box);
+    // The same at any angle, for things. keeps: the share of its damage a bullet has left after going through, 0 stops it.
+    int add_solid(const godot::Transform3D &middle, const godot::Vector3 &size, float keeps);
+    void move_solid(int id, const godot::Transform3D &middle);
+    void remove_box(int id);
+    void set_speed_scale(float v) { speed_scale = v > 0.01f ? v : 0.01f; }
+    float get_speed_scale() const { return speed_scale; }
+    float bullet_speed(int gun) const; // m/s at the muzzle
+    // Something thrown lands on a wall, with this energy in joules. True if it broke something.
+    bool hurt_door(BreakablePanel *door, float share, const godot::Vector3 &pos, const godot::Vector3 &way);
+    void fling_door(BreakablePanel *door);
+    godot::Dictionary blow(const godot::Vector3 &eye, const godot::Vector3 &way, bool butt, int owner);
+    bool strike(BreakablePanel *panel, const godot::Vector3 &pos, const godot::Vector3 &way, float energy);
+    void adopt(BreakablePanel *panel); // one that was put up during the game; it has to be in the tree already
+    void draw_up(BreakablePanel *blind, float share); // 0 hangs down, 1 all the way up
+    void wreck(BreakablePanel *panel); // blown to bits
+    void clear_out(BreakablePanel *panel); // of glass everything, of a frame all but its border
+    void retire(BreakablePanel *panel); // taken down in one piece: gone without debris, the node may be freed
+    void pour_smoke(const godot::Vector3 &pos); // a cloud from this spot, as from a smoke can
+    int throw_smoke(const godot::Vector3 &pos, const godot::Vector3 &velocity);
+    godot::PackedVector3Array smoke_cans() const; // where the thrown ones are
+    int smoke_count() const { return int(world.smoke().puffs().size()); }
+    float smoke_between(const godot::Vector3 &a, const godot::Vector3 &b) const; // share of the view that is hidden
+    bool is_clear(const godot::Vector3 &a, const godot::Vector3 &b) const; // no wall in between; furniture and smoke don't count
+    bool can_see(const godot::Vector3 &a, const godot::Vector3 &b) const; // past walls and through smoke; glass is no obstacle
+    // Lamps with a range of 0 are suns; their place is the way towards them.
+    void light_smoke(const godot::Color &around, const godot::PackedVector3Array &places, const godot::PackedColorArray &colors, const godot::PackedFloat32Array &ranges);
+    // Fills the MultiMesh with every puff, the farthest first. fraction: how far this frame is between two physics steps.
+    void draw_smoke(const godot::Ref<godot::MultiMesh> &onto, const godot::Vector3 &eye, const godot::Vector3 &ahead, float fraction);
+    godot::Color light_at(const godot::Vector3 &pos) const; // what the lamps give a small thing here
+    godot::Color smoke_at(const godot::Vector3 &pos) const; // its light, and how thick it is per meter as alpha
+
+    godot::PackedInt32Array bullet_ids() const;
+    godot::PackedVector3Array bullet_positions() const;
+    godot::PackedVector3Array bullet_velocities() const;
+
+protected:
+    static void _bind_methods();
+    void _notification(int what);
+
+private:
+    void adopt_panels(godot::Node *node);
+    void take_in(BreakablePanel *panel);
+    void step();
+    void announce(const core::Event &event);
+    void show_blast(BreakablePanel *panel, const std::vector<uint32_t> &walls, const godot::Vector3 &pos, bool heavy);
+    BreakablePanel *panel_for(uint32_t id) const;
+    uint32_t id_of(BreakablePanel *panel) const; // 0 when it is not part of this world
+    void show_doors();
+
+    core::World world;
+    float speed_scale = 1; // for trying out faster and slower bullets
+    std::vector<godot::ObjectID> panels;                 // by panel id - 1
+    std::unordered_map<uint64_t, uint32_t> panel_ids;    // by node instance id
+    std::set<uint32_t> changed;                          // walls to redraw this frame
+    std::set<uint32_t> scratched;                        // walls that only look different
+    std::set<uint32_t> blasted;                          // and which of them were blown open
+    std::vector<float> shown_angles;                     // where each door was last drawn
+    uint32_t blasts = 0;
+    std::vector<std::pair<float, int>> order; // puffs by distance
+    godot::PackedFloat32Array buffer;
+};

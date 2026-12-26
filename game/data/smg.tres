@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="WeaponStats" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "SMG"
+gun = 1
+rounds_per_minute = 800.0
+magazine = 25
+chamber = 0
+reload_time = 1.45
+empty_reload_time = 1.9
+aim_time = 0.2
+stray = 0.016
+kick = 0.6
+run_speed = 5.0
+catch_up = 0.06
+waver = 0.0
+model = "res://art/smg/smg.glb"
+rear_sight = Vector3(0, 0.05, -0.13)
+front_sight = Vector3(0, 0.0482, -0.43)
+moments = {
+"fire": {
+"case_out": 0.026
+},
+"push_door": {
+"door_pushed": 0.31
+},
+"reload": {
+"magazine_dropped": 0.53
+},
+"reload_empty": {
+"magazine_dropped": 0.548
+}
+}

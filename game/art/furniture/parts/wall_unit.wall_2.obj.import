@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://f6j4c7v5qwwy"
+path="res://.godot/imported/wall_unit.wall_2.obj-c5c06bf2e8fea347c62602b5967ebdcc.mesh"
+
+[deps]
+
+files=["res://.godot/imported/wall_unit.wall_2.obj-c5c06bf2e8fea347c62602b5967ebdcc.mesh"]
+
+source_file="res://art/furniture/parts/wall_unit.wall_2.obj"
+dest_files=["res://.godot/imported/wall_unit.wall_2.obj-c5c06bf2e8fea347c62602b5967ebdcc.mesh", "res://.godot/imported/wall_unit.wall_2.obj-c5c06bf2e8fea347c62602b5967ebdcc.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

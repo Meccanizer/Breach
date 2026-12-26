@@ -1,0 +1,98 @@
+class_name Controls
+extends Control
+## The list of all keys, on the left of the screen. F1 shows it and hides it again.
+
+const PLAY := [
+	[["W", "A", "S", "D"], "Move"],
+	[["Mouse"], "Look"],
+	[["Left click"], "Shoot, throw what you carry"],
+	[["Right click"], "Aim"],
+	[["R"], "Reload"],
+	[["Tab"], "Inventory"],
+	[["1", "2", "3", "4"], "Change gun"],
+	[["Shift"], "Sprint"],
+	[["Space"], "Jump, climb over or through"],
+	[["C", "Ctrl"], "Crouch"],
+	[["Z"], "Lie down, get up"],
+	[["Q", "E"], "Lean left, right"],
+	[["Alt"], "Walk quietly"],
+	[["E"], "Open, use, pick up, set down"],
+	[["F"], "Flashlight"],
+	[["T"], "Throw smoke"],
+	[["V"], "Hit with the gun butt or fist"],
+	[["G"], "Stick on a charge, set it off"],
+	[["H"], "Medkit"],
+	[["F11"], "Full screen"],
+	[["Esc"], "Menu"],
+	[["F1"], "Hide this list"],
+]
+const TESTING := [ ## these work in debug builds only
+	[["G"], "Blast a doorway"],
+	[["H"], "Blast with a heavy charge"],
+	[["N"], "Enemy soldier"],
+	[["B"], "Friendly soldier"],
+	[["M"], "Fill all magazines"],
+	[["P"], "Drop a bottle, pot, ball..."],
+	[["Wheel"], "Bullet speed"],
+	[["L"], "Switch lighting"],
+	[["Backspace"], "Start over"],
+]
+
+var list: Control
+var reminder: Control
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	list = _panel()
+	add_child(list)
+	list.hide()
+	list.position = Vector2(28, 52) # below the frames per second
+	reminder = _keys(["F1"], "Controls")
+	add_child(reminder)
+	reminder.position = Vector2(28, 48)
+	reminder.modulate.a = 0.7
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.echo and event.physical_keycode == KEY_F1:
+		list.visible = not list.visible
+		reminder.visible = not list.visible
+
+
+func _panel() -> Control:
+	var back := PanelContainer.new()
+	var look := StyleBoxFlat.new()
+	look.bg_color = Color(0.07, 0.07, 0.06, 0.6)
+	look.set_content_margin_all(14)
+	back.add_theme_stylebox_override("panel", look)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rows := GridContainer.new()
+	rows.columns = 2
+	rows.add_theme_constant_override("h_separation", 16)
+	rows.add_theme_constant_override("v_separation", 5)
+	_fill(rows, PLAY)
+	var session := get_node_or_null("/root/Session")
+	if OS.is_debug_build() and (session == null or session.round.is_empty()):
+		rows.add_child(UseHint.words("For testing", 0.6))
+		rows.add_child(Control.new())
+		_fill(rows, TESTING)
+	back.add_child(rows)
+	return back
+
+
+func _fill(rows: GridContainer, controls: Array) -> void:
+	for row: Array in controls:
+		rows.add_child(_keys(row[0]))
+		rows.add_child(UseHint.words(row[1]))
+
+
+func _keys(names: Array, does := "") -> HBoxContainer:
+	var caps := HBoxContainer.new()
+	caps.add_theme_constant_override("separation", 5)
+	for key: String in names:
+		caps.add_child(UseHint.cap(key))
+	if does != "":
+		caps.add_child(UseHint.words(does))
+	return caps

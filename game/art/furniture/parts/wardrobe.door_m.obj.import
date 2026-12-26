@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://qi02wc38sg0p"
+path="res://.godot/imported/wardrobe.door_m.obj-3a0f2524ecb63d01b17778702c9c9729.mesh"
+
+[deps]
+
+files=["res://.godot/imported/wardrobe.door_m.obj-3a0f2524ecb63d01b17778702c9c9729.mesh"]
+
+source_file="res://art/furniture/parts/wardrobe.door_m.obj"
+dest_files=["res://.godot/imported/wardrobe.door_m.obj-3a0f2524ecb63d01b17778702c9c9729.mesh", "res://.godot/imported/wardrobe.door_m.obj-3a0f2524ecb63d01b17778702c9c9729.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

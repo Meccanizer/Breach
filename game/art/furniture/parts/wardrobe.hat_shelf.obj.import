@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cwpcgjl4508qd"
+path="res://.godot/imported/wardrobe.hat_shelf.obj-6641bc98b560c0a10725f57fdad84586.mesh"
+
+[deps]
+
+files=["res://.godot/imported/wardrobe.hat_shelf.obj-6641bc98b560c0a10725f57fdad84586.mesh"]
+
+source_file="res://art/furniture/parts/wardrobe.hat_shelf.obj"
+dest_files=["res://.godot/imported/wardrobe.hat_shelf.obj-6641bc98b560c0a10725f57fdad84586.mesh", "res://.godot/imported/wardrobe.hat_shelf.obj-6641bc98b560c0a10725f57fdad84586.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

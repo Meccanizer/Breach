@@ -1,0 +1,309 @@
+extends Control
+## The start menu, and the place where everyone waits before a match. The whole look is made here.
+
+const PLAY := "res://scenes/play.tscn"
+const SETTINGS := "user://settings.cfg"
+const INK := UseHint.INK
+const BACK := Color(0.075, 0.078, 0.07)
+const PANEL := Color(0.12, 0.125, 0.11, 0.86)
+const RUST := Color(0.72, 0.36, 0.20)
+const SIDES: Array[String] = ["Attackers", "Defenders"]
+const PICTURE := "res://art/menu.png"
+
+var session: Node
+var remembers := true ## the name, for next time
+
+var front: Control
+var lobby: Control
+var message: Label
+var name_field: LineEdit
+var code_field: LineEdit
+var host_button: Button
+var join_button: Button
+var practice_buttons: Array[Button] = []
+var code_label: Label
+var reach_label: Label
+var let_in_row: Control ## for the host: what the friend sent back
+var let_in_field: LineEdit
+var let_in_label: Label
+var answer_panel: Control ## for a guest: what to send back
+var answer_label: Label
+var start_button: Button
+var start_label: Label
+var switch_button: Button
+var team_lists: Array[Label] = []
+
+
+func _ready() -> void:
+	# exported builds can't be started with another scene, so the speed test is reached from here
+	if "--bench" in OS.get_cmdline_user_args():
+		get_tree().change_scene_to_file.call_deferred("res://bench/bench.tscn")
+		return
+	if session == null:
+		session = get_node("/root/Session")
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_build()
+	session.changed.connect(_refresh)
+	session.joined.connect(_refresh)
+	session.code_made.connect(func(_code: String, _reach: String) -> void: _refresh())
+	session.answer_made.connect(func(_answer: String) -> void: _refresh())
+	session.ended.connect(_on_ended)
+	name_field.text = _remembered_name()
+	message.text = session.last_words
+	session.last_words = ""
+	_refresh()
+	host_button.grab_focus()
+
+
+func _remembered_name() -> String:
+	var settings := ConfigFile.new()
+	if remembers and settings.load(SETTINGS) == OK:
+		return settings.get_value("player", "name", "Player")
+	return "Player"
+
+
+func _take_name() -> void:
+	session.my_name = name_field.text.strip_edges() if name_field.text.strip_edges() else "Player"
+	if remembers:
+		var settings := ConfigFile.new()
+		settings.load(SETTINGS)
+		settings.set_value("player", "name", session.my_name)
+		settings.save(SETTINGS)
+
+
+# --- buttons ---
+
+func _host() -> void:
+	_take_name()
+	message.text = ""
+	if not session.host():
+		message.text = "Hosting didn't work: this computer has no free port."
+	_refresh()
+
+
+func _join() -> void:
+	_take_name()
+	if session.join(code_field.text):
+		message.text = "Looking for the host..."
+		join_button.disabled = true
+	else:
+		message.text = "That is not a complete code. Ask the host to copy it again."
+
+
+func _let_in() -> void:
+	if session.let_in(let_in_field.text):
+		let_in_field.text = ""
+		let_in_label.text = "Letting your friend in. This can take some seconds."
+	else:
+		let_in_label.text = "That is not a complete answer code. Ask your friend to copy it again."
+
+
+func _practice(team: int) -> void:
+	_take_name()
+	session.practice(team)
+
+
+func _free() -> void:
+	session.leave()
+	get_tree().change_scene_to_file(PLAY)
+
+
+func _on_ended(why: String) -> void:
+	message.text = why
+	_refresh()
+
+
+func _refresh() -> void:
+	if not is_inside_tree():
+		return
+	var together: bool = session.is_online() and session.players.has(session.me())
+	front.visible = not together
+	lobby.visible = together
+	join_button.disabled = session.is_online() and not together
+	answer_panel.visible = not together and session.answer != ""
+	answer_label.text = session.answer
+	if answer_panel.visible:
+		message.text = ""
+	if not together:
+		return
+	message.text = ""
+	var host: bool = session.is_host()
+	code_label.text = session.code if session.code else ("Asking the router..." if host else "")
+	code_label.get_parent().visible = host
+	reach_label.visible = host
+	reach_label.text = {"internet": "Send this code to your friends. They type it in under Join.",
+			"answer": "Send this code to your friends. When they type it in, they get an answer code. Put that in here to let them in, one for each friend.",
+			"vpn": "Send this code to your friends in the same virtual network. They type it in under Join.",
+			"strict": "Your router doesn't allow direct connections, so this code only works in your home network. Let a friend host, or meet in a free virtual network such as Radmin VPN and host again.",
+			"home": "The internet can't be reached, so this code only works for people in your home network."}.get(session.reach, "")
+	let_in_row.visible = host and session.reach == "answer"
+	let_in_label.visible = let_in_row.visible and let_in_label.text != ""
+	var counts := [0, 0]
+	var names := ["", ""]
+	for id: int in session.players:
+		var one: Dictionary = session.players[id]
+		counts[one.team] += 1
+		names[one.team] += one.name + ("  (host)" if id == 1 else "") + ("  (you)" if id == session.me() else "") + "\n"
+	for team in 2:
+		team_lists[team].text = names[team] if names[team] else "Nobody yet"
+	start_button.visible = host
+	start_button.disabled = counts.min() == 0
+	start_label.text = "" if host and counts.min() > 0 else ("Each side needs at least one player." if host else "The host starts the match. If one is on right now, you join in the next round.")
+
+
+# --- the look ---
+
+func _build() -> void:
+	var back := ColorRect.new()
+	back.color = BACK
+	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(back)
+	if ResourceLoader.exists(PICTURE):
+		var picture := TextureRect.new()
+		picture.texture = load(PICTURE)
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		picture.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		picture.modulate = Color(0.62, 0.62, 0.62)
+		add_child(picture)
+	var column := VBoxContainer.new()
+	column.position = Vector2(130, 110)
+	column.custom_minimum_size.x = 620
+	column.add_theme_constant_override("separation", 16)
+	add_child(column)
+	var brand := ConfigFile.new()
+	brand.load("res://branding.cfg")
+	var title := UseHint.words(str(brand.get_value("game", "title", "")).to_upper(), 1.0, 92)
+	column.add_child(title)
+	var line := ColorRect.new()
+	line.color = RUST
+	line.custom_minimum_size = Vector2(620, 4)
+	column.add_child(line)
+	message = UseHint.words("", 1.0, 20)
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message.custom_minimum_size.y = 34
+	message.add_theme_color_override("font_color", Color(0.95, 0.72, 0.45))
+	column.add_child(message)
+	front = _build_front()
+	column.add_child(front)
+	lobby = _build_lobby()
+	column.add_child(lobby)
+
+
+func _build_front() -> Control:
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 16)
+	name_field = _field("", 20)
+	rows.add_child(_panel([_row([UseHint.words("Your name", 0.8, 20), name_field])]))
+	host_button = _button("Host a match", _host)
+	code_field = _field("Code from the host", 40)
+	code_field.text_submitted.connect(func(_text: String) -> void: _join())
+	join_button = _button("Join", _join)
+	rows.add_child(_panel([UseHint.words("Play together", 1.0, 26), host_button, _row([code_field, join_button])]))
+	answer_label = UseHint.words("", 1.0, 30)
+	answer_panel = _panel([UseHint.words("Send this answer code back to the host", 1.0, 22), _row([answer_label, _button("Copy", func() -> void: DisplayServer.clipboard_set(session.answer)), _button("Cancel", func() -> void: session.leave())]),
+			UseHint.words("You join by yourself as soon as the host has put it in. Keep this open.", 0.65)])
+	answer_panel.hide()
+	rows.add_child(answer_panel)
+	for team in 2:
+		practice_buttons.append(_button("As %s" % SIDES[team].trim_suffix("s").to_lower(), _practice.bind(team)))
+	rows.add_child(_panel([UseHint.words("Alone", 1.0, 26), _row([practice_buttons[0], practice_buttons[1], _button("Free play", _free)]),
+			UseHint.words("A practice round has the full rules, but nobody to fight. Free play has no clock and all test keys.", 0.65)]))
+	rows.add_child(_row([_button("Quit", func() -> void: get_tree().quit())]))
+	return rows
+
+
+func _build_lobby() -> Control:
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 16)
+	code_label = UseHint.words("", 1.0, 30)
+	var copy := _button("Copy", func() -> void: DisplayServer.clipboard_set(session.code))
+	reach_label = UseHint.words("", 0.75, 18)
+	reach_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	reach_label.custom_minimum_size.x = 580
+	let_in_field = _field("Answer code from a friend", 20)
+	let_in_field.text_submitted.connect(func(_text: String) -> void: _let_in())
+	let_in_row = _row([let_in_field, _button("Let in", _let_in)])
+	let_in_label = UseHint.words("", 0.75, 18)
+	rows.add_child(_panel([_row([code_label, copy]), reach_label, let_in_row, let_in_label]))
+	var teams := []
+	for team in 2:
+		var names := UseHint.words("", 0.9, 20)
+		names.custom_minimum_size = Vector2(280, 150)
+		team_lists.append(names)
+		var box := VBoxContainer.new()
+		box.add_child(UseHint.words(SIDES[team], 1.0, 26))
+		box.add_child(names)
+		teams.append(box)
+	switch_button = _button("Change sides", func() -> void: session.change_team(1 - session.players[session.me()].team))
+	rows.add_child(_panel([_row(teams), _row([switch_button])]))
+	start_button = _button("Start the match", func() -> void: session.begin_round())
+	start_label = UseHint.words("", 0.75, 18)
+	start_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	start_label.custom_minimum_size.x = 580
+	rows.add_child(start_label)
+	rows.add_child(_row([start_button, _button("Leave", func() -> void: session.leave(); _refresh())]))
+	return rows
+
+
+func _panel(rows: Array) -> Control:
+	var back := PanelContainer.new()
+	var look := StyleBoxFlat.new()
+	look.bg_color = PANEL
+	look.set_content_margin_all(18)
+	back.add_theme_stylebox_override("panel", look)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	for row: Control in rows:
+		column.add_child(row)
+	back.add_child(column)
+	return back
+
+
+func _row(parts: Array) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	for part: Control in parts:
+		row.add_child(part)
+	return row
+
+
+static func _box(color: Color, edge: Color) -> StyleBoxFlat:
+	var look := StyleBoxFlat.new()
+	look.bg_color = color
+	look.border_color = edge
+	look.set_border_width_all(2)
+	look.content_margin_left = 18
+	look.content_margin_right = 18
+	look.content_margin_top = 8
+	look.content_margin_bottom = 9
+	return look
+
+
+func _button(text: String, does: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.add_theme_font_size_override("font_size", 22)
+	button.add_theme_color_override("font_color", INK)
+	button.add_theme_color_override("font_disabled_color", Color(INK, 0.35))
+	button.add_theme_stylebox_override("normal", _box(Color(0.2, 0.2, 0.17), Color(INK, 0.35)))
+	button.add_theme_stylebox_override("hover", _box(RUST.darkened(0.25), Color(INK, 0.8)))
+	button.add_theme_stylebox_override("pressed", _box(RUST, INK))
+	button.add_theme_stylebox_override("focus", _box(Color.TRANSPARENT, Color(INK, 0.9)))
+	button.add_theme_stylebox_override("disabled", _box(Color(0.14, 0.14, 0.12), Color(INK, 0.12)))
+	button.pressed.connect(does)
+	return button
+
+
+func _field(hint: String, most: int) -> LineEdit:
+	var field := LineEdit.new()
+	field.placeholder_text = hint
+	field.max_length = most
+	field.size_flags_horizontal = SIZE_EXPAND_FILL
+	field.add_theme_font_size_override("font_size", 22)
+	field.add_theme_color_override("font_color", INK)
+	field.add_theme_stylebox_override("normal", _box(Color(0.06, 0.06, 0.055), Color(INK, 0.35)))
+	field.add_theme_stylebox_override("focus", _box(Color.TRANSPARENT, INK))
+	return field

@@ -1,0 +1,17 @@
+[gd_resource type="Sky" format=3 uid="uid://bdu7fhiymmlus"]
+
+[ext_resource type="Shader" uid="uid://b3qlp6y4jh4yc" path="res://shaders/sky.gdshader" id="1"]
+[ext_resource type="Texture2D" uid="uid://dc2ghgmhf70or" path="res://art/sky/sky.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://by61w5p1umqnu" path="res://art/sky/sky_clouds.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://kjlm76fqjicv" path="res://art/sky/sky_colors.png" id="4"]
+
+[sub_resource type="ShaderMaterial" id="material"]
+shader = ExtResource("1")
+shader_parameter/picture = ExtResource("2")
+shader_parameter/tones = ExtResource("4")
+shader_parameter/heights = ExtResource("3")
+
+[resource]
+sky_material = SubResource("material")
+process_mode = 2
+radiance_size = 0

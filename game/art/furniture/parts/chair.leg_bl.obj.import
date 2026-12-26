@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://wkjm6uv2mwta"
+path="res://.godot/imported/chair.leg_bl.obj-8f0fcc91b7d56f6d49c05b6054f340be.mesh"
+
+[deps]
+
+files=["res://.godot/imported/chair.leg_bl.obj-8f0fcc91b7d56f6d49c05b6054f340be.mesh"]
+
+source_file="res://art/furniture/parts/chair.leg_bl.obj"
+dest_files=["res://.godot/imported/chair.leg_bl.obj-8f0fcc91b7d56f6d49c05b6054f340be.mesh", "res://.godot/imported/chair.leg_bl.obj-8f0fcc91b7d56f6d49c05b6054f340be.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

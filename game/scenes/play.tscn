@@ -1,0 +1,280 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/play.gd" id="1_o2y6n"]
+[ext_resource type="PackedScene" path="res://scenes/apartments.tscn" id="2_266cb"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_lcbe1"]
+[ext_resource type="Script" path="res://scripts/bullet_view.gd" id="4_n8pqw"]
+[ext_resource type="Script" path="res://scripts/smoke_view.gd" id="5_5lb4h"]
+[ext_resource type="Script" path="res://scripts/smoke_cans.gd" id="6_fne7c"]
+[ext_resource type="Script" path="res://scripts/doors.gd" id="7_6f8ht"]
+[ext_resource type="Script" path="res://scripts/cases.gd" id="8_js0xr"]
+[ext_resource type="Script" path="res://scripts/debris.gd" id="9_5e1od"]
+[ext_resource type="Script" path="res://scripts/particles.gd" id="10_6tkm1"]
+[ext_resource type="Script" path="res://scripts/props.gd" id="11_aqlvi"]
+[ext_resource type="Script" path="res://scripts/windows.gd" id="12_ce6pi"]
+[ext_resource type="Script" path="res://scripts/prop_effects.gd" id="13_vigof"]
+[ext_resource type="Script" path="res://scripts/wall_things.gd" id="14_i0oyk"]
+[ext_resource type="Script" path="res://scripts/impacts.gd" id="15_u6dde"]
+[ext_resource type="Script" path="res://scripts/carry.gd" id="16_qwrkq"]
+[ext_resource type="Script" path="res://scripts/loot.gd" id="17_6i1r8"]
+[ext_resource type="Script" path="res://scripts/watcher.gd" id="18_qi3dd"]
+[ext_resource type="Script" path="res://scripts/dev_tools.gd" id="19_j3eak"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="20_v6hkk"]
+[ext_resource type="Script" path="res://scripts/ammo_view.gd" id="21_ycf1w"]
+[ext_resource type="Script" path="res://scripts/hotbar.gd" id="22_kfyt0"]
+[ext_resource type="Script" path="res://scripts/use_hint.gd" id="23_c8um8"]
+[ext_resource type="Script" path="res://scripts/controls.gd" id="24_4jias"]
+[ext_resource type="Script" path="res://scripts/round_hud.gd" id="25_mgxo5"]
+[ext_resource type="Script" path="res://scripts/inventory.gd" id="26_sjhme"]
+[ext_resource type="Script" path="res://scripts/match.gd" id="27_4cieg"]
+[ext_resource type="Script" path="res://scripts/sounds.gd" id="28_k2m3g"]
+[ext_resource type="Script" path="res://scripts/gore.gd" id="29_ohulm"]
+[ext_resource type="Script" path="res://scripts/melee.gd" id="30_ys6n2"]
+[ext_resource type="Script" path="res://scripts/play_sounds.gd" id="31_kska2"]
+[ext_resource type="Script" path="res://scripts/warm_up.gd" id="32_8kbsn"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gdybe"]
+content_margin_left = 9.0
+content_margin_top = 1.0
+content_margin_right = 9.0
+content_margin_bottom = 2.0
+bg_color = Color(0.07, 0.07, 0.06, 0.55)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.93, 0.9, 0.8, 0.75)
+
+[node name="Play" type="Node3D" unique_id=151191374]
+script = ExtResource("1_o2y6n")
+
+[node name="World" parent="." unique_id=1802303414 instance=ExtResource("2_266cb")]
+
+[node name="Player" parent="." unique_id=1618101875 instance=ExtResource("3_lcbe1")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -15, -0.25, -9.25)
+
+[node name="Bullets" type="Node3D" parent="." unique_id=1364850831 node_paths=PackedStringArray("world")]
+script = ExtResource("4_n8pqw")
+world = NodePath("../World")
+
+[node name="Smoke" type="MultiMeshInstance3D" parent="." unique_id=2012248324 node_paths=PackedStringArray("world")]
+script = ExtResource("5_5lb4h")
+world = NodePath("../World")
+
+[node name="SmokeCans" type="MultiMeshInstance3D" parent="." unique_id=1098396008 node_paths=PackedStringArray("world")]
+script = ExtResource("6_fne7c")
+world = NodePath("../World")
+
+[node name="Doors" type="Node3D" parent="." unique_id=1983986385 node_paths=PackedStringArray("world", "debris")]
+script = ExtResource("7_6f8ht")
+world = NodePath("../World")
+debris = NodePath("../Debris")
+
+[node name="Cases" type="MultiMeshInstance3D" parent="." unique_id=702671238 node_paths=PackedStringArray("world")]
+script = ExtResource("8_js0xr")
+world = NodePath("../World")
+
+[node name="Debris" type="Node3D" parent="." unique_id=1332101489 node_paths=PackedStringArray("world")]
+script = ExtResource("9_5e1od")
+world = NodePath("../World")
+
+[node name="Particles" type="MultiMeshInstance3D" parent="." unique_id=336863292 node_paths=PackedStringArray("world")]
+script = ExtResource("10_6tkm1")
+world = NodePath("../World")
+
+[node name="Props" type="Node3D" parent="." unique_id=909039024 node_paths=PackedStringArray("world", "particles", "debris")]
+script = ExtResource("11_aqlvi")
+world = NodePath("../World")
+particles = NodePath("../Particles")
+debris = NodePath("../Debris")
+
+[node name="Windows" type="Node3D" parent="." unique_id=1157703440 node_paths=PackedStringArray("world", "props", "debris")]
+script = ExtResource("12_ce6pi")
+world = NodePath("../World")
+props = NodePath("../Props")
+debris = NodePath("../Debris")
+
+[node name="PropEffects" type="Node3D" parent="." unique_id=875976119 node_paths=PackedStringArray("world", "props", "particles")]
+script = ExtResource("13_vigof")
+world = NodePath("../World")
+props = NodePath("../Props")
+particles = NodePath("../Particles")
+
+[node name="WallThings" type="Node3D" parent="." unique_id=1037878896 node_paths=PackedStringArray("world", "particles", "props")]
+script = ExtResource("14_i0oyk")
+world = NodePath("../World")
+particles = NodePath("../Particles")
+props = NodePath("../Props")
+
+[node name="Impacts" type="Node3D" parent="." unique_id=606155020 node_paths=PackedStringArray("world", "debris", "particles", "props")]
+script = ExtResource("15_u6dde")
+world = NodePath("../World")
+debris = NodePath("../Debris")
+particles = NodePath("../Particles")
+props = NodePath("../Props")
+
+[node name="Carry" type="Node3D" parent="." unique_id=329084645 node_paths=PackedStringArray("world", "props", "player", "rifle")]
+script = ExtResource("16_qwrkq")
+world = NodePath("../World")
+props = NodePath("../Props")
+player = NodePath("../Player")
+rifle = NodePath("../Player/Camera/Rifle")
+
+[node name="Loot" type="Node3D" parent="." unique_id=833840024 node_paths=PackedStringArray("world", "props")]
+script = ExtResource("17_6i1r8")
+world = NodePath("../World")
+props = NodePath("../Props")
+
+[node name="Watcher" type="Node" parent="." unique_id=164538328]
+process_priority = 50
+script = ExtResource("18_qi3dd")
+
+[node name="DevTools" type="Node" parent="." unique_id=1656503021]
+script = ExtResource("19_j3eak")
+
+[node name="Hud" type="CanvasLayer" parent="." unique_id=1007337741 node_paths=PackedStringArray("rifle")]
+layer = 10
+script = ExtResource("20_v6hkk")
+rifle = NodePath("../Player/Camera/Rifle")
+
+[node name="Dot" type="ColorRect" parent="Hud" unique_id=1936367939]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -2.0
+offset_top = -2.0
+offset_right = 2.0
+offset_bottom = 2.0
+mouse_filter = 2
+color = Color(1, 1, 1, 0.7)
+
+[node name="Ammo" type="Control" parent="Hud" unique_id=46575221]
+layout_mode = 3
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -428.0
+offset_top = -146.0
+offset_right = -28.0
+offset_bottom = -28.0
+mouse_filter = 2
+script = ExtResource("21_ycf1w")
+
+[node name="Hotbar" type="Control" parent="Hud" unique_id=365993994]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("22_kfyt0")
+
+[node name="Notice" type="Label" parent="Hud" unique_id=930526128]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -300.0
+offset_top = 40.0
+offset_right = 300.0
+offset_bottom = 90.0
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.93, 0.89, 0.78, 0.85)
+theme_override_colors/font_outline_color = Color(0.075, 0.085, 0.062, 0.6)
+theme_override_constants/outline_size = 5
+horizontal_alignment = 1
+
+[node name="Fps" type="Label" parent="Hud" unique_id=233107618]
+offset_left = 28.0
+offset_top = 14.0
+offset_right = 412.0
+offset_bottom = 44.0
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.93, 0.89, 0.78, 0.85)
+theme_override_colors/font_outline_color = Color(0.075, 0.085, 0.062, 0.6)
+theme_override_constants/outline_size = 5
+
+[node name="UseHint" type="HBoxContainer" parent="Hud" unique_id=291586708]
+visible = false
+mouse_filter = 2
+theme_override_constants/separation = 8
+script = ExtResource("23_c8um8")
+
+[node name="Key" type="PanelContainer" parent="Hud/UseHint" unique_id=527730128]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_gdybe")
+
+[node name="Label" type="Label" parent="Hud/UseHint/Key" unique_id=962707527]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.95, 0.92, 0.83, 1)
+
+[node name="Text" type="Label" parent="Hud/UseHint" unique_id=155773443]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.95, 0.92, 0.83, 0.9)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
+
+[node name="Controls" type="Control" parent="Hud" unique_id=764563945]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("24_4jias")
+
+[node name="Round" type="Control" parent="Hud" unique_id=1012213821]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("25_mgxo5")
+
+[node name="Inventory" type="Control" parent="Hud" unique_id=221651964]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("26_sjhme")
+
+[node name="Match" type="Node" parent="." unique_id=246411592 node_paths=PackedStringArray("world", "player", "rifle", "doors", "loot", "hud")]
+script = ExtResource("27_4cieg")
+world = NodePath("../World")
+player = NodePath("../Player")
+rifle = NodePath("../Player/Camera/Rifle")
+doors = NodePath("../Doors")
+loot = NodePath("../Loot")
+hud = NodePath("../Hud/Round")
+
+[node name="Sounds" type="Node3D" parent="." unique_id=1228752732 node_paths=PackedStringArray("world", "props", "windows")]
+script = ExtResource("28_k2m3g")
+world = NodePath("../World")
+props = NodePath("../Props")
+windows = NodePath("../Windows")
+
+[node name="Gore" type="Node3D" parent="." unique_id=1670211030 node_paths=PackedStringArray("world", "particles", "debris", "props", "sounds")]
+script = ExtResource("29_ohulm")
+world = NodePath("../World")
+particles = NodePath("../Particles")
+debris = NodePath("../Debris")
+props = NodePath("../Props")
+sounds = NodePath("../Sounds")
+
+[node name="Melee" type="Node" parent="." unique_id=32441631 node_paths=PackedStringArray("world", "player", "rifle", "game")]
+script = ExtResource("30_ys6n2")
+world = NodePath("../World")
+player = NodePath("../Player")
+rifle = NodePath("../Player/Camera/Rifle")
+game = NodePath("../Match")
+
+[node name="PlaySounds" type="Node" parent="." unique_id=39584011 node_paths=PackedStringArray("sounds", "player", "rifle", "game", "melee")]
+script = ExtResource("31_kska2")
+sounds = NodePath("../Sounds")
+player = NodePath("../Player")
+rifle = NodePath("../Player/Camera/Rifle")
+game = NodePath("../Match")
+melee = NodePath("../Melee")
+
+[node name="WarmUp" type="Node" parent="." unique_id=2094189547 node_paths=PackedStringArray("world", "player")]
+script = ExtResource("32_8kbsn")
+world = NodePath("../World")
+player = NodePath("../Player")

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cb7gva8jyp3eu"
+path="res://.godot/imported/wall_cabinet.obj-8503cdea64019338be3339f02066799b.mesh"
+
+[deps]
+
+files=["res://.godot/imported/wall_cabinet.obj-8503cdea64019338be3339f02066799b.mesh"]
+
+source_file="res://art/furniture/wall_cabinet.obj"
+dest_files=["res://.godot/imported/wall_cabinet.obj-8503cdea64019338be3339f02066799b.mesh", "res://.godot/imported/wall_cabinet.obj-8503cdea64019338be3339f02066799b.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=true
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

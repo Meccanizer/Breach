@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cs7t4l1i1b6d4"
+path="res://.godot/imported/strip.obj-c21713ae7fffa2213849e00de9512d8a.mesh"
+
+[deps]
+
+files=["res://.godot/imported/strip.obj-c21713ae7fffa2213849e00de9512d8a.mesh"]
+
+source_file="res://art/items/strip.obj"
+dest_files=["res://.godot/imported/strip.obj-c21713ae7fffa2213849e00de9512d8a.mesh", "res://.godot/imported/strip.obj-c21713ae7fffa2213849e00de9512d8a.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

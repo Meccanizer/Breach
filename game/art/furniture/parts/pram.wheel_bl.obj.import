@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://q5u5e50ulslg"
+path="res://.godot/imported/pram.wheel_bl.obj-48973ed9efdc56ec1986a7b1f51a9430.mesh"
+
+[deps]
+
+files=["res://.godot/imported/pram.wheel_bl.obj-48973ed9efdc56ec1986a7b1f51a9430.mesh"]
+
+source_file="res://art/furniture/parts/pram.wheel_bl.obj"
+dest_files=["res://.godot/imported/pram.wheel_bl.obj-48973ed9efdc56ec1986a7b1f51a9430.mesh", "res://.godot/imported/pram.wheel_bl.obj-48973ed9efdc56ec1986a7b1f51a9430.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

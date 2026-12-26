@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cvnh1hunv2fwd"
+path="res://.godot/imported/pickle_jar.obj-b3a95fb64c1edd8268e870dda42aba9b.mesh"
+
+[deps]
+
+files=["res://.godot/imported/pickle_jar.obj-b3a95fb64c1edd8268e870dda42aba9b.mesh"]
+
+source_file="res://art/small/pickle_jar.obj"
+dest_files=["res://.godot/imported/pickle_jar.obj-b3a95fb64c1edd8268e870dda42aba9b.mesh", "res://.godot/imported/pickle_jar.obj-b3a95fb64c1edd8268e870dda42aba9b.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=true
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cmso4m2cymcck"
+path="res://.godot/imported/plate.rim_4.obj-e5587f7022717f68e5fe4f8905948fce.mesh"
+
+[deps]
+
+files=["res://.godot/imported/plate.rim_4.obj-e5587f7022717f68e5fe4f8905948fce.mesh"]
+
+source_file="res://art/small/parts/plate.rim_4.obj"
+dest_files=["res://.godot/imported/plate.rim_4.obj-e5587f7022717f68e5fe4f8905948fce.mesh", "res://.godot/imported/plate.rim_4.obj-e5587f7022717f68e5fe4f8905948fce.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

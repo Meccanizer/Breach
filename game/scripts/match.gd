@@ -1,0 +1,1049 @@
+class_name Match
+extends Node
+## One round of Break-in, as one computer sees it: who is alive, what everybody carries, who was hit, who wins.
+## The host decides all of that. The others ask it (`_ask`) and are told what happened (`_say`); the host's own player goes
+## the same way. Each computer decides only where its own player is. Without a round it does nothing: free play.
+
+signal phase_began(now: int)
+signal someone_died(id: int, by: int)
+signal was_hurt(id: int, lost: float, zone: int, at: Vector3, way: Vector3)
+signal body_struck(body: Node3D, zone: int, lost: float, at: Vector3, way: Vector3, armored: bool) ## for Gore
+signal body_fell(body: Node3D, gun: int, zone: int, at: Vector3, way: Vector3, force: float)
+signal someone_shot(id: int, gun: int, from: Vector3)
+signal someone_struck(id: int, butt: bool, hit: Dictionary) ## hit: at, wall, body as GameWorld.blow says; empty when it met nothing
+signal someone_climbs(id: int, at: Vector3) ## over a ledge there
+signal someone_reloads(id: int, seconds: float, gun: int)
+signal someone_took(id: int, item: String)
+signal carries_changed ## what I carry
+signal heals(seconds: float) ## I use a medkit now
+signal told(text: String) ## something to read for a moment
+
+const AVATAR := "res://scripts/avatar.gd"
+const EVERY := 2 ## fixed steps between two messages about where people are
+const REPEAT := 2.0 ## seconds between two reminders of what the clock says
+const HOLD := 1.5 ## meters: how far from their spawn people may be while they are held
+const BLOW_PAUSE := 350 ## milliseconds between two blows; honest games take longer
+const SHOULDER := 200.0 ## joules of somebody pushing through a broken window
+const REACH := 4.5 ## meters: things further away can't be taken, however late the message is
+const HEAL := Vector2(40.0, 10.0) ## health a medkit gives, and how much per second
+const BLASTS := {false: Vector2(110.0, 4.0), true: Vector2(190.0, 6.5)} ## damage right beside it, and how far it reaches
+const MOST_SHOWN_ROLES := 5 ## players per team; in bigger teams friends can't hurt each other
+const RING := [Vector2(0, 0), Vector2(1.1, 0), Vector2(-1.1, 0), Vector2(0, 1.1), Vector2(0, -1.1), Vector2(1.1, 1.1), Vector2(-1.1, -1.1), Vector2(1.1, -1.1),
+	Vector2(-1.1, 1.1), Vector2(2.2, 0), Vector2(-2.2, 0), Vector2(0, 2.2), Vector2(0, -2.2), Vector2(2.2, 1.1), Vector2(-2.2, -1.1), Vector2(2.2, -1.1), Vector2(-2.2, 1.1)]
+## What a player may ask for, and what has to come with it. Anything else is thrown away.
+const ASKS := {
+	&"loaded": [],
+	&"me": [TYPE_PACKED_FLOAT32_ARRAY],
+	&"shot": [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_INT],
+	&"reload": [TYPE_INT, TYPE_FLOAT],
+	&"reloaded": [TYPE_INT, TYPE_INT],
+	&"lay": [TYPE_STRING, TYPE_INT],
+	&"door": [TYPE_INT, TYPE_VECTOR3],
+	&"glass": [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3],
+	&"climb": [TYPE_VECTOR3],
+	&"clear": [TYPE_INT, TYPE_VECTOR3],
+	&"smoke": [TYPE_VECTOR3, TYPE_VECTOR3],
+	&"blow": [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL],
+	&"take": [TYPE_INT, TYPE_INT],
+	&"plant": [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3],
+	&"set_off": [],
+	&"medkit": [],
+	# about furniture and small things: SharedThings hears these
+	&"things": [TYPE_INT, TYPE_INT],
+	&"use": [TYPE_INT, TYPE_STRING],
+	&"lean": [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3],
+	&"pick": [TYPE_INT],
+	&"set_down": [TYPE_INT, TYPE_VECTOR3, TYPE_QUATERNION],
+	&"let_go": [TYPE_INT, TYPE_VECTOR3, TYPE_QUATERNION, TYPE_VECTOR3, TYPE_VECTOR3],
+}
+
+@export var world: GameWorld
+@export var player: Player
+@export var rifle: Rifle
+@export var doors: Doors
+@export var loot: Node3D ## a Loot
+@export var hud: RoundHud
+
+var session: Node
+var make_body: Callable ## () -> Avatar; tests use something simpler
+var times := [] ## countdown, looting, fight; empty for the usual ones
+var hears := {} ## for Session: what comes over the network, by name
+
+var phase := MatchRules.WAITING
+var time_left := 0.0
+var winner := 0
+var how := MatchRules.NONE
+var role := "" ## mine, when I attack
+var pack := Gear.Pack.new() ## what I carry
+var vitals := Vitals.new() ## mine
+var _next_push := 0 # when a window may be pushed again, in milliseconds
+var things: SharedThings ## only in a round with others
+var bodies := {} ## by player: what shows them. Mine is hidden until I fall
+var teams := {} ## by player, as the round began
+
+var _me := 1
+var _host := false
+var _unseen: Node3D ## holds my own body
+var _on := false
+var _gone := {} ## who is dead
+var _clock := 0.0
+var _tick := 0
+var _ping := 0.0
+var _reloading: WeaponStats
+var _planted := {} ## by number: {node, by, heavy, panel, at}
+# only the host has these
+var _rules: MatchRules
+var _packs := {}
+var _blows := {} ## by player: when the last one was, in milliseconds
+var _vitals := {}
+var _healing := {}
+var _states := {} ## the newest from everybody
+var _places := {} ## where they started
+var _blames := 0 ## whose charge is going off right now
+var _next_number := 1
+var _repeat := 0.0
+var _going_on := false
+
+
+func _ready() -> void:
+	if session == null:
+		session = get_node_or_null("/root/Session")
+	_on = session != null and not session.round.is_empty()
+	set_physics_process(_on)
+	rifle.reloaded.connect(_on_new_magazine)
+	rifle.shot.connect(func(_gun: int, _from: Vector3, _way: Vector3, _stray: float, _dice: int) -> void: count_rounds())
+	if not _on:
+		if hud:
+			hud.watch.call_deferred(self)
+		return
+	_me = session.me()
+	_host = session.is_host()
+	session.ended.connect(func(_why: String) -> void: _stop())
+	teams = session.round.teams.duplicate()
+	if not make_body.is_valid():
+		var avatar: GDScript = load(AVATAR)
+		avatar.call("prepare", self)
+		make_body = func() -> Node3D: return avatar.new()
+	for what: StringName in ASKS:
+		hears[what] = _on_asked.bind(what)
+	for what: String in ["phase", "people", "shots", "reloads", "blows", "climbs", "door_now", "smokes", "taken", "dropped", "health", "hit", "death", "walls", "planted", "blown", "healing", "went", "lies"]:
+		hears[StringName(what)] = _on_told.bind(StringName("_on_" + what))
+	rifle.owner_number = _me
+	rifle.shot.connect(func(gun: int, from: Vector3, way: Vector3, _stray: float, dice: int) -> void: _ask(&"shot", [gun, from, way, dice]))
+	if is_host():
+		world.lead()
+		world.body_hit.connect(_on_body_hit)
+		world.exploded.connect(_on_exploded)
+		if loot:
+			loot.connect("fell", func(number: int, to: Transform3D) -> void: session.tell(0, &"lies", [number, to]))
+		world.door_used.connect(func(door: BreakablePanel, _opens: bool) -> void: _tell_door(door))
+		world.door_burst.connect(func(door: BreakablePanel, _at: Vector3, _way: Vector3) -> void: _tell_door(door, true))
+		world.door_stopped.connect(func(door: BreakablePanel, _open: bool) -> void: _tell_door(door))
+	else:
+		world.follow()
+		if doors:
+			doors.set_physics_process(false) # the host's decide what bars a door
+	_hold_back()
+	_begin()
+	if hud:
+		hud.watch(self)
+
+
+func _begin() -> void:
+	var places := _starts()
+	player.global_transform = places[_me]
+	for id: int in teams:
+		_add_body(id, places[id])
+	var roles := _roles()
+	role = roles.get(_me, "")
+	pack = Gear.Pack.of_role(role) if role else Gear.Pack.new()
+	_wear(vitals, pack)
+	for gun in Gear.GUNS: # any of them may be found, and loading its model takes a moment
+		if rifle.model and Gear.stats_of(gun):
+			rifle.model.prepare(Gear.stats_of(gun))
+	_arm()
+	if loot:
+		var starts: Array[Vector3] = []
+		for id in _team(session.DEFENDERS):
+			starts.append(places[id].origin)
+		loot.fill(session.round.dice, starts)
+	if is_host():
+		_rules = MatchRules.new()
+		_rules.set_practice(session.round.practice)
+		if times:
+			_rules.set_times(times[0], times[1], times[2])
+		for id: int in teams:
+			_rules.add(id, teams[id])
+			_places[id] = places[id].origin
+			_vitals[id] = Vitals.new()
+			_packs[id] = Gear.Pack.of_role(roles[id]) if roles.has(id) else Gear.Pack.new()
+			_wear(_vitals[id], _packs[id])
+	session.match_node = self
+	_ask(&"loaded", [])
+
+
+## From now on furniture and small things are the same for everybody. For Play, when the map is ready.
+func share(props: Props, carry: Carry) -> void:
+	if _on and session.is_online():
+		things = SharedThings.new()
+		things.game = self
+		things.props = props
+		things.carry = carry
+		add_child(things)
+
+
+func is_on() -> bool:
+	return _on
+
+
+func is_host() -> bool:
+	return _host
+
+
+func is_dead(id := 0) -> bool:
+	return _gone.has(id if id else _me)
+
+
+func my_team() -> int:
+	return teams.get(_me, 0)
+
+
+## Still standing in that team.
+func alive(team: int) -> int:
+	return _team(team).filter(func(id: int) -> bool: return not _gone.has(id)).size()
+
+
+func living_friends() -> Array[int]:
+	return _team(my_team()).filter(func(id: int) -> bool: return not _gone.has(id))
+
+
+func name_of(id: int) -> String:
+	return session.players[id].name if session.players.has(id) else "Somebody"
+
+
+func may_move() -> bool:
+	return not is_dead() and (phase == MatchRules.FIGHT or phase == MatchRules.OVER or phase == MatchRules.LOOTING and my_team() == session.DEFENDERS)
+
+
+func may_fight() -> bool:
+	return not is_dead() and phase == MatchRules.FIGHT
+
+
+func _stop() -> void:
+	_on = false
+	set_physics_process(false)
+	player.held = true
+	rifle.held_back = true
+
+
+# --- the start ---
+
+## In the same order on every computer.
+func _team(team: int) -> Array[int]:
+	var all: Array[int] = []
+	for id: int in teams:
+		if teams[id] == team:
+			all.append(id)
+	all.sort()
+	return all
+
+
+func _roles() -> Dictionary:
+	var roles := {}
+	var attackers := _team(session.ATTACKERS)
+	var drawn := Gear.roles_for(attackers.size(), session.round.dice)
+	for i in attackers.size():
+		roles[attackers[i]] = drawn[i]
+	return roles
+
+
+## Attackers start together, defenders spread over the house. The same on every computer.
+func _starts() -> Dictionary:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = session.round.dice
+	var spots := [[], []]
+	var marked := world.get_node_or_null("Spawns")
+	for marker: Node3D in marked.get_children() if marked else []:
+		if marker.name.begins_with("Yard") or marker.name.begins_with("Attack"):
+			spots[session.ATTACKERS].append(marker)
+		elif marker.name != "Roof":
+			spots[session.DEFENDERS].append(marker)
+	var places := {}
+	for team: int in [session.ATTACKERS, session.DEFENDERS]:
+		var here: Array = spots[team]
+		for i in range(here.size() - 1, 0, -1):
+			var other := dice.randi_range(0, i)
+			var one: Node3D = here[i]
+			here[i] = here[other]
+			here[other] = one
+		if team == session.ATTACKERS:
+			here = here.slice(0, 1)
+		var ids := _team(team)
+		for i in ids.size():
+			var at: Transform3D = (here[i % here.size()] as Node3D).global_transform if here else player.global_transform
+			var beside: Vector2 = RING[(i / maxi(here.size(), 1)) % RING.size()]
+			at.origin += Vector3(beside.x, 0, beside.y)
+			places[ids[i]] = at
+	return places
+
+
+func _add_body(id: int, at: Transform3D) -> void:
+	var body: Node3D = make_body.call()
+	body.name = "Body%d" % id
+	body.world = world
+	body.number = id
+	body.team = teams[id]
+	body.is_host_side = is_host()
+	bodies[id] = body
+	if id == _me: # one sees one's own hands instead, until one falls
+		_unseen = Node3D.new()
+		_unseen.name = "Unseen"
+		_unseen.hide()
+		add_child(_unseen)
+	(_unseen if id == _me else self).add_child(body)
+	body.global_transform = at
+	body.show_side(teams[id] == my_team())
+	if id == _me and body is CollisionObject3D:
+		body.collision_layer = 0
+		body.collision_mask = 0
+
+
+static func _wear(who: Vitals, what: Gear.Pack) -> void:
+	if what.helmet:
+		who.wear_helmet()
+	who.wear_vest(what.vest)
+
+
+## Puts into my hands what is in my pack.
+func _arm() -> void:
+	var guns := []
+	var rounds := []
+	var spare := {}
+	for gun in pack.guns:
+		if Gear.stats_of(gun):
+			guns.append(Gear.stats_of(gun))
+			rounds.append(pack.rounds[gun])
+	for gun: String in pack.magazines:
+		if Gear.stats_of(gun):
+			spare[Gear.stats_of(gun)] = pack.magazines[gun]
+	rifle.give(guns, rounds, spare)
+	carries_changed.emit()
+
+
+# --- every step ---
+
+func _physics_process(delta: float) -> void:
+	_clock += delta
+	_tick += 1
+	time_left = maxf(0.0, time_left - delta)
+	if is_host():
+		_lead(delta)
+		if not _on:
+			return
+	elif phase == MatchRules.WAITING:
+		_ping -= delta
+		if _ping <= 0: # the host may still be loading, then it hears nothing
+			_ping = 0.5
+			_ask(&"loaded", [])
+	_hold_back()
+	_watch_reload()
+	if _tick % EVERY == 0 and not is_dead():
+		_ask(&"me", [_my_state()], false)
+
+
+func _hold_back() -> void:
+	player.held = not may_move()
+	rifle.held_back = not may_fight()
+
+
+func _my_state() -> PackedFloat32Array:
+	var at := player.global_position
+	var way := player.pace()
+	var torch: Node3D = rifle.torch.get_node_or_null("Flashlight") if rifle.torch else null
+	var flags := (1 if player.is_in_air() else 0) + (2 if torch and torch.visible and rifle.is_armed() else 0)
+	return PackedFloat32Array([_clock, at.x, at.y, at.z, player.rotation.y, player.tilt(), way.x, way.y, way.z, player.height(), flags,
+			rifle.stats.gun if rifle.is_armed() else -1, player.leaning(), angle_difference(player.rotation.y, player.lies_toward())])
+
+
+static func _read_state(state: PackedFloat32Array) -> Dictionary:
+	return {"pos": Vector3(state[1], state[2], state[3]), "yaw": state[4], "pitch": state[5], "velocity": Vector3(state[6], state[7], state[8]),
+			"height": state[9], "in_air": int(state[10]) & 1 != 0, "torch": int(state[10]) & 2 != 0, "gun": int(state[11]),
+			"lean": clampf(state[12], -1.0, 1.0), "twist": clampf(state[13], -1.0, 1.0)}
+
+
+func _watch_reload() -> void:
+	if rifle.reloading and _reloading == null:
+		_reloading = rifle.stats
+		_ask(&"reload", [rifle.stats.gun, rifle.stats.time_to_load(rifle.racks, rifle.shells_to_load())])
+	elif _reloading and not rifle.reloading:
+		_reloading = null
+
+
+func _on_new_magazine() -> void:
+	count_rounds()
+	if _on:
+		_ask(&"reloaded", [rifle.stats.gun, rifle.ammo])
+
+
+## The gun counts its own rounds and magazines; my pack follows.
+func count_rounds() -> void:
+	for gun in pack.guns:
+		var stats := Gear.stats_of(gun)
+		if stats:
+			pack.rounds[gun] = rifle.rounds_in(stats)
+	for gun in Gear.GUNS:
+		var stats := Gear.stats_of(gun)
+		var left := rifle.spares(stats) if stats else []
+		pack.magazines.erase(gun)
+		if left:
+			pack.magazines[gun] = left.duplicate()
+	carries_changed.emit()
+
+
+static func gun_name(gun: int) -> String:
+	for name in Gear.GUNS:
+		var stats := Gear.stats_of(name)
+		if stats and stats.gun == gun:
+			return name
+	return ""
+
+
+# --- messages ---
+
+func _ask(what: StringName, about: Array, surely := true) -> void:
+	if is_host():
+		_on_asked(_me, about, what)
+	else:
+		session.tell(1, what, about, surely)
+
+
+## To everybody, here too.
+func _say(what: StringName, about: Array, surely := true) -> void:
+	session.tell(0, what, about, surely)
+	call(StringName("_on_" + what), about)
+
+
+func _say_to(id: int, what: StringName, about: Array) -> void:
+	if id == _me:
+		call(StringName("_on_" + what), about)
+	else:
+		session.tell(id, what, about)
+
+
+func _on_told(from: int, about: Array, does: StringName) -> void:
+	if _on and from == 1 and not is_host():
+		call(does, about)
+
+
+## A changed or broken game may send anything, so everything is looked at before it is used.
+func _on_asked(from: int, about: Array, what: StringName) -> void:
+	if not _on or not is_host() or not teams.has(from) or about.size() != ASKS[what].size():
+		return
+	for i in about.size():
+		if typeof(about[i]) != ASKS[what][i] or about[i] is Vector3 and not about[i].is_finite() or about[i] is float and not is_finite(about[i]):
+			return
+	match what:
+		&"loaded":
+			_rules.loaded(from)
+			_say_to(from, &"phase", _phase_now())
+		&"me": _hear_state(from, about[0])
+		&"shot": _hear_shot(from, about[0], about[1], about[2], about[3])
+		&"reload": _hear_reload(from, about[0], about[1])
+		&"reloaded": _hear_reloaded(from, about[0], about[1])
+		&"lay": _hear_lay(from, about[0], about[1])
+		&"door": _hear_door(from, about[0], about[1])
+		&"glass": _hear_glass(from, about[0], about[1], about[2])
+		&"climb": _hear_climb(from, about[0])
+		&"clear": _hear_clear(from, about[0], about[1])
+		&"smoke": _hear_smoke(from, about[0], about[1])
+		&"blow": _hear_blow(from, about[0], about[1], about[2])
+		&"take": _hear_take(from, about[0], about[1])
+		&"plant": _hear_plant(from, about[0], about[1], about[2])
+		&"set_off": _hear_set_off(from)
+		&"medkit": _hear_medkit(from)
+		_ when things: things.hear(from, what, about)
+
+
+# --- the host decides ---
+
+func _lead(delta: float) -> void:
+	var before := _rules.phase()
+	_rules.step(delta)
+	_repeat -= delta
+	if _rules.phase() != before or _repeat <= 0:
+		_repeat = REPEAT
+		if _rules.phase() == MatchRules.OVER and before != MatchRules.OVER:
+			session.count_win(_rules.winner())
+		_say(&"phase", _phase_now())
+	for id: int in _healing.keys():
+		var share := minf(_healing[id], HEAL.y * delta)
+		_vitals[id].heal(share)
+		_healing[id] -= share
+		if _healing[id] <= 0 or not _rules.is_alive(id):
+			_healing.erase(id)
+		if _tick % 6 == 0 or not _healing.has(id):
+			_tell_health(id)
+	var walls := world.take_changes()
+	if walls:
+		session.tell(0, &"walls", [walls])
+	if _tick % EVERY == 0:
+		_say(&"people", [_states], false)
+	if _rules.is_finished() and not _going_on:
+		_going_on = true
+		_stop()
+		session.next_round()
+
+
+func _phase_now() -> Array:
+	return [_rules.phase(), _rules.time_left(), _rules.winner(), _rules.how(), session.score]
+
+
+func _hear_state(id: int, state: PackedFloat32Array) -> void:
+	if state.size() != 14 or Array(state).any(func(value: float) -> bool: return not is_finite(value)) or _gone.has(id):
+		return
+	var at := Vector3(state[1], state[2], state[3])
+	if not _rules.may_move(id) and at.distance_to(_places[id]) > HOLD:
+		return
+	if _states.has(id) and _states[id][0] >= state[0]: # overtaken on the way
+		return
+	_states[id] = state
+
+
+func _hear_shot(id: int, gun: int, from: Vector3, way: Vector3, dice: int) -> void:
+	var name := gun_name(gun)
+	var carried: Gear.Pack = _packs[id]
+	if not _rules.may_fight(id) or not name in carried.guns or carried.rounds[name] <= 0 or way.length() < 0.5 or from.distance_to(_place_of(id)) > REACH:
+		return
+	carried.rounds[name] -= 1
+	if id != _me: # my own gun has fired it already
+		world.fire(gun, from, way.normalized(), Gear.stats_of(name).stray, dice, id)
+	_say(&"shots", [id, gun, from, way, dice])
+
+
+func _hear_blow(id: int, eye: Vector3, way: Vector3, butt: bool) -> void:
+	var now := Time.get_ticks_msec()
+	if not _rules.may_move(id) or way.length() < 0.5 or eye.distance_to(_place_of(id)) > REACH or now - _blows.get(id, -10000) < BLOW_PAUSE:
+		return
+	_blows[id] = now
+	butt = butt and not _packs[id].guns.is_empty()
+	_say(&"blows", [id, butt, world.blow(eye, way, butt, id)])
+
+
+func _hear_reload(id: int, gun: int, seconds: float) -> void:
+	if gun_name(gun) in _packs[id].guns:
+		_say(&"reloads", [id, clampf(seconds, 0.5, 8.0), gun])
+
+
+## rounds: how many are in the gun now. That tells which magazine it was.
+func _hear_reloaded(id: int, gun: int, rounds: int) -> void:
+	var name := gun_name(gun)
+	if name in _packs[id].guns:
+		_packs[id].reload(name, rounds - mini(_packs[id].rounds[name], Gear.stats_of(name).chamber))
+
+
+func _hear_lay(id: int, item: String, rounds: int) -> void:
+	var carried: Gear.Pack = _packs[id]
+	if not _rules.may_move(id) or not (Gear.is_gun(item) or Gear.gun_of(item) or carried.items.has(item)):
+		return
+	var left: int = carried.rounds.get(item, -1) if Gear.is_gun(item) else rounds
+	if carried.lay_down(item, rounds):
+		_drop([[item, left]], _before(_place_of(id), _states[id][4] if _states.has(id) else 0.0))
+
+
+## A step ahead of somebody, unless a wall is in between.
+func _before(feet: Vector3, turn: float) -> Vector3:
+	var ahead := feet + Basis(Vector3.UP, turn) * Vector3.FORWARD * 0.6
+	return ahead if world.is_clear(feet + Vector3.UP * 0.6, ahead + Vector3.UP * 0.6) else feet
+
+
+func _place_of(id: int) -> Vector3:
+	return Vector3(_states[id][1], _states[id][2], _states[id][3]) if _states.has(id) else _places.get(id, Vector3.ZERO)
+
+
+func _hear_door(id: int, number: int, eye: Vector3) -> void:
+	var door := world.panel_by_number(number)
+	if _rules.may_move(id) and door and door.hinge > 0 and eye.distance_to(_place_of(id)) < REACH:
+		world.use_door(door, eye)
+
+
+func _hear_glass(id: int, number: int, at: Vector3, way: Vector3) -> void:
+	var pane := world.panel_by_number(number)
+	if _rules.may_move(id) and pane and at.distance_to(_place_of(id)) < REACH and way.length() > 0.5:
+		push_out(world, pane, at, way.normalized())
+
+
+func _hear_climb(id: int, at: Vector3) -> void:
+	if _rules.may_move(id) and at.distance_to(_place_of(id)) < REACH:
+		_say(&"climbs", [id, at])
+
+
+## Somebody climbs through a window: what is left in it goes. It has to be broken already.
+func _hear_clear(id: int, number: int, at: Vector3) -> void:
+	var part := world.panel_by_number(number)
+	if _rules.may_move(id) and part and at.distance_to(_place_of(id)) < REACH and _is_at(part, at):
+		Vault.clear(world, part)
+
+
+static func _is_at(part: BreakablePanel, at: Vector3) -> bool:
+	var size := Vector2(part.columns, part.rows) * float(Kit.PIECE[part.panel_material])
+	var near := part.global_transform.affine_inverse() * at
+	return absf(near.z) < 1.0 and Rect2(Vector2.ZERO, size).grow(0.5).has_point(Vector2(near.x, near.y))
+
+
+## A pane with a hole gives way to somebody who pushes against it; a whole one holds.
+static func push_out(world: GameWorld, pane: BreakablePanel, at: Vector3, way: Vector3) -> void:
+	if pane.panel_material == Kit.GLASS and pane.hole_area() > 0:
+		world.strike(pane, at, way, SHOULDER)
+
+
+func _tell_door(door: BreakablePanel, bursts := false) -> void:
+	session.tell(0, &"door_now", [world.panel_number(door), world.door_angle(door), world.door_target(door), bursts])
+
+
+func _hear_smoke(id: int, from: Vector3, speed: Vector3) -> void:
+	if not _rules.may_fight(id) or from.distance_to(_place_of(id)) > REACH or not _packs[id].spend("smoke"):
+		return
+	_say(&"smokes", [id, from, speed.limit_length(20.0)])
+
+
+func _hear_take(id: int, number: int, in_hand: int) -> void:
+	var item: String = loot.item_of(number) if loot else ""
+	if item == "" or not loot.is_near(number, _place_of(id), REACH) or Gear.is_gun(item) and Gear.stats_of(item) == null or teams[id] != session.DEFENDERS or not _rules.may_move(id):
+		return
+	var carried: Gear.Pack = _packs[id]
+	var left := _makes_room(carried, item, in_hand)
+	if left == "" and not carried.can_take(item):
+		return
+	var rounds: int = loot.rounds_of(number)
+	if loot.take(number) == "":
+		return
+	if left:
+		var had: int = carried.rounds[left]
+		carried.spend(left)
+		_drop([[left, had]], _place_of(id))
+	carried.take(item, rounds)
+	if item == "helmet":
+		_vitals[id].wear_helmet()
+	elif Gear.ITEMS[item].has("vest"):
+		_vitals[id].wear_vest(carried.vest)
+	_say(&"taken", [number, id, item, rounds, left])
+	_tell_health(id)
+
+
+## The gun that is changed for this one, because both hands are full: the one in hand. "" for none.
+static func _makes_room(carried: Gear.Pack, item: String, in_hand: int) -> String:
+	if not Gear.is_gun(item) or item in carried.guns or carried.guns.size() < Gear.MOST_GUNS:
+		return ""
+	return gun_name(in_hand) if gun_name(in_hand) in carried.guns else carried.guns[0]
+
+
+func _drop(what: Array, at: Vector3) -> void:
+	if loot == null or what.is_empty():
+		return
+	var there := []
+	for i in what.size():
+		var turn := i * TAU / what.size()
+		var place := at + Vector3(cos(turn), 0, sin(turn)) * (0.45 if what.size() > 1 else 0.0) + Vector3.UP * 0.5
+		there.append([what[i][0], what[i][1], place, loot.drop(what[i][0], what[i][1], place)])
+	session.tell(0, &"dropped", [there])
+
+
+func _tell_health(id: int) -> void:
+	var one: Vitals = _vitals[id]
+	if one.helmet <= 0: # a broken one is worth nothing, and makes room for another
+		_packs[id].helmet = false
+	if one.vest <= 0:
+		_packs[id].vest = 0
+	_say_to(id, &"health", [one.health, one.helmet, one.vest, one.vest_kind])
+
+
+func _on_body_hit(id: int, zone: int, gun: int, damage: float, at: Vector3, way: Vector3, by: int, far: float) -> void:
+	hurt(id, zone, gun, damage, at, way, by, far)
+
+
+## gun: -1 for a blast. far: meters the bullet flew.
+func hurt(id: int, zone: int, gun: int, damage: float, at: Vector3, way: Vector3, by: int, far := 10.0) -> void:
+	if not _vitals.has(id) or not _rules.can_be_hurt(id):
+		return
+	if id != by and teams.get(by, -1) == teams[id] and _team(teams[id]).size() > MOST_SHOWN_ROLES:
+		return
+	var armored := is_armored(_vitals[id], gun, zone)
+	var lost: float = _vitals[id].hurt(gun, zone, damage, far)
+	_tell_health(id)
+	_say(&"hit", [id, lost, zone, at, way, armored])
+	if _vitals[id].is_dead():
+		_rules.died(id)
+		_drop(_packs[id].contents(), _place_of(id))
+		_packs[id] = Gear.Pack.new()
+		_say(&"death", [id, by, zone, way, gun, at, damage])
+
+
+## Something takes part of a hit there.
+static func is_armored(who: Vitals, gun: int, zone: int) -> bool:
+	return who.helmet > 0 if gun >= 0 and zone == 0 else who.vest > 0 and (gun < 0 or zone in [1, 2])
+
+
+## People right beside it get it worst; walls that still stand keep it off.
+func _on_exploded(_panel: BreakablePanel, at: Vector3, normal: Vector3, heavy: bool) -> void:
+	var blast: Vector2 = BLASTS[heavy]
+	for id: int in teams:
+		if _gone.has(id):
+			continue
+		var chest: Vector3 = _place_of(id) + Vector3.UP * (_states[id][9] * 0.65 if _states.has(id) else 1.2)
+		var far := chest.distance_to(at)
+		var from := at + normal * 0.3 * (1.0 if (chest - at).dot(normal) > 0 else -1.0)
+		if far < blast.y and world.is_clear(from, chest):
+			hurt(id, 1, -1, blast.x * (1.0 - far / blast.y), chest, (chest - at).normalized(), _blames if _blames else id)
+
+
+func _hear_plant(id: int, number: int, at: Vector3, normal: Vector3) -> void:
+	var panel := world.panel_by_number(number)
+	if panel == null or not _rules.may_fight(id) or at.distance_to(_place_of(id)) > REACH or normal.length() < 0.5:
+		return
+	var item := charge_in(_packs[id])
+	if item == "" or not _packs[id].spend(item):
+		return
+	_say(&"planted", [_next_number, number, at, normal.normalized(), item == "charge", id])
+	_next_number += 1
+
+
+func _hear_set_off(id: int) -> void:
+	if not _rules.may_fight(id):
+		return
+	for number: int in _planted.keys():
+		if not _planted.has(number) or _planted[number].by != id:
+			continue
+		var charge: Dictionary = _planted[number]
+		_say(&"blown", [number])
+		_blames = id
+		world.blast(charge.panel, charge.at, charge.heavy)
+		_blames = 0
+
+
+func _hear_medkit(id: int) -> void:
+	if _rules.is_alive(id) and not _healing.has(id) and _vitals[id].health < 100 and _packs[id].spend("medkit"):
+		_healing[id] = HEAL.x
+		_say(&"healing", [id])
+
+
+## For Session: somebody's game is gone.
+func player_left(id: int) -> void:
+	if not _on or not teams.has(id) or _rules == null:
+		return
+	_drop(_packs[id].contents() if not _gone.has(id) else [], _place_of(id))
+	_rules.left(id)
+	_say(&"went", [id])
+
+
+# --- what happened, on every computer ---
+
+func _on_phase(about: Array) -> void:
+	var before := phase
+	phase = about[0]
+	time_left = about[1]
+	winner = about[2]
+	how = about[3]
+	session.score = about[4]
+	if phase != before:
+		_hold_back()
+		phase_began.emit(phase)
+
+
+func _on_people(about: Array) -> void:
+	for id: int in about[0]:
+		if bodies.has(id) and not _gone.has(id):
+			bodies[id].take_state(_read_state(about[0][id]), about[0][id][0])
+
+
+func _on_shots(about: Array) -> void:
+	var id: int = about[0]
+	if bodies.has(id):
+		bodies[id].shoot()
+	someone_shot.emit(id, about[1], about[2])
+	if id != _me and not is_host():
+		world.fire(about[1], about[2], about[3].normalized(), Gear.stats_of(gun_name(about[1])).stray, about[4], id)
+
+
+func _on_blows(about: Array) -> void:
+	if bodies.has(about[0]):
+		bodies[about[0]].strike()
+	someone_struck.emit(about[0], about[1], about[2])
+
+
+func _on_climbs(about: Array) -> void:
+	someone_climbs.emit(about[0], about[1])
+
+
+func _on_reloads(about: Array) -> void:
+	if bodies.has(about[0]):
+		bodies[about[0]].reload(about[1])
+	someone_reloads.emit(about[0], about[1], about[2])
+
+
+func _on_door_now(about: Array) -> void:
+	var door := world.panel_by_number(about[0])
+	if door:
+		world.set_door(door, about[1], about[2])
+		if about[3]:
+			world.fling_door(door)
+			world.door_burst.emit(door, door.global_position, Vector3.ZERO)
+		elif doors:
+			world.door_used.emit(door, not is_zero_approx(about[2]))
+
+
+func _on_smokes(about: Array) -> void:
+	if about[0] != _me: # mine has left my hand already
+		world.throw_smoke(about[1], about[2])
+
+
+func _on_taken(about: Array) -> void:
+	if _on and not is_host():
+		loot.take(about[0])
+	someone_took.emit(about[1], about[2])
+	if about[1] != _me:
+		return
+	var item: String = about[2]
+	if about[4]:
+		pack.spend(about[4])
+		rifle.lose_gun(Gear.stats_of(about[4]))
+	pack.take(item, about[3])
+	if Gear.is_gun(item):
+		rifle.add_gun(Gear.stats_of(item), pack.rounds[item])
+	elif Gear.gun_of(item) and Gear.stats_of(Gear.gun_of(item)):
+		rifle.add_magazine(Gear.stats_of(Gear.gun_of(item)), about[3] if about[3] >= 0 else Gear.magazine_of(Gear.gun_of(item)))
+	told.emit(Gear.title_of(item))
+	carries_changed.emit()
+
+
+func _on_dropped(about: Array) -> void:
+	for one: Array in about[0]:
+		loot.drop(one[0], one[1], one[2], one[3])
+
+
+## Where something came to lie that fell off its furniture.
+func _on_lies(about: Array) -> void:
+	loot.lay(about[0], about[1])
+
+
+func _on_health(about: Array) -> void:
+	vitals.health = about[0]
+	vitals.vest_kind = about[3]
+	vitals.helmet = about[1]
+	vitals.vest = about[2]
+	pack.helmet = about[1] > 0
+	pack.vest = about[3] if about[2] > 0 else 0
+	carries_changed.emit()
+
+
+func _on_hit(about: Array) -> void:
+	was_hurt.emit(about[0], about[1], about[2], about[3], about[4])
+	body_struck.emit(bodies.get(about[0]), about[2], about[1], about[3], about[4], about[5])
+
+
+func _on_death(about: Array) -> void:
+	var id: int = about[0]
+	if _gone.has(id):
+		return
+	_gone[id] = true
+	if bodies.has(id):
+		if id == _me:
+			_unseen.show()
+		bodies[id].die(about[3], about[2])
+		body_fell.emit(bodies[id], about[4], about[2], about[5], about[3], about[6])
+	if id == _me:
+		pack = Gear.Pack.new()
+		_arm()
+		_hold_back()
+	someone_died.emit(id, about[1])
+
+
+func _on_walls(about: Array) -> void:
+	world.apply_changes(about[0])
+
+
+func _on_planted(about: Array) -> void:
+	var panel := world.panel_by_number(about[1])
+	if panel == null:
+		return
+	var node := _charge_model(about[4])
+	panel.add_child(node)
+	var out: Vector3 = about[3]
+	node.global_transform = Transform3D(Basis.looking_at(-out, Vector3.UP if absf(out.y) < 0.9 else Vector3.FORWARD), about[2] + out * 0.01)
+	_planted[about[0]] = {"node": node, "by": about[5], "heavy": about[4], "panel": panel, "at": about[2]}
+	carries_changed.emit()
+
+
+## Its back is at the wall, its front looks along +Z.
+func _charge_model(heavy: bool) -> Node3D:
+	if heavy:
+		return load("res://art/rifle/charge.glb").instantiate()
+	var strip := MeshInstance3D.new()
+	strip.mesh = load("res://art/items/strip.obj")
+	strip.material_override = load("res://art/items/items.tres")
+	return strip
+
+
+func _on_blown(about: Array) -> void:
+	if _planted.has(about[0]):
+		if is_instance_valid(_planted[about[0]].node):
+			_planted[about[0]].node.queue_free()
+		_planted.erase(about[0])
+		carries_changed.emit()
+
+
+func _on_healing(about: Array) -> void:
+	if about[0] == _me:
+		pack.spend("medkit")
+		heals.emit(HEAL.x / HEAL.y)
+		carries_changed.emit()
+
+
+func _on_went(about: Array) -> void:
+	var id: int = about[0]
+	_gone[id] = true
+	_states.erase(id)
+	if bodies.has(id):
+		bodies[id].queue_free()
+		bodies.erase(id)
+	told.emit("Somebody has left the game")
+
+
+# --- what my player does ---
+
+## Asks for a thing that lies in reach.
+func want(number: int) -> void:
+	var item: String = loot.item_of(number)
+	var in_hand := rifle.stats.gun if rifle.is_armed() else -1
+	if pack.why_not(item):
+		told.emit(pack.why_not(item))
+	elif _on:
+		_ask(&"take", [number, in_hand])
+	elif item:
+		var left := _makes_room(pack, item, in_hand)
+		var had: int = pack.rounds.get(left, -1)
+		var rounds: int = loot.rounds_of(number)
+		loot.take(number)
+		if left:
+			loot.drop(left, had, _before(player.global_position, player.rotation.y) + Vector3.UP * 0.5)
+		_on_taken([number, _me, item, rounds, left])
+
+
+## Puts a gun, a magazine with this many rounds or an item on the floor. False when I have none.
+func lay_down(item: String, rounds := -1) -> bool:
+	if _on and not may_move() or not (Gear.is_gun(item) or Gear.gun_of(item) or pack.items.has(item)):
+		return false
+	var left: int = pack.rounds.get(item, -1) if Gear.is_gun(item) else rounds
+	if not pack.lay_down(item, rounds):
+		return false
+	if Gear.is_gun(item):
+		rifle.lose_gun(Gear.stats_of(item))
+	elif Gear.gun_of(item):
+		rifle.lose_magazine(Gear.stats_of(Gear.gun_of(item)), rounds)
+	if _on:
+		_ask(&"lay", [item, rounds])
+	else:
+		loot.drop(item, left, _before(player.global_position, player.rotation.y) + Vector3.UP * 0.5)
+	carries_changed.emit()
+	return true
+
+
+## For trying things out in free play: every gun, the best vest and full magazines.
+func practice_pack() -> void:
+	pack = Gear.Pack.new()
+	pack.take("vest_heavy")
+	for gun: WeaponStats in rifle.guns:
+		pack.guns.append(gun_name(gun.gun))
+		pack.rounds[pack.guns[-1]] = gun.magazine
+	fill_magazines()
+
+
+## Full guns, and as many full magazines as fit, the same number for each gun.
+func fill_magazines() -> void:
+	var in_hand := rifle.stats
+	pack.magazines.clear()
+	for gun in pack.guns:
+		pack.rounds[gun] = Gear.magazine_of(gun)
+	for i in pack.room() if pack.guns else 0:
+		pack.take("ammo_" + pack.guns[i % pack.guns.size()])
+	_arm()
+	rifle.switch_to(rifle.guns.find(in_hand))
+
+
+func use_door(door: BreakablePanel, eye: Vector3) -> void:
+	_ask(&"door", [world.panel_number(door), eye])
+
+
+## My fist or gun butt gets there.
+func strike(eye: Vector3, way: Vector3, butt: bool) -> void:
+	_ask(&"blow", [eye, way, butt])
+
+
+## Walks or climbs against a window.
+func push_glass(pane: BreakablePanel, at: Vector3, way: Vector3) -> void:
+	if pane.hole_area() > 0 and Time.get_ticks_msec() >= _next_push:
+		_next_push = Time.get_ticks_msec() + 100
+		_ask(&"glass", [world.panel_number(pane), at, way])
+
+
+## I climb over a ledge there.
+func climb(at: Vector3) -> void:
+	_ask(&"climb", [at])
+
+
+## I push what is left of a window out of my way.
+func clear_window(part: BreakablePanel, at: Vector3) -> void:
+	_ask(&"clear", [world.panel_number(part), at])
+
+
+## The can has just left my hand.
+func threw_smoke(from: Vector3, speed: Vector3) -> void:
+	pack.spend("smoke")
+	carries_changed.emit()
+	_ask(&"smoke", [from, speed])
+
+
+func has_item(item: String) -> bool:
+	return pack.items.get(item, 0) > 0
+
+
+## Which kind of charge would be used next.
+static func charge_in(what: Gear.Pack) -> String:
+	for item: String in ["strip", "charge"]:
+		if what.items.get(item, 0) > 0:
+			return item
+	return ""
+
+
+func charges(mine := false) -> int:
+	return _planted.values().filter(func(one: Dictionary) -> bool: return not mine or one.by == _me).size()
+
+
+## Sticks a charge to this wall, or sets off those that are up already. False when neither is possible.
+func use_charge(panel: BreakablePanel, at: Vector3, normal: Vector3) -> bool:
+	if not may_fight():
+		return false
+	if charges(true) > 0:
+		_ask(&"set_off", [])
+		return true
+	var item := charge_in(pack)
+	if item == "" or panel == null:
+		return false
+	pack.spend(item)
+	_ask(&"plant", [world.panel_number(panel), at, normal])
+	carries_changed.emit()
+	return true
+
+
+func use_medkit() -> bool:
+	if is_dead() or not has_item("medkit") or vitals.health >= 100:
+		return false
+	_ask(&"medkit", [])
+	return true
+
+
+## For trying things out, on the host only: puts something into my pack.
+func give_item(item: String) -> void:
+	if is_host() and _packs.has(_me):
+		_packs[_me].take(item)
+		pack.take(item)
+		carries_changed.emit()

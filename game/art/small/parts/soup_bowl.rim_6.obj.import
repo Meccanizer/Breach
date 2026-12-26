@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bmswaieq7cw25"
+path="res://.godot/imported/soup_bowl.rim_6.obj-5eeeaa5c46752664dd63cd2026a49db7.mesh"
+
+[deps]
+
+files=["res://.godot/imported/soup_bowl.rim_6.obj-5eeeaa5c46752664dd63cd2026a49db7.mesh"]
+
+source_file="res://art/small/parts/soup_bowl.rim_6.obj"
+dest_files=["res://.godot/imported/soup_bowl.rim_6.obj-5eeeaa5c46752664dd63cd2026a49db7.mesh", "res://.godot/imported/soup_bowl.rim_6.obj-5eeeaa5c46752664dd63cd2026a49db7.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

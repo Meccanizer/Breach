@@ -1,0 +1,36 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/pixel_lit_two_faces.gdshader" id="1_qgas1"]
+[ext_resource type="Texture2D" path="res://art/textures/paper_sprigs_n.png" id="2_7of15"]
+[ext_resource type="Texture2D" path="res://art/textures/paper_sprigs.png" id="3_n75uc"]
+[ext_resource type="Texture2D" path="res://art/textures/white_wood_n.png" id="4_raodc"]
+[ext_resource type="Texture2D" path="res://art/textures/wood_n.png" id="5_drr6m"]
+[ext_resource type="Texture2D" path="res://art/textures/wood.png" id="6_ticpl"]
+[ext_resource type="Texture2D" path="res://art/textures/white_wood.png" id="7_n7lfr"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_qgas1")
+shader_parameter/picture = ExtResource("7_n7lfr")
+shader_parameter/bumps = ExtResource("4_raodc")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.5, 1)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.5
+shader_parameter/shine = 0.4
+shader_parameter/metal = null
+shader_parameter/back_picture = ExtResource("3_n75uc")
+shader_parameter/back_bumps = ExtResource("2_7of15")
+shader_parameter/back_bump_strength = 1.0
+shader_parameter/back_repeat_per_meter = Vector2(0.25, 0.35714287)
+shader_parameter/back_tint = Color(0.88, 0.96, 1, 1)
+shader_parameter/back_roughness = 0.85
+shader_parameter/back_shine = 0.2
+shader_parameter/has_core = true
+shader_parameter/core_picture = ExtResource("6_ticpl")
+shader_parameter/core_bumps = ExtResource("5_drr6m")
+shader_parameter/core_repeat_per_meter = Vector2(0.5, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.74, 0.6, 0.42, 1)
+shader_parameter/torn_width = null
+shader_parameter/use_baked = null

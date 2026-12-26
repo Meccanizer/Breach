@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://byhbah0e16trm"
+path="res://.godot/imported/jars.jam_1.obj-2a046ff512de84fe9ffc474128b27cce.mesh"
+
+[deps]
+
+files=["res://.godot/imported/jars.jam_1.obj-2a046ff512de84fe9ffc474128b27cce.mesh"]
+
+source_file="res://art/furniture/parts/jars.jam_1.obj"
+dest_files=["res://.godot/imported/jars.jam_1.obj-2a046ff512de84fe9ffc474128b27cce.mesh", "res://.godot/imported/jars.jam_1.obj-2a046ff512de84fe9ffc474128b27cce.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

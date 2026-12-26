@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dj3l3d8qrwx60"
+path="res://.godot/imported/crate.side_l.obj-a3d2c17917c6b25ecb84872c0013faab.mesh"
+
+[deps]
+
+files=["res://.godot/imported/crate.side_l.obj-a3d2c17917c6b25ecb84872c0013faab.mesh"]
+
+source_file="res://art/furniture/parts/crate.side_l.obj"
+dest_files=["res://.godot/imported/crate.side_l.obj-a3d2c17917c6b25ecb84872c0013faab.mesh", "res://.godot/imported/crate.side_l.obj-a3d2c17917c6b25ecb84872c0013faab.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

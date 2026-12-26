@@ -1,0 +1,39 @@
+extends GameWorld
+## A playable room. Everything in the group "solid" also stops bullets.
+
+@export_file("*.lmbake") var all_baked := "res://scenes/hallway_static.lmbake" ## the light of version one: everything baked
+@export_file("*.lmbake") var sun_live := "res://scenes/hallway_sun.lmbake" ## and of version two: the sun is only in it with its bounced light
+
+## How bright the live sun is next to the same sun baked. The hallway's glass swallows most of its baked sun; 1 where glass is not in the bake.
+@export var live_share := 1.0 / PI
+
+## Lighting version two: the sun is a live light with shadows, so it pours through new holes by itself.
+var live_sun := false:
+	set(value):
+		if value != live_sun:
+			$Sun.light_energy *= live_share if value else 1.0 / live_share
+		live_sun = value
+		var bake := sun_live if value else all_baked
+		if ResourceLoader.exists(bake): # a new map has none yet
+			$LightmapGI.use(load(bake))
+		$Sun.visible = value # use() hides every baked light
+		$MovingLights.sun_is_live = value
+
+
+## The light around a place in the open: [color, where most of it comes from, as a lean].
+func light_around(at: Vector3) -> Array:
+	var map := get_node_or_null("LightmapGI") as BakedLight
+	var found: Array = map.at(at, self) if map else []
+	return found if found else [light_at(at), Vector3(0, 0.33, 0)]
+
+
+func _ready() -> void:
+	for shape: CollisionShape3D in find_children("*", "CollisionShape3D", true, false):
+		if shape.get_parent().is_in_group("solid") and shape.shape is BoxShape3D:
+			var size: Vector3 = shape.shape.size
+			if shape.get_parent() is RigidBody3D: # a thing, which may be moved and turned
+				var stuff: String = Furniture.facts(shape.get_parent().get_meta("kind")).get("stuff", "wood")
+				stuff = Furniture.parts(shape.get_parent().get_meta("kind")).get(shape.get_meta("part"), {}).get("stuff", stuff)
+				shape.set_meta("box", add_solid(shape.global_transform, Furniture.shape_size(shape), Props.KEEPS[stuff]))
+			else:
+				shape.set_meta("box", add_box(shape.global_transform * AABB(-size / 2, size)))

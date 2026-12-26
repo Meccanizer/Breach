@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cw1gpw3lheadn"
+path="res://.godot/imported/coffee_table.ashtray.obj-e35920fa3c33ccb0c239a3571ad3dbbf.mesh"
+
+[deps]
+
+files=["res://.godot/imported/coffee_table.ashtray.obj-e35920fa3c33ccb0c239a3571ad3dbbf.mesh"]
+
+source_file="res://art/furniture/parts/coffee_table.ashtray.obj"
+dest_files=["res://.godot/imported/coffee_table.ashtray.obj-e35920fa3c33ccb0c239a3571ad3dbbf.mesh", "res://.godot/imported/coffee_table.ashtray.obj-e35920fa3c33ccb0c239a3571ad3dbbf.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

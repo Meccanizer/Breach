@@ -1,0 +1,39 @@
+# Made by building or by Godot itself
+.godot/
+build/
+*.o
+*.pdb
+*.exp
+*.lib
+*.ilk
+*.TMP
+.sconsign.dblite
+.venv/
+__pycache__/
+*.obj
+!game/art/**/*.obj
+
+# The finished C++ part is kept, so the project opens in Godot right after downloading it
+game/bin/*
+!game/bin/core.windows.template_debug.x86_64.dll
+!game/bin/core.windows.template_release.x86_64.dll
+
+# AI: notes, plans, instructions
+.claude/
+.superpowers/
+CLAUDE.md
+AGENTS.md
+.cursor/
+docs/
+
+# Godot's export templates and packed games
+*.tpz
+templates/
+*.zip
+*.pck
+
+# Only for making the game, not for the game itself
+game/tests/
+tools/*
+!tools/build.sh
+PLAY.bat

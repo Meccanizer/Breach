@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://ck2s41ospstga"
+path="res://.godot/imported/broom.stick_top.obj-385ca0a096f5624451d90c32fe86ef5e.mesh"
+
+[deps]
+
+files=["res://.godot/imported/broom.stick_top.obj-385ca0a096f5624451d90c32fe86ef5e.mesh"]
+
+source_file="res://art/small/parts/broom.stick_top.obj"
+dest_files=["res://.godot/imported/broom.stick_top.obj-385ca0a096f5624451d90c32fe86ef5e.mesh", "res://.godot/imported/broom.stick_top.obj-385ca0a096f5624451d90c32fe86ef5e.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

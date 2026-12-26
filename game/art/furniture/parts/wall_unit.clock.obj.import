@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cg3di42g7de6m"
+path="res://.godot/imported/wall_unit.clock.obj-f159864fa98131094e7c53b6fccd2d6f.mesh"
+
+[deps]
+
+files=["res://.godot/imported/wall_unit.clock.obj-f159864fa98131094e7c53b6fccd2d6f.mesh"]
+
+source_file="res://art/furniture/parts/wall_unit.clock.obj"
+dest_files=["res://.godot/imported/wall_unit.clock.obj-f159864fa98131094e7c53b6fccd2d6f.mesh", "res://.godot/imported/wall_unit.clock.obj-f159864fa98131094e7c53b6fccd2d6f.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

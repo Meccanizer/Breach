@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="WeaponStats" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Pistol"
+gun = 0
+rounds_per_minute = 350.0
+magazine = 15
+reload_time = 1.1
+empty_reload_time = 1.4
+aim_time = 0.18
+stray = 0.016
+kick = 0.9
+run_speed = 5.0
+catch_up = 0.03
+waver = 0.0
+model = "res://art/pistol/pistol.glb"
+rear_sight = Vector3(0, 0.0032, 0.066)
+front_sight = Vector3(0, 0.0026, -0.105)
+eye_to_rear = 0.44
+held = Vector3(0, 0.075, 0)
+moments = {
+"fire": {
+"case_out": 0.024
+},
+"push_door": {
+"door_pushed": 0.31
+},
+"reload": {
+"magazine_dropped": 0.42
+},
+"reload_empty": {
+"magazine_dropped": 0.265
+}
+}

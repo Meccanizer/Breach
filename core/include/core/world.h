@@ -1,0 +1,267 @@
+#pragma once
+#include "core/damage.h"
+#include "core/panel_grid.h"
+#include "core/smoke.h"
+#include "core/tuning.h"
+
+#include <array>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+namespace core {
+
+// Damage after flying this far: full, then fading evenly to half, then staying there.
+float damage_at(const BulletDef &def, float travelled);
+
+// Where a panel stands. origin is the lower-left corner of its front face; right x up = normal.
+struct Pose {
+    Vec3 origin, right, up, normal;
+};
+
+struct Bullet {
+    uint32_t id = 0;
+    Vec3 pos, vel;
+    float power = 1;     // share of damage left after going through things
+    float travelled = 0; // meters
+    float age = 0;       // seconds
+    Vec3 turn;           // which way it strays, and by how much of its speed per meter
+    BulletDef gun = RIFLE; // decides what it does to walls
+    int kind = -1;         // the gun's place in GUNS, for whoever wants to know
+    std::array<uint32_t, 8> passing{}; // the panels it is currently inside, already paid for: they may overlap
+    uint32_t seed = 0;    // decides how it strays and how the holes it makes tear
+    uint32_t owner = 0;   // the person who fired it, whom it never strikes
+    uint32_t struck = 0;  // the person it went through last
+};
+
+struct Event {
+    enum Type { Fired, PanelHit, BoxHit, BodyHit, Expired, DoorBurst };
+    Type type = Fired;
+    uint32_t bullet = 0;
+    uint32_t panel = 0;
+    Cell cell;
+    Hit hit = Hit::None;
+    bool ended = false; // the bullet stopped here
+    int box = -1;       // the solid that was hit
+    uint32_t body = 0;  // the person who was hit, by whom, and where
+    uint32_t owner = 0;
+    int gun = -1;
+    Zone zone = Zone::Chest;
+    float damage = 0;   // what the bullet did to it
+    float far = 0;      // meters the bullet had flown
+    Vec3 way;           // where the bullet was going
+    Vec3 pos, normal;
+};
+
+// Something that happened to a wall. The same changes in the same order make the same wall on every computer.
+struct Change {
+    enum Type : uint8_t { Struck, Blasted, Wrecked, Cleared };
+    Type type = Struck;
+    uint8_t heavy = 0;         // Blasted: a heavy charge
+    uint8_t from_back = 0;     // Struck
+    uint8_t through_brick = 0;
+    uint32_t panel = 0;
+    uint32_t seed = 0;
+    Vec2 at;
+    float hole = 0;
+    int32_t wear = 0;
+};
+
+// A panel that hangs on one of its upright edges.
+struct Door {
+    uint32_t panel = 0;
+    bool right_hinge = false; // as seen from its front
+    Pose closed;
+    float angle = 0;  // radians, 0 is closed, above 0 it stands out on the side its front faces
+    float target = 0;
+    bool held = false; // somebody is in the way
+    float hurt = 0;    // how much of what keeps it shut is broken; at 1 it bursts open
+    bool flung = false; // on its way open, much faster than by hand
+};
+
+// Where a straight move is stopped.
+struct Touch {
+    float share = 2; // of the way; above 1 means nothing is in the way
+    Vec3 normal;
+};
+
+inline constexpr float CAN_RADIUS = 0.035f;
+
+// A thrown smoke can.
+struct Can {
+    uint32_t id = 0;
+    Vec3 pos, vel;
+    float age = 0;
+    float owed = 0; // puffs
+    int poured = 0;
+};
+
+// Everything a bullet can meet, and the bullets themselves. Panel and bullet ids start at 1.
+class World {
+public:
+    uint32_t add_panel(const Pose &pose, PanelGrid grid);
+    int add_box(Vec3 min, Vec3 max); // unbreakable
+    void move_box(int box, Vec3 min, Vec3 max);
+    // A solid that may stand at any angle; its pose is that of its middle. keeps: the share of its damage a bullet has
+    // left after going through, 0 stops it.
+    int add_solid(const Pose &middle, Vec3 size, float keeps);
+    void move_solid(int box, const Pose &middle);
+    void remove_box(int box); // its number is given out again
+    PanelGrid &panel(uint32_t id) { return panels_[id - 1].grid; }
+
+    // Blows a wall open around a point on it, measured from its lower-left corner. An opening near the wall's edge
+    // carries on into the walls beside it. Returns every wall that changed, this one first.
+    std::vector<uint32_t> blast(uint32_t panel, Vec2 center, Blast kind, uint32_t seed);
+
+    // Something thrown lands on a wall. energy: in joules. True if something of the wall broke.
+    bool strike(uint32_t panel, Vec3 pos, Vec3 way, float energy);
+
+    // A blind that is drawn up is in nobody's way. Its holes stay.
+    void draw_up(uint32_t panel, bool up) { panels_[panel - 1].away = up; }
+    void wreck(uint32_t panel); // nothing is left of it
+    bool clear_out(uint32_t panel); // somebody climbs through: the glass goes, and of a frame all but its border
+
+    // Playing together: the host's world leads and notes what happens to its walls. The others follow: their own bullets
+    // leave the walls alone, and only apply() changes them.
+    void lead() { leads_ = true; }
+    void follow() { follows_ = true; }
+    std::vector<Change> take_changes() { return std::exchange(changes_, {}); }
+    std::vector<uint32_t> apply(const Change &change); // every wall it touched
+
+    // People, whom bullets strike. Setting one again moves it.
+    void set_body(uint32_t id, std::vector<BodyPart> parts);
+    void remove_body(uint32_t id);
+
+    // Turns a panel into a door. Where it stands now is closed.
+    void hang(uint32_t panel, bool right_hinge);
+    bool is_door(uint32_t panel) const { return door(panel) != nullptr; }
+    float door_angle(uint32_t panel) const { return door(panel) ? door(panel)->angle : 0; }
+    float door_target(uint32_t panel) const { return door(panel) ? door(panel)->target : 0; }
+    void set_door(uint32_t panel, float angle);     // at once
+    void set_door(uint32_t panel, float angle, float target); // where it is, and where it is going
+    // Somebody with this eye strikes at what is right ahead: a person, a thing, a door, a wall.
+    struct Landed {
+        bool landed = false;
+        Vec3 pos;
+        uint32_t body = 0, panel = 0; // both 0: a box
+    };
+    Landed blow(Vec3 eye, Vec3 way, const BlowDef &def, uint32_t owner);
+
+    bool hurt_door(uint32_t panel, float share, Vec3 pos, Vec3 way); // at a shut one. True if it burst open
+    void fling_door(uint32_t panel) { if (Door *one = door(panel)) one->flung = true; }
+    void use_door(uint32_t panel, Vec3 user);       // swings it open, away from the user, or shut
+    void hold_door(uint32_t panel, bool held);      // while held it doesn't move
+    const std::vector<Door> &doors() const { return doors_; }
+    const Pose &pose(uint32_t panel) const { return panels_[panel - 1].pose; }
+
+    // stray: how far off course it may be after 10 m, in meters. It starts out straight and curves away slowly, so it
+    // is four times as far off after 20 m. The seed decides which way; without one, the bullet's id does.
+    // owner: the person who fires, or 0.
+    // A gun with several pellets sends them all; returned is the number of the first.
+    uint32_t fire(const BulletDef &def, Vec3 pos, Vec3 dir, float stray = 0, uint32_t seed = 0, uint32_t owner = 0, int kind = -1);
+    void step(); // advances one TICK
+    const std::vector<Bullet> &bullets() const { return bullets_; }
+    std::vector<Event> take_events(); // hands over and clears
+
+    // What stops something small that moves from here by delta. Holes let it through.
+    Touch touch(Vec3 from, Vec3 delta) const;
+    bool lets_light(Vec3 a, Vec3 b) const; // glass and furniture do, walls don't
+    bool can_see(Vec3 a, Vec3 b) const { return lets_light(a, b) && smoke_between(a, b) < tuning::SMOKE_HIDES; }
+
+    const Smoke &smoke() const { return smoke_; }
+    float smoke_between(Vec3 a, Vec3 b) const { return smoke_.between(a, b); }
+    void light_smoke(Vec3 around, std::vector<Lamp> lamps) { smoke_.light(around, std::move(lamps)); }
+    Vec3 light_at(Vec3 pos) const { return smoke_.light_at(pos, *this); }
+    void puff(Vec3 pos, Vec3 vel, Cloud kind, float radius, float strength, float life);
+    uint32_t throw_can(Vec3 pos, Vec3 vel);
+    void pour_smoke(Vec3 pos); // as if a can had just started here
+    const std::vector<Can> &cans() const { return cans_; }
+
+private:
+    struct Panel {
+        Pose pose;
+        PanelGrid grid;
+        bool away = false; // drawn up: nothing meets it
+    };
+    struct Bounds {
+        Vec3 min, max;
+    };
+    struct Box {
+        Pose pose; // of its middle
+        Vec3 half;
+        float radius = 0, keeps = 0;
+        bool there = true;
+        bool thing = false;    // furniture and the like, which gives off no concrete dust
+        bool wide = true;      // too large or too far out for the cubes
+        int from[3] = {}, to[3] = {}; // the cubes it is listed in
+    };
+    struct Contact {
+        float t = 2; // share of the segment; above 1 means nothing was hit
+        uint32_t panel = 0;
+        int box = -1;
+        Cell cell;
+        Vec2 at; // on the panel, in meters
+        bool from_back = false;
+        Vec3 normal;
+    };
+
+    struct Body {
+        uint32_t id = 0;
+        std::vector<BodyPart> parts;
+        Vec3 middle;
+        float radius = 0; // of a ball around all of it
+    };
+    const BodyPart *first_body(const Bullet &b, Vec3 delta, float &t, uint32_t &body) const; // nearer than t
+    void strike_beside(uint32_t panel, Vec3 pos, Vec3 way, float energy);
+    void batter_door(Vec3 pos, Vec3 way, float share);
+    uint32_t send(const BulletDef &def, Vec3 pos, Vec3 dir, float stray, uint32_t seed, uint32_t owner, int kind);
+    void note(const Change &change) {
+        if (leads_) changes_.push_back(change);
+    }
+
+    // The other walls standing in line with this one and joined to it, with their lower-left corner as seen from it.
+    std::vector<std::pair<uint32_t, Vec2>> in_line_with(uint32_t panel) const;
+    bool fly(Bullet &b); // one tick; false when the bullet has ended
+    bool fly_straight(Bullet &b, float time);
+    Contact first_contact(Vec3 pos, Vec3 delta, const Bullet *by = nullptr, bool through_glass = false) const;
+    void check_box(int id, Vec3 pos, Vec3 delta, Contact &best) const;
+    void list_box(int id) const;
+    void unlist_box(int id) const;
+    int put_box(const Pose &middle, Vec3 half, float keeps);
+    void check_panel(uint32_t id, Vec3 pos, Vec3 delta, Contact &best) const;
+    void dust(Vec3 at, Vec3 normal, Material m, float gone);
+    void blast_dust(uint32_t panel, Vec2 center, float gone);
+    void roll(Can &can);
+    void forget_passed(Bullet &b) const;
+    bool inside_panel(uint32_t id, Vec3 pos) const;
+    void sort_panels() const;
+
+    const Door *door(uint32_t panel) const;
+    Door *door(uint32_t panel) { return const_cast<Door *>(std::as_const(*this).door(panel)); }
+    void swing(Door &door, float angle);
+
+    std::vector<Panel> panels_;
+    std::vector<Door> doors_;
+    mutable std::vector<Box> boxes_;
+    std::vector<int> free_boxes_;
+    std::vector<Bullet> bullets_;
+    std::vector<Event> events_;
+    uint32_t next_bullet_ = 1;
+    std::vector<Body> bodies_;
+    std::vector<Change> changes_;
+    bool leads_ = false, follows_ = false;
+    Smoke smoke_;
+    std::vector<Can> cans_;
+    uint32_t next_can_ = 1, next_puff_ = 1;
+
+    // Panels sorted into large cubes of space, so a bullet only looks at the ones near it.
+    mutable bool sorted_ = false;
+    mutable Vec3 low_;
+    mutable float cube_ = 2;
+    mutable int nx_ = 0, ny_ = 0, nz_ = 0;
+    mutable std::vector<std::vector<uint32_t>> cubes_;
+    mutable std::vector<std::vector<int>> box_cubes_;
+    mutable std::vector<int> wide_boxes_;
+};
+
+} // namespace core

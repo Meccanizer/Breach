@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dtd0k30nb0v2s"
+path="res://.godot/imported/kitchen_cabinet.side_l.obj-b36b5410fc278b77c2b61a6c8ea6ffda.mesh"
+
+[deps]
+
+files=["res://.godot/imported/kitchen_cabinet.side_l.obj-b36b5410fc278b77c2b61a6c8ea6ffda.mesh"]
+
+source_file="res://art/furniture/parts/kitchen_cabinet.side_l.obj"
+dest_files=["res://.godot/imported/kitchen_cabinet.side_l.obj-b36b5410fc278b77c2b61a6c8ea6ffda.mesh", "res://.godot/imported/kitchen_cabinet.side_l.obj-b36b5410fc278b77c2b61a6c8ea6ffda.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

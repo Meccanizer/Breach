@@ -1,0 +1,403 @@
+extends Node3D
+## The playable map: connects the player's gun to the world.
+
+const THROW := 9.5 ## m/s
+const THROW_PAUSE := 1.2 ## seconds between two throws
+const PLANT_REACH := 2.4 ## meters
+const HEAVY_VEST := 0.95 ## share of the speed left in one
+const HEALING := 0.45 ## and while using a medkit
+const LEDGE_KEY := Vector3(-0.42, 0.12, 0) ## where the key to climb shows, from the middle of the edge: clear of the gun
+const REMIND := 2.0 ## seconds the key to set a thing down shows after picking it up
+
+var _throw_wait := 0.0
+var _door: BreakablePanel ## the hand is on its way to this one
+var _prop := {} ## or to this
+var _item := 0 ## or to this piece of loot
+var _lays := [] ## or it puts this down: item, rounds
+var _healing := 0.0 ## seconds left with the medkit
+var _ledge := {} ## what one could climb over from here, see Vault.find
+var _next_look := 0 ## fixed steps until looking for one again
+var _leans_right := false ## the key for that was pressed with nothing to use in reach
+var _was_changing := false
+var _clicked := false ## the left mouse button, one step ago
+
+@onready var world: GameWorld = $World
+@onready var player: Player = $Player
+@onready var rifle: Rifle = $Player/Camera/Rifle
+@onready var flash: GunFlash = $Player/Camera/Rifle/Muzzle/GunFlash
+@onready var doors: Doors = $Doors
+@onready var props: Props = $Props
+@onready var carry: Carry = $Carry
+@onready var loot: Loot = $Loot
+@onready var melee: Melee = $Melee
+@onready var game: Match = $Match
+@onready var watcher: Watcher = $Watcher
+@onready var round_hud: RoundHud = $Hud/Round
+@onready var inventory: Inventory = $Hud/Inventory
+@onready var hint: UseHint = $Hud/UseHint
+@onready var ledge_mark := LedgeMark.new()
+@onready var torch: Flashlight = $Player/Camera/Rifle/Torch/Flashlight
+
+
+func _ready() -> void:
+	rifle.world = world
+	rifle.fired.connect(_on_fired)
+	rifle.recoiled.connect(func(turn: Vector2) -> void: player.look(deg_to_rad(turn.x), deg_to_rad(turn.y)))
+	rifle.model.case_out.connect(func(at: Transform3D) -> void: $Cases.eject(at, player.velocity, rifle.stats.loose))
+	rifle.model.magazine_dropped.connect(_on_magazine_dropped)
+	if rifle.model.has_signal("door_pushed"):
+		rifle.model.connect("door_pushed", _on_door_pushed)
+	torch.hide()
+	game.share(props, carry)
+	if not game.is_on():
+		game.practice_pack()
+		game.told.connect($Hud.notice)
+	player.pushes_glass.connect(func(pane: BreakablePanel, at: Vector3, way: Vector3) -> void:
+		if game.is_on():
+			game.push_glass(pane, at, way)
+		else:
+			Match.push_out(world, pane, at, way))
+	add_child(ledge_mark)
+	player.vaulted.connect(_on_vaulted)
+	player.climbs_through.connect(_on_climbs_through)
+	game.someone_struck.connect(func(id: int, _butt: bool, hit: Dictionary) -> void:
+		if id == game.session.me() and hit:
+			melee.feel())
+	game.body_struck.connect($Gore.hit)
+	game.body_fell.connect($Gore.fell)
+	game.heals.connect(func(seconds: float) -> void: _healing = seconds)
+	game.someone_died.connect(func(id: int, _by: int) -> void:
+		if id == game.session.me():
+			_die())
+	inventory.game = game
+	inventory.rifle = rifle
+	inventory.used.connect(_use_carried)
+	inventory.laid.connect(_put_down)
+	inventory.closed.connect(player.hold_mouse)
+	round_hud.button("resume").pressed.connect(func() -> void: _pause(false))
+	round_hud.button("leave").pressed.connect(_leave)
+	round_hud.button("quit").pressed.connect(func() -> void: get_tree().quit())
+
+
+func _die() -> void:
+	inventory.close()
+	carry.drop()
+	torch.hide()
+	rifle.trigger = false
+	rifle.aiming = false
+	watcher.start(game, player)
+
+
+## The game goes on behind it: others are playing too.
+func _pause(on: bool) -> void:
+	if on:
+		inventory.close()
+	round_hud.show()
+	round_hud.pause.visible = on
+	round_hud.visible = on or game.is_on()
+	if on:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		player.hold_mouse()
+
+
+func _leave() -> void:
+	if game.is_on():
+		game.session.leave()
+	else:
+		get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+
+func _physics_process(delta: float) -> void:
+	_throw_wait -= delta
+	player.nod = rifle.model.head_turn
+	_healing -= delta
+	player.slowed = lerpf(1.0, 0.55, rifle.aim) * carry.slows() * (HEAVY_VEST if game.pack.vest == 2 else 1.0) * (HEALING if _healing > 0 else 1.0)
+	rifle.holding = carry.is_busy() or _healing > 0
+	player.hands_full = carry.is_busy() or _healing > 0 or rifle.is_busy()
+	player.steady = rifle.aim
+	player.run_speed = rifle.stats.run_speed
+	rifle.resting = player.is_crouched()
+	rifle.lying = player.is_prone() and not player.is_changing()
+	player.hands_busy = not carry.is_busy() and (rifle.trigger or rifle.aiming or rifle.reloading)
+	rifle.sprinting = player.is_sprinting()
+	rifle.unsteady = player.is_in_air()
+	rifle.pace = player.velocity
+	_look_for_ledges()
+	$Hud.hotbar.in_use = "medkit" if _healing > 0 else "smoke" if _throw_wait > THROW_PAUSE - 0.5 else ""
+	_show_what_can_be_used()
+	if player.use_keyboard:
+		rifle.aiming = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+		rifle.trigger = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		if rifle.trigger and not _clicked:
+			if watcher.on:
+				watcher.next()
+			else:
+				carry.toss()
+		_clicked = rifle.trigger
+		var leans := float(_leans_right and Input.is_physical_key_pressed(KEY_E)) - float(Input.is_physical_key_pressed(KEY_Q))
+		player.wants_lean = leans if not (watcher.on or carry.is_busy()) else 0.0
+	if player.is_changing() != _was_changing: # a hand on the floor, down and up again
+		_was_changing = player.is_changing()
+		if _was_changing and rifle.is_armed() and not rifle.is_busy() and rifle.model.has_method("push_door"):
+			rifle.model.call("push_door")
+	if player.is_vaulting() or player.is_changing():
+		rifle.trigger = false
+		rifle.aiming = false
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not player.use_keyboard or not event.pressed or event.echo:
+		return
+	if event.physical_keycode == KEY_ESCAPE:
+		if inventory.visible:
+			inventory.close()
+		else:
+			_pause(not round_hud.pause.visible)
+	if watcher.on and event.physical_keycode != KEY_F11:
+		return
+	match event.physical_keycode:
+		KEY_R:
+			carry.drop()
+			rifle.reload()
+		KEY_TAB: show_inventory(not inventory.visible)
+		KEY_F: torch.toggle()
+		KEY_T: throw_smoke()
+		KEY_V:
+			carry.drop()
+			melee.strike()
+		KEY_E: # leans to the right while aiming, or where there is nothing to use
+			_leans_right = rifle.aiming or not carry.is_busy() and (hint.thing == null or hint.key != "E")
+			if not _leans_right:
+				use()
+		KEY_Z: lie_down(not player.wants_prone)
+		KEY_C, KEY_CTRL: player.wants_prone = false
+		KEY_G when game.is_on(): use_charge()
+		KEY_H when game.is_on(): game.use_medkit()
+		KEY_F11:
+			var window := get_window()
+			window.mode = Window.MODE_WINDOWED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		KEY_1, KEY_2, KEY_3, KEY_4:
+			carry.drop()
+			rifle.switch_to(event.physical_keycode - KEY_1)
+
+
+func lie_down(on: bool) -> void:
+	if on and (watcher.on or carry.is_busy() or player.is_in_air() or player.is_vaulting()):
+		return
+	player.wants_prone = on
+	if on and not player._find_room_to_lie():
+		player.wants_prone = false
+		$Hud.notice("No room to lie down")
+
+
+## The mouse is free meanwhile, but one can go on walking.
+func show_inventory(on: bool) -> void:
+	if not on:
+		inventory.close()
+	elif not round_hud.pause.visible and not watcher.on:
+		inventory.open()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## A click on something in the inventory: a gun comes into the hand, a magazine into the gun, the rest is used at once.
+func _use_carried(item: String, rounds: int) -> void:
+	carry.drop()
+	if Gear.is_gun(item):
+		rifle.switch_to(rifle.guns.find(Gear.stats_of(item)))
+	elif Gear.gun_of(item):
+		if rifle.is_armed() and Gear.stats_of(Gear.gun_of(item)) == rifle.stats:
+			rifle.reload(rounds)
+		else:
+			$Hud.notice("Take the gun for it in hand first")
+	elif item == "medkit":
+		if game.vitals.health >= 100:
+			$Hud.notice("You are not hurt")
+		game.use_medkit()
+	else: # these need a place to go to, so one has to look around
+		inventory.close()
+		if item == "smoke":
+			throw_smoke()
+		elif item != "plank":
+			use_charge()
+
+
+## The left hand puts it on the floor.
+func _put_down(item: String, rounds: int) -> void:
+	if carry.is_busy() or rifle.is_busy() or game.is_on() and not game.may_move():
+		return
+	_lays = [item, rounds]
+	_reach_out()
+
+
+## An empty one falls and stays on the floor for a while. One with rounds left goes back into its pouch.
+func _on_magazine_dropped(at: Transform3D) -> void:
+	if not rifle.throws_away:
+		return
+	props.toss_in(rifle.model.find_child("Magazine", true, false), at, player.velocity + Vector3.DOWN * 0.4, 0.3, "metal")
+
+
+func _on_fired(_muzzle: Transform3D) -> void:
+	flash.fire()
+
+
+## Lobs a smoke can from the left hand.
+func throw_smoke() -> void:
+	if game.is_on() and not (game.may_fight() and game.has_item("smoke")):
+		return
+	if _throw_wait <= 0:
+		carry.drop()
+	if _throw_wait > 0 or rifle.is_busy():
+		return
+	_throw_wait = THROW_PAUSE
+	var view := player.camera.global_basis
+	var hand := player.camera.global_position + view * Vector3(-0.22, -0.12, -0.35)
+	var speed := -view.z * THROW + view.y * THROW * 0.28 + player.velocity
+	world.throw_smoke(hand, speed)
+	$Sounds.at("smoke_pin", hand)
+	if game.is_on():
+		game.threw_smoke(hand, speed)
+
+
+## Sticks a charge to the wall one looks at; the next press sets it off.
+func use_charge() -> void:
+	if rifle.is_busy() or _healing > 0:
+		return
+	var wall := _wall_ahead()
+	game.use_charge(wall.get("collider"), wall.get("position", Vector3.ZERO), wall.get("normal", Vector3.ZERO))
+
+
+func _wall_ahead() -> Dictionary:
+	var eye := player.camera.global_position
+	var ray := PhysicsRayQueryParameters3D.create(eye, eye + player.aim_dir() * PLANT_REACH)
+	ray.exclude = [player.get_rid()]
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit if hit and hit.collider is BreakablePanel else {}
+
+
+## What lies in reach and may be taken by this player. Only defenders search.
+func _loot_in_reach() -> Dictionary:
+	if game.is_on() and (game.my_team() == 0 or not game.may_move()):
+		return {}
+	return loot.in_reach(player.camera.global_position, player.aim_dir())
+
+
+## A door right ahead comes before a drawer beside it.
+func _prop_in_reach() -> Dictionary:
+	var eye := player.camera.global_position
+	var prop := props.in_reach(eye, player.aim_dir())
+	return {} if prop.get("aside", false) and doors.is_faced(eye, player.aim_dir()) else prop
+
+
+func _show_what_can_be_used() -> void:
+	if carry.is_busy(): # a reminder, then it is out of the way
+		hint.point_at(carry.thing if carry.since < REMIND else null, Vector3.ZERO, "E", "Set down")
+		return
+	if rifle.is_busy() or watcher.on or player.held:
+		hint.point_at(null)
+		return
+	var item := _loot_in_reach()
+	if item:
+		hint.point_at(item.node, item.spot, "E", item.text)
+		return
+	var eye := player.camera.global_position
+	var prop := _prop_in_reach()
+	var loose := carry.in_reach(eye, player.aim_dir(), prop)
+	if loose:
+		hint.point_at(loose.node, loose.spot, "E", loose.text)
+		return
+	if prop:
+		hint.point_at(prop.node, prop.spot, "E", prop.text)
+		return
+	var door := doors.in_reach(eye, player.aim_dir())
+	if door == null and _ledge:
+		_show_ledge()
+		return
+	var shut := doors.shut_in_reach(eye, player.aim_dir()) if door == null else {}
+	if shut: # it can be beaten in, though
+		hint.point_at(shut.door, shut.door.to_local(eye + player.aim_dir() * 1.2), "V", "%s, smash it" % shut.text)
+		return
+	hint.point_at(door, doors.handle_spot(door) if door else Vector3.ZERO, "E", "Close" if door and doors.is_open(door) else "Open")
+
+
+## Ten times a second is often enough for a hint. Whoever presses the key gets a fresh look.
+func _look_for_ledges() -> void:
+	_next_look -= 1
+	if _next_look <= 0:
+		_next_look = 6
+		_ledge = {} if watcher.on or player.hands_full else player.find_ledge()
+
+
+func _show_ledge() -> void:
+	if not _ledge.has("smash"):
+		ledge_mark.lie_on(_ledge)
+		hint.point_at(ledge_mark, LEDGE_KEY, "Space", "Climb")
+	elif is_instance_valid(_ledge.smash):
+		var part: BreakablePanel = _ledge.smash
+		hint.point_at(part, part.to_local(_ledge.spot + Vector3.UP * 0.5 + _ledge.way.cross(Vector3.UP) * LEDGE_KEY.x), "V", "Smash")
+
+
+## The left hand takes hold of the ledge.
+func _on_vaulted(ledge: Dictionary) -> void:
+	_ledge = {}
+	if rifle.is_armed() and rifle.model.has_method("push_door"):
+		rifle.model.call("push_door")
+	if game.is_on():
+		game.climb(ledge.spot)
+
+
+func _on_climbs_through(panels: Array) -> void:
+	for part: BreakablePanel in panels:
+		if game.is_on():
+			game.clear_window(part, player.global_position + Vector3.UP * 0.5)
+		else:
+			Vault.clear(world, part)
+
+
+## Uses what is within reach: a door, a drawer, a tap. Loose things are picked up, and set down again.
+## The left hand does it, so it has to be free.
+func use() -> void:
+	if carry.is_busy():
+		carry.set_down()
+		return
+	if rifle.is_busy() or watcher.on or player.held:
+		return
+	_item = _loot_in_reach().get("number", 0)
+	if _item:
+		_reach_out()
+		return
+	_prop = _prop_in_reach()
+	var loose := carry.in_reach(player.camera.global_position, player.aim_dir(), _prop)
+	if loose:
+		_prop = {}
+		carry.pick_up(loose.thing)
+		return
+	_door = null if _prop else doors.in_reach(player.camera.global_position, player.aim_dir())
+	if _door == null and _prop.is_empty():
+		return
+	_reach_out()
+
+
+func _reach_out() -> void:
+	if rifle.is_armed() and rifle.model.has_method("push_door"):
+		rifle.model.call("push_door")
+	else:
+		_on_door_pushed()
+
+
+func _on_door_pushed() -> void:
+	if _lays:
+		game.lay_down(_lays[0], _lays[1])
+	if _item:
+		game.want(_item)
+	if is_instance_valid(_door):
+		if game.is_on():
+			game.use_door(_door, player.camera.global_position)
+		else:
+			world.use_door(_door, player.camera.global_position)
+	if _prop and is_instance_valid(_prop.thing):
+		props.use(_prop.thing, _prop.part)
+	_door = null
+	_prop = {}
+	_item = 0
+	_lays = []

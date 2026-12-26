@@ -1,0 +1,105 @@
+#pragma once
+#include "core/types.h"
+
+// Every number that playtesting may change lives here.
+namespace core::tuning {
+
+inline constexpr float SMALL_PIECE = 0.0625f; // glass, wood, drywall
+inline constexpr float LARGE_PIECE = 0.125f;  // brick, concrete
+inline constexpr float SLAT = 0.03125f;       // blinds
+
+inline constexpr Vec2 DOORWAY{1.0f, 2.1f}; // the least a blast opens; the ragged rim comes on top
+inline constexpr Vec2 CRAWL_HOLE{1.0f, 1.0f};
+inline constexpr float FLOOR_SNAP = 0.5f; // an opening this close to the bottom reaches it
+inline constexpr float RAGGED = 0.26f;    // meters: how far the rim wanders out beyond that
+inline constexpr float SCORCH = 0.55f;    // meters around an opening that turn black
+
+inline constexpr int BRICK_TOUGHNESS = 240; // hits wear a block down by the gun's wall_wear, and the ones beside it by half
+inline constexpr float WEAKENED = 0.7f;     // blocks this far worn fall along with the one that breaks
+
+inline constexpr float GLASS_HOLE = 1.6f;  // holes in glass are this much wider than in wood
+inline constexpr float GLASS_HOLDS = 0.4f; // with less than this share of a pane left, the rest falls too
+
+inline constexpr int MOST_DENTS = 160; // per wall; the oldest goes first
+inline constexpr float BRICK_DENT = 0.06f; // meters, at most
+inline constexpr float CONCRETE_DENT = 0.025f;
+
+inline constexpr float PASS_DAMAGE = 0.5f; // share of damage kept after going through something
+inline constexpr float PASS_SPEED = 0.7f;
+inline constexpr float PASS_BLIND = 0.97f; // of both, through a blind
+inline constexpr float PASS_BODY = 0.6f; // of both, through a person, for the guns that also go through brick
+inline constexpr float BULLET_MAX_AGE = 1.5f; // seconds
+inline constexpr float CURVE_PIECE = 2; // meters: a bullet that strays flies in straight pieces this long
+inline constexpr float SPENT = 0.12f;         // a bullet this much slower than at the muzzle is gone
+
+
+inline constexpr float SMOKE_THICK = 0.62f;     // one fresh puff hides 46% of what is right behind it, so it takes several to hide someone
+inline constexpr float SMOKE_HIDES = 0.9f;      // when this much of the view is hidden, nobody can be seen through it
+inline constexpr float SMOKE_SPREAD_TIME = 1.2f; // seconds until a puff has its full size
+inline constexpr float SMOKE_FADE = 4.0f;       // seconds at the end of its life
+inline constexpr float SMOKE_PRESSURE = 9.0f;   // m/s^2: how hard puffs push each other apart
+inline constexpr float SMOKE_CUT = 0.5f;        // share of a puff one bullet blows away
+inline constexpr float SMOKE_HEALS = 1.8f;      // seconds until it is whole again
+inline constexpr float SMOKE_BLAST = 9.0f;      // m/s next to an explosion
+inline constexpr float BLAST_REACH = 4.5f;      // meters
+
+inline constexpr float CAN_FUSE = 1.0f;         // seconds until a thrown smoke can starts
+inline constexpr float CAN_POURS = 2.4f;        // seconds
+inline constexpr int CAN_PUFFS = 85;
+inline constexpr float CAN_STAYS = 25;          // seconds until the empty can is taken away
+
+inline constexpr float DOOR_OPEN = 1.75f; // radians: a door swings 100 degrees
+inline constexpr float DOOR_SPEED = 4.5f; // radians per second, at most
+inline constexpr float DOOR_FLUNG = 13.0f; // when it bursts open
+inline constexpr float DOOR_CLOSE_UP = 3.0f, DOOR_FAR = 6.0f; // meters: a gun breaks doors fully up to here, and not at all from there
+inline constexpr float DOOR_BURST = 900.0f; // joules on the wood around the lock
+inline constexpr float DOOR_EASE = 7.0f;  // higher stops it more suddenly at the end
+
+} // namespace core::tuning
+
+namespace core {
+
+inline constexpr float TICK = 1.0f / 60.0f;
+
+// Joules a thrown thing needs to break a wall of this kind. A full bottle at 6 m/s has about 14. Brick and concrete hold.
+inline constexpr float STRIKE_GLASS = 3, STRIKE_DRYWALL = 60, STRIKE_WOOD = 140;
+
+struct BulletDef {
+    float speed;      // m/s
+    float damage;
+    float drop;       // m/s^2
+    float drag;       // air drag: the speed falls to 37% after 1 / drag meters, in an exponential curve
+    float full_to;    // full damage up to this many meters
+    float half_at;    // half damage from here on
+    int wall_wear;    // how fast it digs through brick, see BRICK_TOUGHNESS
+    float hole;       // meters: radius of the hole it tears in wood and drywall; glass gives way further
+    bool through_brick;
+    int pellets = 1;   // that leave the barrel at once; damage is for each
+    float spread = 0;  // meters they may be apart from the middle after 10 m, in a straight line
+    float door = 0;    // how much of what holds a shut door each one breaks up close, hole or no hole; at 1 in all it bursts open
+};
+
+inline constexpr float BULLET_SPEED = 300; // at the muzzle, the same for every gun
+inline constexpr BulletDef PISTOL{BULLET_SPEED, 34, 10, 0.036f, 12, 30, 7, 0.035f, false};
+inline constexpr BulletDef SMG{BULLET_SPEED, 25, 10, 0.036f, 8, 22, 8, 0.035f, false};
+inline constexpr BulletDef RIFLE{BULLET_SPEED, 40, 9, 0.022f, 20, 45, 20, 0.07f, false};
+inline constexpr BulletDef MACHINE_GUN{BULLET_SPEED, 34, 9, 0.022f, 20, 45, 26, 0.08f, false};
+inline constexpr BulletDef SNIPER{BULLET_SPEED, 125, 6, 0.010f, 60, 100, 120, 0.12f, true};
+inline constexpr BulletDef SHOTGUN{BULLET_SPEED, 20, 10, 0.048f, 5, 14, 14, 0.05f, false, 8, 0.42f, 0.2f};
+inline constexpr BulletDef GUNS[] = {PISTOL, SMG, RIFLE, MACHINE_GUN, SNIPER, SHOTGUN};
+inline constexpr int GUN_COUNT = 6;
+
+// Hitting with the bare hand or the butt of a gun.
+struct BlowDef {
+    float damage;
+    float energy; // joules, for walls: see STRIKE_ above
+    float door;   // share of what holds a shut door
+    int kind;     // goes on after GUNS
+};
+inline constexpr BlowDef FIST{15, 75, 0.2f, GUN_COUNT};
+inline constexpr BlowDef BUTT{35, 190, 0.34f, GUN_COUNT + 1};
+inline constexpr BlowDef BLOWS[] = {FIST, BUTT};
+inline constexpr int KIND_COUNT = GUN_COUNT + 2; // of everything that hurts, blasts aside
+inline constexpr float BLOW_REACH = 1.35f;       // meters from the eye
+
+} // namespace core

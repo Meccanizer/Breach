@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dmwjonwk448mx"
+path="res://.godot/imported/stool.leg_br.obj-936f0dccf82fc645e7539c3cd6ed6ede.mesh"
+
+[deps]
+
+files=["res://.godot/imported/stool.leg_br.obj-936f0dccf82fc645e7539c3cd6ed6ede.mesh"]
+
+source_file="res://art/furniture/parts/stool.leg_br.obj"
+dest_files=["res://.godot/imported/stool.leg_br.obj-936f0dccf82fc645e7539c3cd6ed6ede.mesh", "res://.godot/imported/stool.leg_br.obj-936f0dccf82fc645e7539c3cd6ed6ede.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

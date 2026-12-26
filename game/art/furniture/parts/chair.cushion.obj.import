@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://kqq2w7lb6xx6"
+path="res://.godot/imported/chair.cushion.obj-ab1bb4e24cbb081a9f61b972c0765d3b.mesh"
+
+[deps]
+
+files=["res://.godot/imported/chair.cushion.obj-ab1bb4e24cbb081a9f61b972c0765d3b.mesh"]
+
+source_file="res://art/furniture/parts/chair.cushion.obj"
+dest_files=["res://.godot/imported/chair.cushion.obj-ab1bb4e24cbb081a9f61b972c0765d3b.mesh", "res://.godot/imported/chair.cushion.obj-ab1bb4e24cbb081a9f61b972c0765d3b.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

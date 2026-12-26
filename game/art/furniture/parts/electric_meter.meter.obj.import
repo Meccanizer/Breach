@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://67mk2vk0ss5k"
+path="res://.godot/imported/electric_meter.meter.obj-91cda85b353edba5e3d14f9c79a503a9.mesh"
+
+[deps]
+
+files=["res://.godot/imported/electric_meter.meter.obj-91cda85b353edba5e3d14f9c79a503a9.mesh"]
+
+source_file="res://art/furniture/parts/electric_meter.meter.obj"
+dest_files=["res://.godot/imported/electric_meter.meter.obj-91cda85b353edba5e3d14f9c79a503a9.mesh", "res://.godot/imported/electric_meter.meter.obj-91cda85b353edba5e3d14f9c79a503a9.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

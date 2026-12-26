@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="WeaponStats" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Shotgun"
+gun = 5
+rounds_per_minute = 70.0
+magazine = 6
+chamber = 0
+loose = true
+reload_time = 0.5
+empty_reload_time = 1.4
+aim_time = 0.28
+stray = 0.012
+kick = 2.4
+run_speed = 4.5
+catch_up = 0.17
+waver = 0.0
+model = "res://art/shotgun/shotgun.glb"
+rear_sight = Vector3(0, 0.04, -0.095)
+front_sight = Vector3(0, 0.0372, -0.64)
+eye_to_rear = 0.3
+moments = {
+"load_end_empty": {
+"case_out": 0.498
+},
+"push_door": {
+"door_pushed": 0.31
+},
+"reload_empty": {
+"case_out": 0.998
+},
+"work_bolt": {
+"case_out": 0.223
+}
+}

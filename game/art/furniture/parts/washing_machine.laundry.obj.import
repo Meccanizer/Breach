@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://qo20dlv1d8jh"
+path="res://.godot/imported/washing_machine.laundry.obj-932904ed485bf9e02c4c1a9dad0eb323.mesh"
+
+[deps]
+
+files=["res://.godot/imported/washing_machine.laundry.obj-932904ed485bf9e02c4c1a9dad0eb323.mesh"]
+
+source_file="res://art/furniture/parts/washing_machine.laundry.obj"
+dest_files=["res://.godot/imported/washing_machine.laundry.obj-932904ed485bf9e02c4c1a9dad0eb323.mesh", "res://.godot/imported/washing_machine.laundry.obj-932904ed485bf9e02c4c1a9dad0eb323.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

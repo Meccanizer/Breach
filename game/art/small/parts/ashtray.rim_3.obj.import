@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://8q6h3q7oirs5"
+path="res://.godot/imported/ashtray.rim_3.obj-729c4ada4894c03265aa676efb2824fa.mesh"
+
+[deps]
+
+files=["res://.godot/imported/ashtray.rim_3.obj-729c4ada4894c03265aa676efb2824fa.mesh"]
+
+source_file="res://art/small/parts/ashtray.rim_3.obj"
+dest_files=["res://.godot/imported/ashtray.rim_3.obj-729c4ada4894c03265aa676efb2824fa.mesh", "res://.godot/imported/ashtray.rim_3.obj-729c4ada4894c03265aa676efb2824fa.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

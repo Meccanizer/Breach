@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dd6b5om63txqq"
+path="res://.godot/imported/vodka_bottle.neck.obj-021b7ba8167617023b8d4e323bb4b5fb.mesh"
+
+[deps]
+
+files=["res://.godot/imported/vodka_bottle.neck.obj-021b7ba8167617023b8d4e323bb4b5fb.mesh"]
+
+source_file="res://art/small/parts/vodka_bottle.neck.obj"
+dest_files=["res://.godot/imported/vodka_bottle.neck.obj-021b7ba8167617023b8d4e323bb4b5fb.mesh", "res://.godot/imported/vodka_bottle.neck.obj-021b7ba8167617023b8d4e323bb4b5fb.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.04
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

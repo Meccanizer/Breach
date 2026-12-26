@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cytoybn11skjn"
+path="res://.godot/imported/telephone_table.obj-5a7bfee6b6152883737d74ae4fb073cd.mesh"
+
+[deps]
+
+files=["res://.godot/imported/telephone_table.obj-5a7bfee6b6152883737d74ae4fb073cd.mesh"]
+
+source_file="res://art/furniture/telephone_table.obj"
+dest_files=["res://.godot/imported/telephone_table.obj-5a7bfee6b6152883737d74ae4fb073cd.mesh", "res://.godot/imported/telephone_table.obj-5a7bfee6b6152883737d74ae4fb073cd.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=true
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

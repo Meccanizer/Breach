@@ -1,0 +1,3314 @@
+[gd_scene format=3 uid="uid://fcbp426cfxyq"]
+
+[ext_resource type="Script" uid="uid://bd0xgvjbm2kdk" path="res://scripts/room.gd" id="1_72261"]
+[ext_resource type="Material" path="res://art/materials/floor_on_concrete.tres" id="2_qsn3g"]
+[ext_resource type="Material" path="res://art/materials/concrete.tres" id="3_q8kn2"]
+[ext_resource type="Material" path="res://art/materials/ceiling_on_wood.tres" id="4_xy8mr"]
+[ext_resource type="Material" path="res://art/materials/wood.tres" id="5_borw6"]
+[ext_resource type="Material" path="res://art/materials/wall_on_bricks.tres" id="6_gnhja"]
+[ext_resource type="Material" path="res://art/materials/bricks.tres" id="7_riufi"]
+[ext_resource type="Material" path="res://art/materials/wall_on_gypsum.tres" id="8_jro2l"]
+[ext_resource type="Material" path="res://art/materials/gypsum.tres" id="9_ljdrc"]
+[ext_resource type="Material" path="res://art/materials/door_on_wood.tres" id="10_ylnqt"]
+[ext_resource type="Material" path="res://art/materials/wall_on_concrete.tres" id="11_4lox2"]
+[ext_resource type="Material" path="res://art/materials/pane_100x150_2.tres" id="12_v5afq"]
+[ext_resource type="Material" path="res://art/materials/wood_on_wood.tres" id="13_06sac"]
+[ext_resource type="Material" path="res://art/materials/wallpaper_on_gypsum.tres" id="14_etioq"]
+[ext_resource type="Material" path="res://art/materials/wallpaper_on_bricks.tres" id="15_mjkrb"]
+[ext_resource type="Material" path="res://art/materials/pane_350x175_4.tres" id="16_dj1wk"]
+[ext_resource type="Shader" uid="uid://b4l3x28rgniby" path="res://shaders/pixel_lit.gdshader" id="17_60obd"]
+[ext_resource type="Texture2D" uid="uid://rqoseqw2n4m1" path="res://art/textures/concrete_n.png" id="18_qyydf"]
+[ext_resource type="Texture2D" uid="uid://bwvqn4so4yohi" path="res://art/textures/concrete.png" id="19_n63x7"]
+[ext_resource type="Texture2D" uid="uid://c1nd6gmnklva3" path="res://art/textures/metal_n.png" id="20_5ofgy"]
+[ext_resource type="Texture2D" uid="uid://bgf0f8vgnqan7" path="res://art/textures/metal.png" id="21_i1kmb"]
+[ext_resource type="Texture2D" uid="uid://uiw5n2cmya31" path="res://art/textures/wood_n.png" id="22_nwijo"]
+[ext_resource type="Texture2D" uid="uid://bpepmesyhbdsj" path="res://art/textures/wood.png" id="23_bskm7"]
+[ext_resource type="Texture2D" uid="uid://dv6hjvusqou3b" path="res://art/textures/gypsum_n.png" id="24_skaob"]
+[ext_resource type="Texture2D" uid="uid://o1nbnudxujbp" path="res://art/textures/gypsum.png" id="25_2rdks"]
+[ext_resource type="Material" path="res://art/materials/metal.tres" id="26_e7t1t"]
+[ext_resource type="Shader" uid="uid://d234g8yhhak78" path="res://shaders/pixel_lit_two_sided.gdshader" id="27_upvpm"]
+[ext_resource type="Material" path="res://art/materials/bulb.tres" id="28_27ogr"]
+[ext_resource type="Sky" uid="uid://bdu7fhiymmlus" path="res://art/sky/sky.tres" id="29_tqd6b"]
+[ext_resource type="LightmapGIData" uid="uid://be74tx8exbbni" path="res://scenes/hallway_sun.lmbake" id="30_72261"]
+[ext_resource type="Script" uid="uid://ch7eko6ru01fy" path="res://scripts/baked_light.gd" id="31_lgvnx"]
+[ext_resource type="Script" uid="uid://tsvn4bamviyg" path="res://scripts/moving_lights.gd" id="32_4txpb"]
+[ext_resource type="Script" uid="uid://cbetvs4qvj7pf" path="res://scripts/hole_lights.gd" id="33_csdr0"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_aplbu"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("19_n63x7")
+shader_parameter/bumps = ExtResource("18_qyydf")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(30, 30)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.85
+shader_parameter/shine = 0.25
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_fg6ng"]
+lightmap_size_hint = Vector2i(604, 311)
+add_uv2 = true
+size = Vector3(60, 0.5, 60)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bu17l"]
+size = Vector3(60, 0.5, 60)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_6jun0"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("19_n63x7")
+shader_parameter/bumps = ExtResource("18_qyydf")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(21, 0.3)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.85
+shader_parameter/shine = 0.25
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_kjw7a"]
+lightmap_size_hint = Vector2i(75, 79)
+add_uv2 = true
+size = Vector3(0.25, 0.3, 14)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_4bucw"]
+size = Vector3(0.25, 0.3, 14)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_r5ytp"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("19_n63x7")
+shader_parameter/bumps = ExtResource("18_qyydf")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(21, 0.3)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.85
+shader_parameter/shine = 0.25
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_mlo5l"]
+lightmap_size_hint = Vector2i(74, 79)
+add_uv2 = true
+size = Vector3(0.12, 0.3, 14)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_v53f4"]
+size = Vector3(0.12, 0.3, 14)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_whlg2"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.4, 14)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_i2jm3"]
+top_radius = 0.05
+bottom_radius = 0.05
+height = 14.0
+radial_segments = 10
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_1cxhj"]
+top_radius = 0.03
+bottom_radius = 0.03
+height = 14.0
+radial_segments = 10
+rings = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kmk4e"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.78, 0.28)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_fmxnp"]
+lightmap_size_hint = Vector2i(5, 8)
+add_uv2 = true
+size = Vector3(0.26, 0.14, 0.05)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_5t6h8"]
+size = Vector3(0.26, 0.14, 0.05)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wl8nr"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.78, 0.28)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_mha2j"]
+lightmap_size_hint = Vector2i(5, 8)
+add_uv2 = true
+size = Vector3(0.26, 0.14, 0.05)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_phc86"]
+size = Vector3(0.26, 0.14, 0.05)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_itkay"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.78, 0.28)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_00e5l"]
+lightmap_size_hint = Vector2i(5, 8)
+add_uv2 = true
+size = Vector3(0.26, 0.14, 0.05)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_acv0r"]
+size = Vector3(0.26, 0.14, 0.05)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ovhsf"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.78, 0.28)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_lkhh8"]
+lightmap_size_hint = Vector2i(5, 8)
+add_uv2 = true
+size = Vector3(0.26, 0.14, 0.05)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_mub38"]
+size = Vector3(0.26, 0.14, 0.05)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ooaac"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.35999998, 1.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_4h5h2"]
+lightmap_size_hint = Vector2i(5, 12)
+add_uv2 = true
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_i1hao"]
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_dovpk"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.35999998, 1.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_wp745"]
+lightmap_size_hint = Vector2i(5, 12)
+add_uv2 = true
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_p6if2"]
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ys5ru"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.35999998, 1.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_8odvt"]
+lightmap_size_hint = Vector2i(5, 12)
+add_uv2 = true
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_j7j2j"]
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bjkg1"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.35999998, 1.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_p7amq"]
+lightmap_size_hint = Vector2i(5, 12)
+add_uv2 = true
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_r56nw"]
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0v3ju"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.35999998, 1.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_07krd"]
+lightmap_size_hint = Vector2i(5, 12)
+add_uv2 = true
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_42rfl"]
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_gvl3c"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.35999998, 1.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_rxdcm"]
+lightmap_size_hint = Vector2i(5, 12)
+add_uv2 = true
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_nwg2p"]
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kl0yf"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.35999998, 1.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_b62wt"]
+lightmap_size_hint = Vector2i(5, 12)
+add_uv2 = true
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ycpy5"]
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_mvqg1"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.35999998, 1.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_kxydg"]
+lightmap_size_hint = Vector2i(5, 12)
+add_uv2 = true
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wwp0d"]
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bovd4"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.35999998, 1.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_0wgsp"]
+lightmap_size_hint = Vector2i(5, 12)
+add_uv2 = true
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_oguiv"]
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_f4x45"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.35999998, 1.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_ewhxt"]
+lightmap_size_hint = Vector2i(5, 12)
+add_uv2 = true
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_y2b0s"]
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lmkmq"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.35999998, 1.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_g3gtf"]
+lightmap_size_hint = Vector2i(5, 12)
+add_uv2 = true
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_eencj"]
+size = Vector3(0.12, 0.62, 0.07)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rjlw5"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(1.425, 1.3)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_rg17v"]
+lightmap_size_hint = Vector2i(8, 17)
+add_uv2 = true
+size = Vector3(0.04, 0.65, 0.95)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bgnsa"]
+size = Vector3(0.04, 0.65, 0.95)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_p3lbs"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("25_2rdks")
+shader_parameter/bumps = ExtResource("24_skaob")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.65999997, 0.6)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.95
+shader_parameter/shine = 0.1
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_0iast"]
+lightmap_size_hint = Vector2i(5, 10)
+add_uv2 = true
+size = Vector3(0.008, 0.3, 0.22)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_b4noc"]
+size = Vector3(0.008, 0.3, 0.22)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_86yfe"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("25_2rdks")
+shader_parameter/bumps = ExtResource("24_skaob")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.6, 0.56)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.95
+shader_parameter/shine = 0.1
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_k55jv"]
+lightmap_size_hint = Vector2i(5, 9)
+add_uv2 = true
+size = Vector3(0.008, 0.28, 0.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wqdqt"]
+size = Vector3(0.008, 0.28, 0.2)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_loqtt"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("25_2rdks")
+shader_parameter/bumps = ExtResource("24_skaob")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.45000002, 0.4)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.95
+shader_parameter/shine = 0.1
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_k3kif"]
+lightmap_size_hint = Vector2i(5, 8)
+add_uv2 = true
+size = Vector3(0.008, 0.2, 0.15)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_n2wcu"]
+size = Vector3(0.008, 0.2, 0.15)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_5v3au"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(1.2, 1)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_idbfh"]
+lightmap_size_hint = Vector2i(6, 13)
+add_uv2 = true
+size = Vector3(0.12, 0.5, 0.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_541sv"]
+size = Vector3(0.12, 0.5, 0.4)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bxcmv"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.90000004, 1.12)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_rt2en"]
+lightmap_size_hint = Vector2i(10, 14)
+add_uv2 = true
+size = Vector3(0.6, 0.56, 0.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_cp7jx"]
+size = Vector3(0.6, 0.56, 0.6)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_t8ihs"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.63, 0.72)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_fnljk"]
+lightmap_size_hint = Vector2i(8, 11)
+add_uv2 = true
+size = Vector3(0.42, 0.36, 0.42)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_fkfxi"]
+size = Vector3(0.42, 0.36, 0.42)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_6erpg"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(2.1, 1.6)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_kklr5"]
+lightmap_size_hint = Vector2i(15, 21)
+add_uv2 = true
+size = Vector3(0.8, 0.8, 1.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_7un6j"]
+size = Vector3(0.8, 0.8, 1.4)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_1rax8"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(1.8000001, 3.6)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_ai1r5"]
+lightmap_size_hint = Vector2i(12, 30)
+add_uv2 = true
+size = Vector3(1.2, 1.8, 0.45)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_1trfw"]
+size = Vector3(1.2, 1.8, 0.45)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_elr6r"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.089999996, 4.32)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_ciusk"]
+lightmap_size_hint = Vector2i(5, 27)
+add_uv2 = true
+size = Vector3(0.05, 2.16, 0.06)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_6s45y"]
+size = Vector3(0.05, 2.16, 0.06)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_j4231"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.089999996, 4.32)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_brrxd"]
+lightmap_size_hint = Vector2i(5, 27)
+add_uv2 = true
+size = Vector3(0.05, 2.16, 0.06)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_7lcy6"]
+size = Vector3(0.05, 2.16, 0.06)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_usmw8"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(1.6800001, 0.12)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_1whba"]
+lightmap_size_hint = Vector2i(9, 12)
+add_uv2 = true
+size = Vector3(0.05, 0.06, 1.12)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_aeegr"]
+size = Vector3(0.05, 0.06, 1.12)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_c82o8"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("19_n63x7")
+shader_parameter/bumps = ExtResource("18_qyydf")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.45000002, 2.9)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.85
+shader_parameter/shine = 0.25
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_vppq6"]
+lightmap_size_hint = Vector2i(6, 36)
+add_uv2 = true
+size = Vector3(0.25, 2.9, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_uxjmo"]
+size = Vector3(0.25, 2.9, 0.3)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_pga8c"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("19_n63x7")
+shader_parameter/bumps = ExtResource("18_qyydf")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.45000002, 2.9)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.85
+shader_parameter/shine = 0.25
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_xv6dl"]
+lightmap_size_hint = Vector2i(6, 36)
+add_uv2 = true
+size = Vector3(0.12, 2.9, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_dl084"]
+size = Vector3(0.12, 2.9, 0.3)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_y4rs2"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("19_n63x7")
+shader_parameter/bumps = ExtResource("18_qyydf")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.45000002, 2.9)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.85
+shader_parameter/shine = 0.25
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_bgo2s"]
+lightmap_size_hint = Vector2i(6, 36)
+add_uv2 = true
+size = Vector3(0.25, 2.9, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_3bcvq"]
+size = Vector3(0.25, 2.9, 0.3)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0j7tr"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("19_n63x7")
+shader_parameter/bumps = ExtResource("18_qyydf")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.45000002, 2.9)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.85
+shader_parameter/shine = 0.25
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_5p1k0"]
+lightmap_size_hint = Vector2i(6, 36)
+add_uv2 = true
+size = Vector3(0.12, 2.9, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_nltpa"]
+size = Vector3(0.12, 2.9, 0.3)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_nq3kj"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("19_n63x7")
+shader_parameter/bumps = ExtResource("18_qyydf")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.375, 2.9)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.85
+shader_parameter/shine = 0.25
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_5vd82"]
+lightmap_size_hint = Vector2i(5, 36)
+add_uv2 = true
+size = Vector3(0.25, 2.9, 0.12)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wt23v"]
+size = Vector3(0.25, 2.9, 0.12)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ic6fw"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("19_n63x7")
+shader_parameter/bumps = ExtResource("18_qyydf")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.375, 2.9)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.85
+shader_parameter/shine = 0.25
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_ncpy8"]
+lightmap_size_hint = Vector2i(5, 36)
+add_uv2 = true
+size = Vector3(0.25, 2.9, 0.12)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_3a8nd"]
+size = Vector3(0.25, 2.9, 0.12)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_2y7g5"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("19_n63x7")
+shader_parameter/bumps = ExtResource("18_qyydf")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.375, 2.9)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.85
+shader_parameter/shine = 0.25
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_cvda1"]
+lightmap_size_hint = Vector2i(6, 36)
+add_uv2 = true
+size = Vector3(0.25, 2.9, 0.25)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_p4mgk"]
+size = Vector3(0.25, 2.9, 0.25)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_pcn27"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("19_n63x7")
+shader_parameter/bumps = ExtResource("18_qyydf")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.375, 2.9)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.85
+shader_parameter/shine = 0.25
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_ff0wd"]
+lightmap_size_hint = Vector2i(6, 36)
+add_uv2 = true
+size = Vector3(0.25, 2.9, 0.25)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_oavyq"]
+size = Vector3(0.25, 2.9, 0.25)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_iu4uw"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(21.900002, 0.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_u24m6"]
+lightmap_size_hint = Vector2i(78, 80)
+add_uv2 = true
+size = Vector3(0.25, 0.12, 14.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_1qbub"]
+size = Vector3(0.25, 0.12, 14.6)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_16ikn"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(21.900002, 0.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_ytti2"]
+lightmap_size_hint = Vector2i(77, 80)
+add_uv2 = true
+size = Vector3(0.12, 0.12, 14.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_lxq2a"]
+size = Vector3(0.12, 0.12, 14.6)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_1b8fb"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(4.5, 0.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_4wv3p"]
+lightmap_size_hint = Vector2i(20, 22)
+add_uv2 = true
+size = Vector3(3, 0.12, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_dq52e"]
+size = Vector3(3, 0.12, 0.3)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_m1ct5"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(4.5, 0.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_xfugs"]
+lightmap_size_hint = Vector2i(20, 22)
+add_uv2 = true
+size = Vector3(3, 0.12, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_eh6rh"]
+size = Vector3(3, 0.12, 0.3)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_r3pi6"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(10.86, 0.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_0a1l2"]
+lightmap_size_hint = Vector2i(41, 43)
+add_uv2 = true
+size = Vector3(0.25, 0.12, 7.24)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_12okm"]
+size = Vector3(0.25, 0.12, 7.24)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_42n36"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(6.75, 0.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_hkpsp"]
+lightmap_size_hint = Vector2i(27, 29)
+add_uv2 = true
+size = Vector3(4.5, 0.12, 0.12)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_oceto"]
+size = Vector3(4.5, 0.12, 0.12)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_p65ev"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(6.75, 0.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_v04ef"]
+lightmap_size_hint = Vector2i(27, 29)
+add_uv2 = true
+size = Vector3(4.5, 0.12, 0.12)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hpfrq"]
+size = Vector3(4.5, 0.12, 0.12)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rgxpa"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(11.25, 0.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_543v5"]
+lightmap_size_hint = Vector2i(42, 44)
+add_uv2 = true
+size = Vector3(0.25, 0.12, 7.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_qhlwx"]
+size = Vector3(0.25, 0.12, 7.5)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0tfdq"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(5.25, 0.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_l8mjo"]
+lightmap_size_hint = Vector2i(22, 24)
+add_uv2 = true
+size = Vector3(3.5, 0.12, 0.25)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hby2q"]
+size = Vector3(3.5, 0.12, 0.25)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_3jrl8"]
+render_priority = 0
+shader = ExtResource("17_60obd")
+shader_parameter/picture = ExtResource("23_bskm7")
+shader_parameter/bumps = ExtResource("22_nwijo")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(5.25, 0.24)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.55
+shader_parameter/shine = 0.3
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="BoxMesh" id="BoxMesh_p2fif"]
+lightmap_size_hint = Vector2i(22, 24)
+add_uv2 = true
+size = Vector3(3.5, 0.12, 0.25)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_8jvu8"]
+size = Vector3(3.5, 0.12, 0.25)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_54op4"]
+top_radius = 0.008
+bottom_radius = 0.008
+height = 0.33000016
+radial_segments = 10
+rings = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_62uco"]
+render_priority = 0
+shader = ExtResource("27_upvpm")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(1, 0.4)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_h3xde"]
+lightmap_size_hint = Vector2i(7, 6)
+add_uv2 = true
+top_radius = 0.05
+bottom_radius = 0.19
+height = 0.12
+radial_segments = 14
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_v1ds1"]
+albedo_color = Color(0, 0, 0, 1)
+emission_enabled = true
+emission = Color(1, 0.86, 0.5, 1)
+emission_energy_multiplier = 6.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_paosb"]
+radius = 0.045
+height = 0.09
+radial_segments = 10
+rings = 5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_11nn6"]
+top_radius = 0.008
+bottom_radius = 0.008
+height = 0.33000016
+radial_segments = 10
+rings = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_11iwx"]
+render_priority = 0
+shader = ExtResource("27_upvpm")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(1, 0.4)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_gidkp"]
+lightmap_size_hint = Vector2i(7, 6)
+add_uv2 = true
+top_radius = 0.05
+bottom_radius = 0.19
+height = 0.12
+radial_segments = 14
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_c6qdr"]
+albedo_color = Color(0, 0, 0, 1)
+emission_enabled = true
+emission = Color(1, 0.86, 0.5, 1)
+emission_energy_multiplier = 6.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_kiw2l"]
+radius = 0.045
+height = 0.09
+radial_segments = 10
+rings = 5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_7hxvh"]
+top_radius = 0.008
+bottom_radius = 0.008
+height = 0.33000016
+radial_segments = 10
+rings = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_narrn"]
+render_priority = 0
+shader = ExtResource("27_upvpm")
+shader_parameter/picture = ExtResource("21_i1kmb")
+shader_parameter/bumps = ExtResource("20_5ofgy")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(1, 0.4)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.6
+shader_parameter/metal = 0.0
+shader_parameter/has_core = false
+shader_parameter/core_repeat_per_meter = Vector2(1, 1)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.8, 0.8, 0.8, 1)
+shader_parameter/torn_width = 0.12
+shader_parameter/use_baked = false
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_r4ni6"]
+lightmap_size_hint = Vector2i(7, 6)
+add_uv2 = true
+top_radius = 0.05
+bottom_radius = 0.19
+height = 0.12
+radial_segments = 14
+cap_bottom = false
+
+[sub_resource type="SphereMesh" id="SphereMesh_wb6sv"]
+radius = 0.045
+height = 0.09
+radial_segments = 10
+rings = 5
+
+[sub_resource type="Environment" id="Environment_1ar0g"]
+background_mode = 2
+sky = ExtResource("29_tqd6b")
+ambient_light_source = 1
+reflected_light_source = 1
+fog_enabled = true
+fog_light_color = Color(0.8, 0.8, 0.77, 1)
+fog_light_energy = 0.36
+fog_sky_affect = 0.0
+
+[node name="HallwaySun" type="GameWorld" unique_id=1073347810]
+script = ExtResource("1_72261")
+
+[node name="Floor0" type="BreakablePanel" parent="." unique_id=1987721348]
+panel_material = 4
+columns = 24
+rows = 28
+thickness = 0.3
+face = ExtResource("2_qsn3g")
+edge = ExtResource("3_q8kn2")
+texture_offset = Vector2(-1.5, 1.5)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -1.5, 0, 1.5)
+
+[node name="Ceiling0" type="BreakablePanel" parent="." unique_id=1010135642]
+panel_material = 1
+columns = 48
+rows = 56
+thickness = 0.1
+face = ExtResource("4_xy8mr")
+edge = ExtResource("5_borw6")
+texture_offset = Vector2(-1.5, 2)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -1.5, 2.75, -2)
+
+[node name="Brick0" type="BreakablePanel" parent="." unique_id=833779945]
+panel_material = 3
+columns = 28
+rows = 22
+thickness = 0.25
+face = ExtResource("6_gnhja")
+edge = ExtResource("7_riufi")
+texture_offset = Vector2(-1.5, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -1.5, 0, 1.5)
+
+[node name="Floor1" type="BreakablePanel" parent="." unique_id=1892419192]
+panel_material = 4
+columns = 24
+rows = 28
+thickness = 0.3
+face = ExtResource("2_qsn3g")
+edge = ExtResource("3_q8kn2")
+texture_offset = Vector2(-1.5, -2)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -1.5, 0, -2)
+
+[node name="Ceiling1" type="BreakablePanel" parent="." unique_id=1180631824]
+panel_material = 1
+columns = 48
+rows = 56
+thickness = 0.1
+face = ExtResource("4_xy8mr")
+edge = ExtResource("5_borw6")
+texture_offset = Vector2(-1.5, 5.5)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -1.5, 2.75, -5.5)
+
+[node name="Brick1" type="BreakablePanel" parent="." unique_id=34460014]
+panel_material = 3
+columns = 28
+rows = 22
+thickness = 0.25
+face = ExtResource("6_gnhja")
+edge = ExtResource("7_riufi")
+texture_offset = Vector2(2, 0)
+light_behind = Color(1, 0.925, 0.75, 1)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -1.5, 0, -2)
+
+[node name="Floor2" type="BreakablePanel" parent="." unique_id=644654140]
+panel_material = 4
+columns = 24
+rows = 28
+thickness = 0.3
+face = ExtResource("2_qsn3g")
+edge = ExtResource("3_q8kn2")
+texture_offset = Vector2(-1.5, -5.5)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -1.5, 0, -5.5)
+
+[node name="Ceiling2" type="BreakablePanel" parent="." unique_id=303755401]
+panel_material = 1
+columns = 48
+rows = 56
+thickness = 0.1
+face = ExtResource("4_xy8mr")
+edge = ExtResource("5_borw6")
+texture_offset = Vector2(-1.5, 9)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -1.5, 2.75, -9)
+
+[node name="Brick2" type="BreakablePanel" parent="." unique_id=1833836919]
+panel_material = 3
+columns = 28
+rows = 22
+thickness = 0.25
+face = ExtResource("6_gnhja")
+edge = ExtResource("7_riufi")
+texture_offset = Vector2(5.5, 0)
+light_behind = Color(1, 0.925, 0.75, 1)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -1.5, 0, -5.5)
+
+[node name="Floor3" type="BreakablePanel" parent="." unique_id=2070422128]
+panel_material = 4
+columns = 24
+rows = 28
+thickness = 0.3
+face = ExtResource("2_qsn3g")
+edge = ExtResource("3_q8kn2")
+texture_offset = Vector2(-1.5, -9)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -1.5, 0, -9)
+
+[node name="Ceiling3" type="BreakablePanel" parent="." unique_id=1833946753]
+panel_material = 1
+columns = 48
+rows = 56
+thickness = 0.1
+face = ExtResource("4_xy8mr")
+edge = ExtResource("5_borw6")
+texture_offset = Vector2(-1.5, 12.5)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -1.5, 2.75, -12.5)
+
+[node name="Brick3" type="BreakablePanel" parent="." unique_id=1472763123]
+panel_material = 3
+columns = 28
+rows = 22
+thickness = 0.25
+face = ExtResource("6_gnhja")
+edge = ExtResource("7_riufi")
+texture_offset = Vector2(9, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -1.5, 0, -9)
+
+[node name="Drywall0" type="BreakablePanel" parent="." unique_id=1288721856]
+columns = 56
+rows = 44
+face = ExtResource("8_jro2l")
+edge = ExtResource("9_ljdrc")
+texture_offset = Vector2(1.3, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 1.5, 0, -2)
+
+[node name="Drywall1" type="BreakablePanel" parent="." unique_id=1699802171]
+columns = 56
+rows = 44
+face = ExtResource("8_jro2l")
+edge = ExtResource("9_ljdrc")
+texture_offset = Vector2(-2.2, 0)
+light_behind = Color(0.42, 0.36, 0.27, 1)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 1.5, 0, -5.5)
+
+[node name="Drywall2a" type="BreakablePanel" parent="." unique_id=1563928959]
+columns = 12
+rows = 44
+face = ExtResource("8_jro2l")
+edge = ExtResource("9_ljdrc")
+texture_offset = Vector2(-2.95, 0)
+light_behind = Color(0.42, 0.36, 0.27, 1)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 1.5, 0, -6.25)
+
+[node name="Door" type="BreakablePanel" parent="." unique_id=876026328]
+panel_material = 1
+rows = 34
+thickness = 0.05
+face = ExtResource("10_ylnqt")
+edge = ExtResource("5_borw6")
+hinge = 1
+light_behind = Color(0.42, 0.36, 0.27, 1)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 1.5, 0, -7.25)
+
+[node name="Drywall2b" type="BreakablePanel" parent="." unique_id=408590993]
+rows = 10
+face = ExtResource("8_jro2l")
+edge = ExtResource("9_ljdrc")
+texture_offset = Vector2(-3.95, -2.125)
+light_behind = Color(0.42, 0.36, 0.27, 1)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 1.5, 2.125, -7.25)
+
+[node name="Drywall2c" type="BreakablePanel" parent="." unique_id=244372180]
+columns = 28
+rows = 44
+face = ExtResource("8_jro2l")
+edge = ExtResource("9_ljdrc")
+texture_offset = Vector2(-5.7, 0)
+light_behind = Color(0.42, 0.36, 0.27, 1)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 1.5, 0, -9)
+
+[node name="Drywall3" type="BreakablePanel" parent="." unique_id=335561102]
+columns = 56
+rows = 44
+face = ExtResource("8_jro2l")
+edge = ExtResource("9_ljdrc")
+texture_offset = Vector2(-9.2, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 1.5, 0, -12.5)
+
+[node name="Start" type="BreakablePanel" parent="." unique_id=1089852373]
+panel_material = 4
+columns = 24
+rows = 22
+thickness = 0.3
+face = ExtResource("11_4lox2")
+edge = ExtResource("3_q8kn2")
+texture_offset = Vector2(6.5, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 1.5, 0, 1.5)
+
+[node name="EndLeft" type="BreakablePanel" parent="." unique_id=1284927682]
+panel_material = 4
+columns = 8
+rows = 22
+thickness = 0.3
+face = ExtResource("11_4lox2")
+edge = ExtResource("3_q8kn2")
+texture_offset = Vector2(3.5, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, -12.5)
+
+[node name="EndRight" type="BreakablePanel" parent="." unique_id=579305886]
+panel_material = 4
+columns = 8
+rows = 22
+thickness = 0.3
+face = ExtResource("11_4lox2")
+edge = ExtResource("3_q8kn2")
+texture_offset = Vector2(5.5, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0, -12.5)
+
+[node name="EndBelow" type="BreakablePanel" parent="." unique_id=710668311]
+panel_material = 4
+columns = 8
+rows = 6
+thickness = 0.3
+face = ExtResource("11_4lox2")
+edge = ExtResource("3_q8kn2")
+texture_offset = Vector2(4.5, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0, -12.5)
+
+[node name="EndAbove" type="BreakablePanel" parent="." unique_id=285312799]
+panel_material = 4
+columns = 8
+rows = 4
+thickness = 0.3
+face = ExtResource("11_4lox2")
+edge = ExtResource("3_q8kn2")
+texture_offset = Vector2(4.5, -2.25)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 2.25, -12.5)
+
+[node name="EndGlass" type="BreakablePanel" parent="." unique_id=1267713840]
+panel_material = 0
+rows = 24
+thickness = 0.01
+face = ExtResource("12_v5afq")
+edge = ExtResource("12_v5afq")
+texture_offset = Vector2(4.5, -0.75)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.75, -12.6)
+
+[node name="SunFloorA" type="BreakablePanel" parent="." unique_id=440757285]
+panel_material = 1
+columns = 72
+rows = 56
+thickness = 0.1
+face = ExtResource("13_06sac")
+edge = ExtResource("5_borw6")
+texture_offset = Vector2(-6.25, -1)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -6.25, 0, -1)
+
+[node name="SunFloorB" type="BreakablePanel" parent="." unique_id=67873835]
+panel_material = 1
+columns = 72
+rows = 56
+thickness = 0.1
+face = ExtResource("13_06sac")
+edge = ExtResource("5_borw6")
+texture_offset = Vector2(-6.25, -4.5)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -6.25, 0, -4.5)
+
+[node name="SunCeilingA" type="BreakablePanel" parent="." unique_id=778924488]
+panel_material = 1
+columns = 72
+rows = 56
+thickness = 0.1
+face = ExtResource("4_xy8mr")
+edge = ExtResource("5_borw6")
+texture_offset = Vector2(-6.25, 4.5)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -6.25, 2.75, -4.5)
+
+[node name="SunCeilingB" type="BreakablePanel" parent="." unique_id=533546291]
+panel_material = 1
+columns = 72
+rows = 56
+thickness = 0.1
+face = ExtResource("4_xy8mr")
+edge = ExtResource("5_borw6")
+texture_offset = Vector2(-6.25, 8)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -6.25, 2.75, -8)
+
+[node name="SunNear" type="BreakablePanel" parent="." unique_id=898529579]
+columns = 72
+rows = 44
+face = ExtResource("14_etioq")
+edge = ExtResource("9_ljdrc")
+texture_offset = Vector2(3.25, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -1.75, 0, -1)
+
+[node name="SunFar" type="BreakablePanel" parent="." unique_id=1888123370]
+columns = 72
+rows = 44
+face = ExtResource("14_etioq")
+edge = ExtResource("9_ljdrc")
+texture_offset = Vector2(-1.25, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.25, 0, -8)
+
+[node name="SunLeftA" type="BreakablePanel" parent="." unique_id=166088940]
+panel_material = 3
+columns = 8
+rows = 22
+thickness = 0.25
+face = ExtResource("15_mjkrb")
+edge = ExtResource("7_riufi")
+texture_offset = Vector2(1, 0)
+light_behind = Color(1, 0.925, 0.75, 1)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6.25, 0, -1)
+
+[node name="SunBelow" type="BreakablePanel" parent="." unique_id=905201918]
+panel_material = 3
+columns = 28
+rows = 6
+thickness = 0.25
+face = ExtResource("15_mjkrb")
+edge = ExtResource("7_riufi")
+texture_offset = Vector2(2, 0)
+light_behind = Color(1, 0.925, 0.75, 1)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6.25, 0, -2)
+
+[node name="SunAbove" type="BreakablePanel" parent="." unique_id=1900452437]
+panel_material = 3
+columns = 28
+rows = 2
+thickness = 0.25
+face = ExtResource("15_mjkrb")
+edge = ExtResource("7_riufi")
+texture_offset = Vector2(2, -2.5)
+light_behind = Color(1, 0.925, 0.75, 1)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6.25, 2.5, -2)
+
+[node name="SunLeftB" type="BreakablePanel" parent="." unique_id=1541361012]
+panel_material = 3
+columns = 20
+rows = 22
+thickness = 0.25
+face = ExtResource("15_mjkrb")
+edge = ExtResource("7_riufi")
+texture_offset = Vector2(5.5, 0)
+light_behind = Color(1, 0.925, 0.75, 1)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6.25, 0, -5.5)
+
+[node name="SunGlass" type="BreakablePanel" parent="." unique_id=379620947]
+panel_material = 0
+columns = 56
+rows = 28
+thickness = 0.01
+face = ExtResource("16_dj1wk")
+edge = ExtResource("16_dj1wk")
+texture_offset = Vector2(2, -0.75)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6.35, 0.75, -2)
+
+[node name="DimFloor0" type="BreakablePanel" parent="." unique_id=322022042]
+panel_material = 1
+columns = 56
+rows = 56
+thickness = 0.1
+face = ExtResource("13_06sac")
+edge = ExtResource("5_borw6")
+texture_offset = Vector2(1.62, -2)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 1.62, 0, -2)
+
+[node name="DimCeiling0" type="BreakablePanel" parent="." unique_id=1265225900]
+panel_material = 1
+columns = 56
+rows = 56
+thickness = 0.1
+face = ExtResource("4_xy8mr")
+edge = ExtResource("5_borw6")
+texture_offset = Vector2(1.62, 5.5)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 1.62, 2.75, -5.5)
+
+[node name="DimRight0" type="BreakablePanel" parent="." unique_id=390427043]
+panel_material = 3
+columns = 28
+rows = 22
+thickness = 0.25
+face = ExtResource("15_mjkrb")
+edge = ExtResource("7_riufi")
+texture_offset = Vector2(-2.2, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 5.12, 0, -5.5)
+
+[node name="DimFloor1" type="BreakablePanel" parent="." unique_id=1608796533]
+panel_material = 1
+columns = 56
+rows = 56
+thickness = 0.1
+face = ExtResource("13_06sac")
+edge = ExtResource("5_borw6")
+texture_offset = Vector2(1.62, -5.5)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 1.62, 0, -5.5)
+
+[node name="DimCeiling1" type="BreakablePanel" parent="." unique_id=14687625]
+panel_material = 1
+columns = 56
+rows = 56
+thickness = 0.1
+face = ExtResource("4_xy8mr")
+edge = ExtResource("5_borw6")
+texture_offset = Vector2(1.62, 9)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 1.62, 2.75, -9)
+
+[node name="DimRight1" type="BreakablePanel" parent="." unique_id=1245834050]
+panel_material = 3
+columns = 28
+rows = 22
+thickness = 0.25
+face = ExtResource("15_mjkrb")
+edge = ExtResource("7_riufi")
+texture_offset = Vector2(-5.7, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 5.12, 0, -9)
+
+[node name="DimNear" type="BreakablePanel" parent="." unique_id=321582435]
+panel_material = 3
+columns = 28
+rows = 22
+thickness = 0.25
+face = ExtResource("15_mjkrb")
+edge = ExtResource("7_riufi")
+texture_offset = Vector2(10.12, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 5.12, 0, -2)
+
+[node name="DimFar" type="BreakablePanel" parent="." unique_id=1651903080]
+panel_material = 3
+columns = 28
+rows = 22
+thickness = 0.25
+face = ExtResource("15_mjkrb")
+edge = ExtResource("7_riufi")
+texture_offset = Vector2(6.62, 0)
+light_behind = Color(0.83, 0.945, 0.906, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.62, 0, -9)
+
+[node name="Ground" type="StaticBody3D" parent="." unique_id=856641729 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, -0.55, -5.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground" unique_id=1332889178]
+material_override = SubResource("ShaderMaterial_aplbu")
+mesh = SubResource("BoxMesh_fg6ng")
+
+[node name="Shape" type="CollisionShape3D" parent="Ground" unique_id=1385387083]
+shape = SubResource("BoxShape3D_bu17l")
+
+[node name="FootingLeft" type="StaticBody3D" parent="." unique_id=1079280764 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.625, -0.16, -5.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="FootingLeft" unique_id=174363958]
+material_override = SubResource("ShaderMaterial_6jun0")
+mesh = SubResource("BoxMesh_kjw7a")
+
+[node name="Shape" type="CollisionShape3D" parent="FootingLeft" unique_id=1915456879]
+shape = SubResource("BoxShape3D_4bucw")
+
+[node name="FootingRight" type="StaticBody3D" parent="." unique_id=1610213170 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.56, -0.16, -5.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="FootingRight" unique_id=1056723387]
+material_override = SubResource("ShaderMaterial_r5ytp")
+mesh = SubResource("BoxMesh_mlo5l")
+
+[node name="Shape" type="CollisionShape3D" parent="FootingRight" unique_id=1246888848]
+shape = SubResource("BoxShape3D_v53f4")
+
+[node name="Props" type="Node3D" parent="." unique_id=1266342933]
+
+[node name="PipeA" type="MeshInstance3D" parent="Props" unique_id=1080570357]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 1.4, 2.58, -5.5)
+material_override = SubResource("ShaderMaterial_whlg2")
+gi_mode = 2
+mesh = SubResource("CylinderMesh_i2jm3")
+
+[node name="PipeB" type="MeshInstance3D" parent="Props" unique_id=1462830393]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 1.28, 2.62, -5.5)
+material_override = SubResource("ShaderMaterial_whlg2")
+gi_mode = 2
+mesh = SubResource("CylinderMesh_1cxhj")
+
+[node name="Bracket" type="StaticBody3D" parent="Props" unique_id=495675327 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.37, 2.62, -1.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Bracket" unique_id=2139098328]
+material_override = SubResource("ShaderMaterial_kmk4e")
+mesh = SubResource("BoxMesh_fmxnp")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Bracket" unique_id=1104818190]
+shape = SubResource("BoxShape3D_5t6h8")
+
+[node name="Bracket2" type="StaticBody3D" parent="Props" unique_id=149281603 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.37, 2.62, -4.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Bracket2" unique_id=838874505]
+material_override = SubResource("ShaderMaterial_wl8nr")
+mesh = SubResource("BoxMesh_mha2j")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Bracket2" unique_id=1915832512]
+shape = SubResource("BoxShape3D_phc86")
+
+[node name="Bracket3" type="StaticBody3D" parent="Props" unique_id=689778576 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.37, 2.62, -8)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Bracket3" unique_id=157368352]
+material_override = SubResource("ShaderMaterial_itkay")
+mesh = SubResource("BoxMesh_00e5l")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Bracket3" unique_id=1311126685]
+shape = SubResource("BoxShape3D_acv0r")
+
+[node name="Bracket4" type="StaticBody3D" parent="Props" unique_id=337188960 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.37, 2.62, -11)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Bracket4" unique_id=798834577]
+material_override = SubResource("ShaderMaterial_ovhsf")
+mesh = SubResource("BoxMesh_lkhh8")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Bracket4" unique_id=1538342187]
+shape = SubResource("BoxShape3D_mub38")
+
+[node name="Radiator" type="StaticBody3D" parent="Props" unique_id=1770484742 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.41, 0.48, -4.35)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Radiator" unique_id=1444194537]
+material_override = SubResource("ShaderMaterial_ooaac")
+mesh = SubResource("BoxMesh_4h5h2")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Radiator" unique_id=583598408]
+shape = SubResource("BoxShape3D_i1hao")
+
+[node name="Radiator2" type="StaticBody3D" parent="Props" unique_id=151050442 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.41, 0.48, -4.45)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Radiator2" unique_id=1438720951]
+material_override = SubResource("ShaderMaterial_dovpk")
+mesh = SubResource("BoxMesh_wp745")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Radiator2" unique_id=1073878485]
+shape = SubResource("BoxShape3D_p6if2")
+
+[node name="Radiator3" type="StaticBody3D" parent="Props" unique_id=1967292689 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.41, 0.48, -4.55)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Radiator3" unique_id=1998203191]
+material_override = SubResource("ShaderMaterial_ys5ru")
+mesh = SubResource("BoxMesh_8odvt")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Radiator3" unique_id=203132948]
+shape = SubResource("BoxShape3D_j7j2j")
+
+[node name="Radiator4" type="StaticBody3D" parent="Props" unique_id=1331498497 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.41, 0.48, -4.65)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Radiator4" unique_id=316800493]
+material_override = SubResource("ShaderMaterial_bjkg1")
+mesh = SubResource("BoxMesh_p7amq")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Radiator4" unique_id=1327609348]
+shape = SubResource("BoxShape3D_r56nw")
+
+[node name="Radiator5" type="StaticBody3D" parent="Props" unique_id=518475112 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.41, 0.48, -4.75)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Radiator5" unique_id=1592139022]
+material_override = SubResource("ShaderMaterial_0v3ju")
+mesh = SubResource("BoxMesh_07krd")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Radiator5" unique_id=1378778927]
+shape = SubResource("BoxShape3D_42rfl")
+
+[node name="Radiator6" type="StaticBody3D" parent="Props" unique_id=589215381 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.41, 0.48, -4.85)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Radiator6" unique_id=1194722085]
+material_override = SubResource("ShaderMaterial_gvl3c")
+mesh = SubResource("BoxMesh_rxdcm")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Radiator6" unique_id=1708617589]
+shape = SubResource("BoxShape3D_nwg2p")
+
+[node name="Radiator7" type="StaticBody3D" parent="Props" unique_id=350607295 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.41, 0.48, -4.95)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Radiator7" unique_id=1291736832]
+material_override = SubResource("ShaderMaterial_kl0yf")
+mesh = SubResource("BoxMesh_b62wt")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Radiator7" unique_id=1242715193]
+shape = SubResource("BoxShape3D_ycpy5")
+
+[node name="Radiator8" type="StaticBody3D" parent="Props" unique_id=354171946 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.41, 0.48, -5.05)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Radiator8" unique_id=1589784725]
+material_override = SubResource("ShaderMaterial_mvqg1")
+mesh = SubResource("BoxMesh_kxydg")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Radiator8" unique_id=909839901]
+shape = SubResource("BoxShape3D_wwp0d")
+
+[node name="Radiator9" type="StaticBody3D" parent="Props" unique_id=851925069 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.41, 0.48, -5.15)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Radiator9" unique_id=822420788]
+material_override = SubResource("ShaderMaterial_bovd4")
+mesh = SubResource("BoxMesh_0wgsp")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Radiator9" unique_id=1984143389]
+shape = SubResource("BoxShape3D_oguiv")
+
+[node name="Radiator10" type="StaticBody3D" parent="Props" unique_id=474770468 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.41, 0.48, -5.25)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Radiator10" unique_id=1967546549]
+material_override = SubResource("ShaderMaterial_f4x45")
+mesh = SubResource("BoxMesh_ewhxt")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Radiator10" unique_id=1859118306]
+shape = SubResource("BoxShape3D_y2b0s")
+
+[node name="Radiator11" type="StaticBody3D" parent="Props" unique_id=1174608099 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.41, 0.48, -5.35)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Radiator11" unique_id=101514722]
+material_override = SubResource("ShaderMaterial_lmkmq")
+mesh = SubResource("BoxMesh_g3gtf")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Radiator11" unique_id=279777934]
+shape = SubResource("BoxShape3D_eencj")
+
+[node name="Board" type="StaticBody3D" parent="Props" unique_id=1214174011 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.48, 1.62, -3.35)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Board" unique_id=9904294]
+material_override = SubResource("ShaderMaterial_rjlw5")
+mesh = SubResource("BoxMesh_rg17v")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Board" unique_id=561643840]
+shape = SubResource("BoxShape3D_bgnsa")
+
+[node name="Note" type="StaticBody3D" parent="Props" unique_id=337895929 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.456, 1.68, -3.12)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Note" unique_id=1153943196]
+material_override = SubResource("ShaderMaterial_p3lbs")
+mesh = SubResource("BoxMesh_0iast")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Note" unique_id=867054198]
+shape = SubResource("BoxShape3D_b4noc")
+
+[node name="Note2" type="StaticBody3D" parent="Props" unique_id=645687190 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.456, 1.6, -3.45)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Note2" unique_id=1178586099]
+material_override = SubResource("ShaderMaterial_86yfe")
+mesh = SubResource("BoxMesh_k55jv")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Note2" unique_id=810633591]
+shape = SubResource("BoxShape3D_wqdqt")
+
+[node name="Note3" type="StaticBody3D" parent="Props" unique_id=867914117 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.456, 1.72, -3.66)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Note3" unique_id=1069625029]
+material_override = SubResource("ShaderMaterial_loqtt")
+mesh = SubResource("BoxMesh_k3kif")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Note3" unique_id=562134328]
+shape = SubResource("BoxShape3D_n2wcu")
+
+[node name="FuseBox" type="StaticBody3D" parent="Props" unique_id=1514962631 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.44, 1.55, -8.9)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/FuseBox" unique_id=1284058383]
+material_override = SubResource("ShaderMaterial_5v3au")
+mesh = SubResource("BoxMesh_idbfh")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/FuseBox" unique_id=804208361]
+shape = SubResource("BoxShape3D_541sv")
+
+[node name="Crate" type="StaticBody3D" parent="Props" unique_id=1000069307 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.05, 0.28, -9.6)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Crate" unique_id=810870566]
+material_override = SubResource("ShaderMaterial_bxcmv")
+mesh = SubResource("BoxMesh_rt2en")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Crate" unique_id=1238995875]
+shape = SubResource("BoxShape3D_cp7jx")
+
+[node name="CrateTop" type="StaticBody3D" parent="Props" unique_id=1003231248 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1, 0.74, -9.55)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/CrateTop" unique_id=1900706859]
+material_override = SubResource("ShaderMaterial_t8ihs")
+mesh = SubResource("BoxMesh_fnljk")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/CrateTop" unique_id=1738319159]
+shape = SubResource("BoxShape3D_fkfxi")
+
+[node name="Table" type="StaticBody3D" parent="Props" unique_id=1270813984 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 0.4, -7.2)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Table" unique_id=115557580]
+material_override = SubResource("ShaderMaterial_6erpg")
+mesh = SubResource("BoxMesh_kklr5")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Table" unique_id=1778989376]
+shape = SubResource("BoxShape3D_7un6j")
+
+[node name="Cupboard" type="StaticBody3D" parent="Props" unique_id=853082961 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.4, 0.9, -8.7)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Cupboard" unique_id=1674790069]
+material_override = SubResource("ShaderMaterial_1rax8")
+mesh = SubResource("BoxMesh_ai1r5")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Cupboard" unique_id=229354633]
+shape = SubResource("BoxShape3D_1trfw")
+
+[node name="DoorFrame" type="StaticBody3D" parent="Props" unique_id=712714767 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.48, 1.08, -6.22)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/DoorFrame" unique_id=1819297856]
+material_override = SubResource("ShaderMaterial_elr6r")
+mesh = SubResource("BoxMesh_ciusk")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/DoorFrame" unique_id=702694853]
+shape = SubResource("BoxShape3D_6s45y")
+
+[node name="DoorFrame2" type="StaticBody3D" parent="Props" unique_id=1220632607 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.48, 1.08, -7.28)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/DoorFrame2" unique_id=1357458202]
+material_override = SubResource("ShaderMaterial_j4231")
+mesh = SubResource("BoxMesh_brrxd")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/DoorFrame2" unique_id=909030248]
+shape = SubResource("BoxShape3D_7lcy6")
+
+[node name="DoorTop" type="StaticBody3D" parent="Props" unique_id=1926021587 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.48, 2.16, -6.75)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/DoorTop" unique_id=1029429973]
+material_override = SubResource("ShaderMaterial_usmw8")
+mesh = SubResource("BoxMesh_1whba")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/DoorTop" unique_id=1422229512]
+shape = SubResource("BoxShape3D_aeegr")
+
+[node name="Corner" type="StaticBody3D" parent="Props" unique_id=1382580773 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.625, 1.43, -12.65)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Corner" unique_id=1235156581]
+material_override = SubResource("ShaderMaterial_c82o8")
+mesh = SubResource("BoxMesh_vppq6")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Corner" unique_id=869378360]
+shape = SubResource("BoxShape3D_uxjmo")
+
+[node name="Corner2" type="StaticBody3D" parent="Props" unique_id=798840957 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.56, 1.43, -12.65)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Corner2" unique_id=866703047]
+material_override = SubResource("ShaderMaterial_pga8c")
+mesh = SubResource("BoxMesh_xv6dl")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Corner2" unique_id=1686370913]
+shape = SubResource("BoxShape3D_dl084")
+
+[node name="Corner3" type="StaticBody3D" parent="Props" unique_id=1949154728 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.625, 1.43, 1.65)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Corner3" unique_id=859125140]
+material_override = SubResource("ShaderMaterial_y4rs2")
+mesh = SubResource("BoxMesh_bgo2s")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Corner3" unique_id=798288655]
+shape = SubResource("BoxShape3D_3bcvq")
+
+[node name="Corner4" type="StaticBody3D" parent="Props" unique_id=748164994 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.56, 1.43, 1.65)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Corner4" unique_id=1199248400]
+material_override = SubResource("ShaderMaterial_0j7tr")
+mesh = SubResource("BoxMesh_5p1k0")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Corner4" unique_id=1620858516]
+shape = SubResource("BoxShape3D_nltpa")
+
+[node name="Corner5" type="StaticBody3D" parent="Props" unique_id=607908202 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.375, 1.43, -0.94)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Corner5" unique_id=1521298218]
+material_override = SubResource("ShaderMaterial_nq3kj")
+mesh = SubResource("BoxMesh_5vd82")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Corner5" unique_id=1577012295]
+shape = SubResource("BoxShape3D_wt23v")
+
+[node name="Corner6" type="StaticBody3D" parent="Props" unique_id=1312398212 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.375, 1.43, -8.06)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Corner6" unique_id=282200652]
+material_override = SubResource("ShaderMaterial_ic6fw")
+mesh = SubResource("BoxMesh_ncpy8")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Corner6" unique_id=234112947]
+shape = SubResource("BoxShape3D_3a8nd")
+
+[node name="Corner7" type="StaticBody3D" parent="Props" unique_id=1603760359 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.245, 1.43, -1.875)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Corner7" unique_id=1132528437]
+material_override = SubResource("ShaderMaterial_2y7g5")
+mesh = SubResource("BoxMesh_cvda1")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Corner7" unique_id=224198866]
+shape = SubResource("BoxShape3D_p4mgk")
+
+[node name="Corner8" type="StaticBody3D" parent="Props" unique_id=1035889048 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.245, 1.43, -9.125)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Corner8" unique_id=7973570]
+material_override = SubResource("ShaderMaterial_pcn27")
+mesh = SubResource("BoxMesh_ff0wd")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Corner8" unique_id=961965547]
+shape = SubResource("BoxShape3D_oavyq")
+
+[node name="Beam" type="StaticBody3D" parent="Props" unique_id=71646942 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.625, 2.81, -5.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Beam" unique_id=1289847571]
+material_override = SubResource("ShaderMaterial_iu4uw")
+mesh = SubResource("BoxMesh_u24m6")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Beam" unique_id=657343642]
+shape = SubResource("BoxShape3D_1qbub")
+
+[node name="Beam2" type="StaticBody3D" parent="Props" unique_id=1440726541 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.56, 2.81, -5.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Beam2" unique_id=1101111243]
+material_override = SubResource("ShaderMaterial_16ikn")
+mesh = SubResource("BoxMesh_ytti2")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Beam2" unique_id=399170695]
+shape = SubResource("BoxShape3D_lxq2a")
+
+[node name="Beam3" type="StaticBody3D" parent="Props" unique_id=1485713944 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.81, -12.65)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Beam3" unique_id=26057332]
+material_override = SubResource("ShaderMaterial_1b8fb")
+mesh = SubResource("BoxMesh_4wv3p")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Beam3" unique_id=666087257]
+shape = SubResource("BoxShape3D_dq52e")
+
+[node name="Beam4" type="StaticBody3D" parent="Props" unique_id=798128548 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.81, 1.65)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Beam4" unique_id=909947313]
+material_override = SubResource("ShaderMaterial_m1ct5")
+mesh = SubResource("BoxMesh_xfugs")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Beam4" unique_id=1152811677]
+shape = SubResource("BoxShape3D_eh6rh")
+
+[node name="Beam5" type="StaticBody3D" parent="Props" unique_id=735638841 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.375, 2.81, -4.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Beam5" unique_id=1365066819]
+material_override = SubResource("ShaderMaterial_r3pi6")
+mesh = SubResource("BoxMesh_0a1l2")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Beam5" unique_id=318072904]
+shape = SubResource("BoxShape3D_12okm")
+
+[node name="Beam6" type="StaticBody3D" parent="Props" unique_id=1528848480 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.81, -0.94)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Beam6" unique_id=229065406]
+material_override = SubResource("ShaderMaterial_42n36")
+mesh = SubResource("BoxMesh_hkpsp")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Beam6" unique_id=572872054]
+shape = SubResource("BoxShape3D_oceto")
+
+[node name="Beam7" type="StaticBody3D" parent="Props" unique_id=91346452 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.81, -8.06)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Beam7" unique_id=1097438538]
+material_override = SubResource("ShaderMaterial_p65ev")
+mesh = SubResource("BoxMesh_v04ef")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Beam7" unique_id=1592310540]
+shape = SubResource("BoxShape3D_hpfrq")
+
+[node name="Beam8" type="StaticBody3D" parent="Props" unique_id=1540012341 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.245, 2.81, -5.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Beam8" unique_id=1050508003]
+material_override = SubResource("ShaderMaterial_rgxpa")
+mesh = SubResource("BoxMesh_543v5")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Beam8" unique_id=895717669]
+shape = SubResource("BoxShape3D_qhlwx")
+
+[node name="Beam9" type="StaticBody3D" parent="Props" unique_id=95288437 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 2.81, -1.875)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Beam9" unique_id=246955984]
+material_override = SubResource("ShaderMaterial_0tfdq")
+mesh = SubResource("BoxMesh_l8mjo")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Beam9" unique_id=1162712141]
+shape = SubResource("BoxShape3D_hby2q")
+
+[node name="Beam10" type="StaticBody3D" parent="Props" unique_id=2074597475 groups=["solid"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 2.81, -9.125)
+
+[node name="Mesh" type="MeshInstance3D" parent="Props/Beam10" unique_id=1974486475]
+material_override = SubResource("ShaderMaterial_3jrl8")
+mesh = SubResource("BoxMesh_p2fif")
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Beam10" unique_id=1772096899]
+shape = SubResource("BoxShape3D_8jvu8")
+
+[node name="Cord" type="MeshInstance3D" parent="Props" unique_id=148572399]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.585, -2.7)
+material_override = ExtResource("26_e7t1t")
+gi_mode = 2
+mesh = SubResource("CylinderMesh_54op4")
+
+[node name="Shade" type="MeshInstance3D" parent="Props" unique_id=1584770607]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3799999, -2.7)
+material_override = SubResource("ShaderMaterial_62uco")
+mesh = SubResource("CylinderMesh_h3xde")
+
+[node name="Bulb" type="MeshInstance3D" parent="Props" unique_id=1141177711]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.33, -2.7)
+material_override = SubResource("StandardMaterial3D_v1ds1")
+cast_shadow = 0
+gi_mode = 0
+mesh = SubResource("SphereMesh_paosb")
+
+[node name="Cord2" type="MeshInstance3D" parent="Props" unique_id=1511937105]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.585, -8.2)
+material_override = ExtResource("26_e7t1t")
+gi_mode = 2
+mesh = SubResource("CylinderMesh_11nn6")
+
+[node name="Shade2" type="MeshInstance3D" parent="Props" unique_id=1349723194]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3799999, -8.2)
+material_override = SubResource("ShaderMaterial_11iwx")
+mesh = SubResource("CylinderMesh_gidkp")
+
+[node name="Bulb2" type="MeshInstance3D" parent="Props" unique_id=431020980]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.33, -8.2)
+material_override = SubResource("StandardMaterial3D_c6qdr")
+cast_shadow = 0
+gi_mode = 0
+mesh = SubResource("SphereMesh_kiw2l")
+
+[node name="Cord3" type="MeshInstance3D" parent="Props" unique_id=1276590549]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 2.585, -5.5)
+material_override = ExtResource("26_e7t1t")
+gi_mode = 2
+mesh = SubResource("CylinderMesh_7hxvh")
+
+[node name="Shade3" type="MeshInstance3D" parent="Props" unique_id=2047405246]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 2.3799999, -5.5)
+material_override = SubResource("ShaderMaterial_narrn")
+mesh = SubResource("CylinderMesh_r4ni6")
+
+[node name="Bulb3" type="MeshInstance3D" parent="Props" unique_id=1177360116]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 2.33, -5.5)
+material_override = ExtResource("28_27ogr")
+cast_shadow = 0
+gi_mode = 0
+mesh = SubResource("SphereMesh_wb6sv")
+
+[node name="EndFrame" type="BreakablePanel" parent="." unique_id=1893437994]
+panel_material = 1
+rows = 24
+thickness = 0.06
+face = ExtResource("5_borw6")
+edge = ExtResource("5_borw6")
+gaps = PackedInt32Array(1, 1, 7, 12, 1, 14, 7, 9, 9, 1, 6, 12, 9, 14, 6, 9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.75, -12.575)
+
+[node name="SunFrame" type="BreakablePanel" parent="." unique_id=94848740]
+panel_material = 1
+columns = 56
+rows = 28
+thickness = 0.06
+face = ExtResource("5_borw6")
+edge = ExtResource("5_borw6")
+gaps = PackedInt32Array(1, 1, 13, 14, 1, 16, 13, 11, 15, 1, 13, 14, 15, 16, 13, 11, 29, 1, 13, 14, 29, 16, 13, 11, 43, 1, 12, 14, 43, 16, 12, 11)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6.325, 0.75, -2)
+
+[node name="Lamp" type="OmniLight3D" parent="." unique_id=524797247]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, -2.7)
+light_color = Color(1, 0.9, 0.72, 1)
+light_energy = 0.62
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 9.0
+
+[node name="Lamp2" type="OmniLight3D" parent="." unique_id=400364619]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, -8.2)
+light_color = Color(1, 0.9, 0.72, 1)
+light_energy = 0.95
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 9.0
+
+[node name="Lamp3" type="OmniLight3D" parent="." unique_id=291020076]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 2.25, -5.5)
+light_color = Color(1, 0.9, 0.72, 1)
+light_energy = 0.45
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 9.0
+
+[node name="Fill" type="OmniLight3D" parent="." unique_id=525719689]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, -0.6)
+light_color = Color(0.86, 0.95, 0.94, 1)
+light_energy = 0.16
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 7.0
+
+[node name="Fill2" type="OmniLight3D" parent="." unique_id=1366205880]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, -5.2)
+light_color = Color(0.86, 0.95, 0.94, 1)
+light_energy = 0.16
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 7.0
+
+[node name="Fill3" type="OmniLight3D" parent="." unique_id=2031382306]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, -10.4)
+light_color = Color(0.86, 0.95, 0.94, 1)
+light_energy = 0.16
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 7.0
+
+[node name="FillSunny" type="OmniLight3D" parent="." unique_id=77831061]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.3, -5.5)
+light_color = Color(0.88, 0.95, 0.98, 1)
+light_energy = 0.5
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 7.0
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=2053990995]
+transform = Transform3D(0.38723248, 0.17731114, -0.9047717, 0, 0.98133326, 0.19231516, 0.9219821, -0.07447068, 0.3800041, 0, 0, 0)
+light_color = Color(1, 0.925, 0.75, 1)
+light_energy = 6.0
+light_angular_distance = 0.6
+shadow_enabled = true
+
+[node name="Sky" type="WorldEnvironment" parent="." unique_id=1164390535]
+environment = SubResource("Environment_1ar0g")
+
+[node name="WindowGlowEnd" type="Marker3D" parent="." unique_id=1904644044]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -12.1)
+metadata/color = Color(0.93, 0.97, 1, 1)
+metadata/energy = 0.55
+
+[node name="WindowGlowSunny" type="Marker3D" parent="." unique_id=1353392171]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.75, 1.6, -3.75)
+metadata/color = Color(1, 0.95, 0.86, 1)
+metadata/energy = 0.9
+
+[node name="Shine" type="ReflectionProbe" parent="." unique_id=304659541]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -5.5)
+size = Vector3(3.2, 3.2, 14.2)
+origin_offset = Vector3(0, 0, -2)
+box_projection = true
+ambient_mode = 0
+
+[node name="ShineSunny" type="ReflectionProbe" parent="." unique_id=187059903]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.2, -4.5)
+size = Vector3(4.6, 3.2, 7.2)
+box_projection = true
+ambient_mode = 0
+
+[node name="ShineDim" type="ReflectionProbe" parent="." unique_id=1378960319]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 1.2, -5.5)
+size = Vector3(3.6, 3.2, 7.2)
+box_projection = true
+ambient_mode = 0
+
+[node name="Probe64" type="LightmapProbe" parent="." unique_id=1910031075]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45833334, -11.8)
+
+[node name="Probe65" type="LightmapProbe" parent="." unique_id=1735344626]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45833334, -10.4)
+
+[node name="Probe66" type="LightmapProbe" parent="." unique_id=215582553]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45833334, -9)
+
+[node name="Probe67" type="LightmapProbe" parent="." unique_id=2088043488]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45833334, -7.6)
+
+[node name="Probe68" type="LightmapProbe" parent="." unique_id=1266620556]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45833334, -6.2)
+
+[node name="Probe69" type="LightmapProbe" parent="." unique_id=1661280321]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45833334, -4.8)
+
+[node name="Probe70" type="LightmapProbe" parent="." unique_id=1677020089]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45833334, -3.3999996)
+
+[node name="Probe71" type="LightmapProbe" parent="." unique_id=1301973632]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45833334, -2)
+
+[node name="Probe72" type="LightmapProbe" parent="." unique_id=1200943094]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45833334, -0.6000004)
+
+[node name="Probe73" type="LightmapProbe" parent="." unique_id=1677452694]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45833334, 0.8000002)
+
+[node name="Probe74" type="LightmapProbe" parent="." unique_id=1936991269]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 1.375, -11.8)
+
+[node name="Probe75" type="LightmapProbe" parent="." unique_id=1384714857]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 1.375, -10.4)
+
+[node name="Probe76" type="LightmapProbe" parent="." unique_id=680960264]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 1.375, -9)
+
+[node name="Probe77" type="LightmapProbe" parent="." unique_id=235352114]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 1.375, -7.6)
+
+[node name="Probe78" type="LightmapProbe" parent="." unique_id=360036408]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 1.375, -6.2)
+
+[node name="Probe79" type="LightmapProbe" parent="." unique_id=1984317188]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 1.375, -4.8)
+
+[node name="Probe80" type="LightmapProbe" parent="." unique_id=20397927]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 1.375, -3.3999996)
+
+[node name="Probe81" type="LightmapProbe" parent="." unique_id=1623951029]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 1.375, -2)
+
+[node name="Probe82" type="LightmapProbe" parent="." unique_id=1063073913]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 1.375, -0.6000004)
+
+[node name="Probe83" type="LightmapProbe" parent="." unique_id=1026472084]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 1.375, 0.8000002)
+
+[node name="Probe84" type="LightmapProbe" parent="." unique_id=1298707110]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 2.2916667, -11.8)
+
+[node name="Probe85" type="LightmapProbe" parent="." unique_id=1679741766]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 2.2916667, -10.4)
+
+[node name="Probe86" type="LightmapProbe" parent="." unique_id=832724800]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 2.2916667, -9)
+
+[node name="Probe87" type="LightmapProbe" parent="." unique_id=791285967]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 2.2916667, -7.6)
+
+[node name="Probe88" type="LightmapProbe" parent="." unique_id=2057763867]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 2.2916667, -6.2)
+
+[node name="Probe89" type="LightmapProbe" parent="." unique_id=1289826977]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 2.2916667, -4.8)
+
+[node name="Probe90" type="LightmapProbe" parent="." unique_id=725428616]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 2.2916667, -3.3999996)
+
+[node name="Probe91" type="LightmapProbe" parent="." unique_id=2006749039]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 2.2916667, -2)
+
+[node name="Probe92" type="LightmapProbe" parent="." unique_id=1528173819]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 2.2916667, -0.6000004)
+
+[node name="Probe93" type="LightmapProbe" parent="." unique_id=759938243]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 2.2916667, 0.8000002)
+
+[node name="Probe94" type="LightmapProbe" parent="." unique_id=459755524]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45833334, -11.8)
+
+[node name="Probe95" type="LightmapProbe" parent="." unique_id=1399356732]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45833334, -10.4)
+
+[node name="Probe96" type="LightmapProbe" parent="." unique_id=1484249955]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45833334, -9)
+
+[node name="Probe97" type="LightmapProbe" parent="." unique_id=894791238]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45833334, -7.6)
+
+[node name="Probe98" type="LightmapProbe" parent="." unique_id=1629855474]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45833334, -6.2)
+
+[node name="Probe99" type="LightmapProbe" parent="." unique_id=482406238]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45833334, -4.8)
+
+[node name="Probe100" type="LightmapProbe" parent="." unique_id=844768578]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45833334, -3.3999996)
+
+[node name="Probe101" type="LightmapProbe" parent="." unique_id=1232711233]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45833334, -2)
+
+[node name="Probe102" type="LightmapProbe" parent="." unique_id=1290610907]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45833334, -0.6000004)
+
+[node name="Probe103" type="LightmapProbe" parent="." unique_id=1987761144]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45833334, 0.8000002)
+
+[node name="Probe104" type="LightmapProbe" parent="." unique_id=742883469]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.375, -11.8)
+
+[node name="Probe105" type="LightmapProbe" parent="." unique_id=876619243]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.375, -10.4)
+
+[node name="Probe106" type="LightmapProbe" parent="." unique_id=1998425290]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.375, -9)
+
+[node name="Probe107" type="LightmapProbe" parent="." unique_id=444941758]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.375, -7.6)
+
+[node name="Probe108" type="LightmapProbe" parent="." unique_id=886287131]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.375, -6.2)
+
+[node name="Probe109" type="LightmapProbe" parent="." unique_id=1735096635]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.375, -4.8)
+
+[node name="Probe110" type="LightmapProbe" parent="." unique_id=1674990542]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.375, -3.3999996)
+
+[node name="Probe111" type="LightmapProbe" parent="." unique_id=161065128]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.375, -2)
+
+[node name="Probe112" type="LightmapProbe" parent="." unique_id=1769108558]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.375, -0.6000004)
+
+[node name="Probe113" type="LightmapProbe" parent="." unique_id=1264265593]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.375, 0.8000002)
+
+[node name="Probe114" type="LightmapProbe" parent="." unique_id=639934293]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 2.2916667, -11.8)
+
+[node name="Probe115" type="LightmapProbe" parent="." unique_id=1300561669]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 2.2916667, -10.4)
+
+[node name="Probe116" type="LightmapProbe" parent="." unique_id=1414945422]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 2.2916667, -9)
+
+[node name="Probe117" type="LightmapProbe" parent="." unique_id=2026279524]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 2.2916667, -7.6)
+
+[node name="Probe118" type="LightmapProbe" parent="." unique_id=1657772544]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 2.2916667, -6.2)
+
+[node name="Probe119" type="LightmapProbe" parent="." unique_id=19374136]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 2.2916667, -4.8)
+
+[node name="Probe120" type="LightmapProbe" parent="." unique_id=1138358427]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 2.2916667, -3.3999996)
+
+[node name="Probe121" type="LightmapProbe" parent="." unique_id=993464961]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 2.2916667, -2)
+
+[node name="Probe122" type="LightmapProbe" parent="." unique_id=608496431]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 2.2916667, -0.6000004)
+
+[node name="Probe123" type="LightmapProbe" parent="." unique_id=819383063]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 2.2916667, 0.8000002)
+
+[node name="Probe124" type="LightmapProbe" parent="." unique_id=1618167711]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.45833334, -11.8)
+
+[node name="Probe125" type="LightmapProbe" parent="." unique_id=54625008]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.45833334, -10.4)
+
+[node name="Probe126" type="LightmapProbe" parent="." unique_id=2027616429]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.45833334, -9)
+
+[node name="Probe127" type="LightmapProbe" parent="." unique_id=1354878124]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.45833334, -7.6)
+
+[node name="Probe128" type="LightmapProbe" parent="." unique_id=140748605]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.45833334, -6.2)
+
+[node name="Probe129" type="LightmapProbe" parent="." unique_id=924103228]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.45833334, -4.8)
+
+[node name="Probe130" type="LightmapProbe" parent="." unique_id=934602829]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.45833334, -3.3999996)
+
+[node name="Probe131" type="LightmapProbe" parent="." unique_id=1973553478]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.45833334, -2)
+
+[node name="Probe132" type="LightmapProbe" parent="." unique_id=2001099364]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.45833334, -0.6000004)
+
+[node name="Probe133" type="LightmapProbe" parent="." unique_id=1418096381]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.45833334, 0.8000002)
+
+[node name="Probe134" type="LightmapProbe" parent="." unique_id=2081260295]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 1.375, -11.8)
+
+[node name="Probe135" type="LightmapProbe" parent="." unique_id=1522150695]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 1.375, -10.4)
+
+[node name="Probe136" type="LightmapProbe" parent="." unique_id=2064616030]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 1.375, -9)
+
+[node name="Probe137" type="LightmapProbe" parent="." unique_id=1918663679]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 1.375, -7.6)
+
+[node name="Probe138" type="LightmapProbe" parent="." unique_id=1745862594]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 1.375, -6.2)
+
+[node name="Probe139" type="LightmapProbe" parent="." unique_id=1042147794]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 1.375, -4.8)
+
+[node name="Probe140" type="LightmapProbe" parent="." unique_id=625266514]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 1.375, -3.3999996)
+
+[node name="Probe141" type="LightmapProbe" parent="." unique_id=2090305628]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 1.375, -2)
+
+[node name="Probe142" type="LightmapProbe" parent="." unique_id=989771933]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 1.375, -0.6000004)
+
+[node name="Probe143" type="LightmapProbe" parent="." unique_id=1963849533]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 1.375, 0.8000002)
+
+[node name="Probe144" type="LightmapProbe" parent="." unique_id=2136688402]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.2916667, -11.8)
+
+[node name="Probe145" type="LightmapProbe" parent="." unique_id=1531569332]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.2916667, -10.4)
+
+[node name="Probe146" type="LightmapProbe" parent="." unique_id=935085626]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.2916667, -9)
+
+[node name="Probe147" type="LightmapProbe" parent="." unique_id=1137124206]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.2916667, -7.6)
+
+[node name="Probe148" type="LightmapProbe" parent="." unique_id=477327]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.2916667, -6.2)
+
+[node name="Probe149" type="LightmapProbe" parent="." unique_id=31936026]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.2916667, -4.8)
+
+[node name="Probe150" type="LightmapProbe" parent="." unique_id=1739041144]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.2916667, -3.3999996)
+
+[node name="Probe151" type="LightmapProbe" parent="." unique_id=1815986164]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.2916667, -2)
+
+[node name="Probe152" type="LightmapProbe" parent="." unique_id=1985005626]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.2916667, -0.6000004)
+
+[node name="Probe153" type="LightmapProbe" parent="." unique_id=997078012]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.2916667, 0.8000002)
+
+[node name="Probe154" type="LightmapProbe" parent="." unique_id=1485175676]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.45833334, -11.8)
+
+[node name="Probe155" type="LightmapProbe" parent="." unique_id=959348632]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.45833334, -10.4)
+
+[node name="Probe156" type="LightmapProbe" parent="." unique_id=2038952577]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.45833334, -9)
+
+[node name="Probe157" type="LightmapProbe" parent="." unique_id=393551019]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.45833334, -7.6)
+
+[node name="Probe158" type="LightmapProbe" parent="." unique_id=383981200]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.45833334, -6.2)
+
+[node name="Probe159" type="LightmapProbe" parent="." unique_id=1608481626]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.45833334, -4.8)
+
+[node name="Probe160" type="LightmapProbe" parent="." unique_id=1370967712]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.45833334, -3.3999996)
+
+[node name="Probe161" type="LightmapProbe" parent="." unique_id=2057430314]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.45833334, -2)
+
+[node name="Probe162" type="LightmapProbe" parent="." unique_id=135853228]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.45833334, -0.6000004)
+
+[node name="Probe163" type="LightmapProbe" parent="." unique_id=1441093858]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.45833334, 0.8000002)
+
+[node name="Probe164" type="LightmapProbe" parent="." unique_id=183791950]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.375, -11.8)
+
+[node name="Probe165" type="LightmapProbe" parent="." unique_id=2036774280]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.375, -10.4)
+
+[node name="Probe166" type="LightmapProbe" parent="." unique_id=946970372]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.375, -9)
+
+[node name="Probe167" type="LightmapProbe" parent="." unique_id=624757957]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.375, -7.6)
+
+[node name="Probe168" type="LightmapProbe" parent="." unique_id=390389982]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.375, -6.2)
+
+[node name="Probe169" type="LightmapProbe" parent="." unique_id=1989773356]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.375, -4.8)
+
+[node name="Probe170" type="LightmapProbe" parent="." unique_id=149286351]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.375, -3.3999996)
+
+[node name="Probe171" type="LightmapProbe" parent="." unique_id=1159179151]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.375, -2)
+
+[node name="Probe172" type="LightmapProbe" parent="." unique_id=1336132808]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.375, -0.6000004)
+
+[node name="Probe173" type="LightmapProbe" parent="." unique_id=1585879488]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.375, 0.8000002)
+
+[node name="Probe174" type="LightmapProbe" parent="." unique_id=536012902]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.2916667, -11.8)
+
+[node name="Probe175" type="LightmapProbe" parent="." unique_id=58298006]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.2916667, -10.4)
+
+[node name="Probe176" type="LightmapProbe" parent="." unique_id=454565361]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.2916667, -9)
+
+[node name="Probe177" type="LightmapProbe" parent="." unique_id=878861061]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.2916667, -7.6)
+
+[node name="Probe178" type="LightmapProbe" parent="." unique_id=483951972]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.2916667, -6.2)
+
+[node name="Probe179" type="LightmapProbe" parent="." unique_id=1103130737]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.2916667, -4.8)
+
+[node name="Probe180" type="LightmapProbe" parent="." unique_id=1244161314]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.2916667, -3.3999996)
+
+[node name="Probe181" type="LightmapProbe" parent="." unique_id=946135937]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.2916667, -2)
+
+[node name="Probe182" type="LightmapProbe" parent="." unique_id=1187463904]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.2916667, -0.6000004)
+
+[node name="Probe183" type="LightmapProbe" parent="." unique_id=228548116]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.2916667, 0.8000002)
+
+[node name="Probe184" type="LightmapProbe" parent="." unique_id=2036472006]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.45833334, -11.8)
+
+[node name="Probe185" type="LightmapProbe" parent="." unique_id=1168753012]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.45833334, -10.4)
+
+[node name="Probe186" type="LightmapProbe" parent="." unique_id=1844814832]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.45833334, -9)
+
+[node name="Probe187" type="LightmapProbe" parent="." unique_id=503790511]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.45833334, -7.6)
+
+[node name="Probe188" type="LightmapProbe" parent="." unique_id=1244072097]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.45833334, -6.2)
+
+[node name="Probe189" type="LightmapProbe" parent="." unique_id=1955989521]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.45833334, -4.8)
+
+[node name="Probe190" type="LightmapProbe" parent="." unique_id=843726156]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.45833334, -3.3999996)
+
+[node name="Probe191" type="LightmapProbe" parent="." unique_id=551883561]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.45833334, -2)
+
+[node name="Probe192" type="LightmapProbe" parent="." unique_id=1946621125]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.45833334, -0.6000004)
+
+[node name="Probe193" type="LightmapProbe" parent="." unique_id=716182030]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.45833334, 0.8000002)
+
+[node name="Probe194" type="LightmapProbe" parent="." unique_id=925148151]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.375, -11.8)
+
+[node name="Probe195" type="LightmapProbe" parent="." unique_id=931237113]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.375, -10.4)
+
+[node name="Probe196" type="LightmapProbe" parent="." unique_id=188149750]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.375, -9)
+
+[node name="Probe197" type="LightmapProbe" parent="." unique_id=1523479235]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.375, -7.6)
+
+[node name="Probe198" type="LightmapProbe" parent="." unique_id=1199334838]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.375, -6.2)
+
+[node name="Probe199" type="LightmapProbe" parent="." unique_id=467954426]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.375, -4.8)
+
+[node name="Probe200" type="LightmapProbe" parent="." unique_id=431758461]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.375, -3.3999996)
+
+[node name="Probe201" type="LightmapProbe" parent="." unique_id=1576906444]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.375, -2)
+
+[node name="Probe202" type="LightmapProbe" parent="." unique_id=262645009]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.375, -0.6000004)
+
+[node name="Probe203" type="LightmapProbe" parent="." unique_id=840137626]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.375, 0.8000002)
+
+[node name="Probe204" type="LightmapProbe" parent="." unique_id=86711703]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.2916667, -11.8)
+
+[node name="Probe205" type="LightmapProbe" parent="." unique_id=208882496]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.2916667, -10.4)
+
+[node name="Probe206" type="LightmapProbe" parent="." unique_id=644344250]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.2916667, -9)
+
+[node name="Probe207" type="LightmapProbe" parent="." unique_id=1475165390]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.2916667, -7.6)
+
+[node name="Probe208" type="LightmapProbe" parent="." unique_id=1648944154]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.2916667, -6.2)
+
+[node name="Probe209" type="LightmapProbe" parent="." unique_id=60559879]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.2916667, -4.8)
+
+[node name="Probe210" type="LightmapProbe" parent="." unique_id=420869782]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.2916667, -3.3999996)
+
+[node name="Probe211" type="LightmapProbe" parent="." unique_id=1720620781]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.2916667, -2)
+
+[node name="Probe212" type="LightmapProbe" parent="." unique_id=1307131872]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.2916667, -0.6000004)
+
+[node name="Probe213" type="LightmapProbe" parent="." unique_id=1453669159]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.2916667, 0.8000002)
+
+[node name="Probe214" type="LightmapProbe" parent="." unique_id=1437709821]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 0.45833334, -11.8)
+
+[node name="Probe215" type="LightmapProbe" parent="." unique_id=1305526425]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 0.45833334, -10.4)
+
+[node name="Probe216" type="LightmapProbe" parent="." unique_id=996098998]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 0.45833334, -9)
+
+[node name="Probe217" type="LightmapProbe" parent="." unique_id=756414182]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 0.45833334, -7.6)
+
+[node name="Probe218" type="LightmapProbe" parent="." unique_id=1391279684]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 0.45833334, -6.2)
+
+[node name="Probe219" type="LightmapProbe" parent="." unique_id=1365698984]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 0.45833334, -4.8)
+
+[node name="Probe220" type="LightmapProbe" parent="." unique_id=489019544]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 0.45833334, -3.3999996)
+
+[node name="Probe221" type="LightmapProbe" parent="." unique_id=1551164558]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 0.45833334, -2)
+
+[node name="Probe222" type="LightmapProbe" parent="." unique_id=1627310802]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 0.45833334, -0.6000004)
+
+[node name="Probe223" type="LightmapProbe" parent="." unique_id=2067277200]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 0.45833334, 0.8000002)
+
+[node name="Probe224" type="LightmapProbe" parent="." unique_id=1267757854]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 1.375, -11.8)
+
+[node name="Probe225" type="LightmapProbe" parent="." unique_id=538464077]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 1.375, -10.4)
+
+[node name="Probe226" type="LightmapProbe" parent="." unique_id=1575682093]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 1.375, -9)
+
+[node name="Probe227" type="LightmapProbe" parent="." unique_id=1070903093]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 1.375, -7.6)
+
+[node name="Probe228" type="LightmapProbe" parent="." unique_id=134004878]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 1.375, -6.2)
+
+[node name="Probe229" type="LightmapProbe" parent="." unique_id=1364747448]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 1.375, -4.8)
+
+[node name="Probe230" type="LightmapProbe" parent="." unique_id=1193336996]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 1.375, -3.3999996)
+
+[node name="Probe231" type="LightmapProbe" parent="." unique_id=59404818]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 1.375, -2)
+
+[node name="Probe232" type="LightmapProbe" parent="." unique_id=1791138696]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 1.375, -0.6000004)
+
+[node name="Probe233" type="LightmapProbe" parent="." unique_id=1879209164]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 1.375, 0.8000002)
+
+[node name="Probe234" type="LightmapProbe" parent="." unique_id=194716101]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 2.2916667, -11.8)
+
+[node name="Probe235" type="LightmapProbe" parent="." unique_id=897471478]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 2.2916667, -10.4)
+
+[node name="Probe236" type="LightmapProbe" parent="." unique_id=1796539861]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 2.2916667, -9)
+
+[node name="Probe237" type="LightmapProbe" parent="." unique_id=953944200]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 2.2916667, -7.6)
+
+[node name="Probe238" type="LightmapProbe" parent="." unique_id=51578235]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 2.2916667, -6.2)
+
+[node name="Probe239" type="LightmapProbe" parent="." unique_id=859389549]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 2.2916667, -4.8)
+
+[node name="Probe240" type="LightmapProbe" parent="." unique_id=1910838142]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 2.2916667, -3.3999996)
+
+[node name="Probe241" type="LightmapProbe" parent="." unique_id=1887009188]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 2.2916667, -2)
+
+[node name="Probe242" type="LightmapProbe" parent="." unique_id=1113428512]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 2.2916667, -0.6000004)
+
+[node name="Probe243" type="LightmapProbe" parent="." unique_id=2117448133]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2033334, 2.2916667, 0.8000002)
+
+[node name="Probe244" type="LightmapProbe" parent="." unique_id=1980434210]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 0.45833334, -11.8)
+
+[node name="Probe245" type="LightmapProbe" parent="." unique_id=1604525474]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 0.45833334, -10.4)
+
+[node name="Probe246" type="LightmapProbe" parent="." unique_id=1568770439]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 0.45833334, -9)
+
+[node name="Probe247" type="LightmapProbe" parent="." unique_id=456853399]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 0.45833334, -7.6)
+
+[node name="Probe248" type="LightmapProbe" parent="." unique_id=236475706]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 0.45833334, -6.2)
+
+[node name="Probe249" type="LightmapProbe" parent="." unique_id=376832689]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 0.45833334, -4.8)
+
+[node name="Probe250" type="LightmapProbe" parent="." unique_id=1099456579]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 0.45833334, -3.3999996)
+
+[node name="Probe251" type="LightmapProbe" parent="." unique_id=1646071999]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 0.45833334, -2)
+
+[node name="Probe252" type="LightmapProbe" parent="." unique_id=1990506453]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 0.45833334, -0.6000004)
+
+[node name="Probe253" type="LightmapProbe" parent="." unique_id=960395098]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 0.45833334, 0.8000002)
+
+[node name="Probe254" type="LightmapProbe" parent="." unique_id=586466549]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 1.375, -11.8)
+
+[node name="Probe255" type="LightmapProbe" parent="." unique_id=448462140]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 1.375, -10.4)
+
+[node name="Probe256" type="LightmapProbe" parent="." unique_id=805830558]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 1.375, -9)
+
+[node name="Probe257" type="LightmapProbe" parent="." unique_id=1602731370]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 1.375, -7.6)
+
+[node name="Probe258" type="LightmapProbe" parent="." unique_id=86767001]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 1.375, -6.2)
+
+[node name="Probe259" type="LightmapProbe" parent="." unique_id=1347628392]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 1.375, -4.8)
+
+[node name="Probe260" type="LightmapProbe" parent="." unique_id=650064273]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 1.375, -3.3999996)
+
+[node name="Probe261" type="LightmapProbe" parent="." unique_id=1149662606]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 1.375, -2)
+
+[node name="Probe262" type="LightmapProbe" parent="." unique_id=406828674]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 1.375, -0.6000004)
+
+[node name="Probe263" type="LightmapProbe" parent="." unique_id=943484730]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 1.375, 0.8000002)
+
+[node name="Probe264" type="LightmapProbe" parent="." unique_id=240200088]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 2.2916667, -11.8)
+
+[node name="Probe265" type="LightmapProbe" parent="." unique_id=782255256]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 2.2916667, -10.4)
+
+[node name="Probe266" type="LightmapProbe" parent="." unique_id=152638177]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 2.2916667, -9)
+
+[node name="Probe267" type="LightmapProbe" parent="." unique_id=1208805955]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 2.2916667, -7.6)
+
+[node name="Probe268" type="LightmapProbe" parent="." unique_id=899730521]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 2.2916667, -6.2)
+
+[node name="Probe269" type="LightmapProbe" parent="." unique_id=1495007995]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 2.2916667, -4.8)
+
+[node name="Probe270" type="LightmapProbe" parent="." unique_id=2075572892]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 2.2916667, -3.3999996)
+
+[node name="Probe271" type="LightmapProbe" parent="." unique_id=748435183]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 2.2916667, -2)
+
+[node name="Probe272" type="LightmapProbe" parent="." unique_id=625725783]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 2.2916667, -0.6000004)
+
+[node name="Probe273" type="LightmapProbe" parent="." unique_id=1128552561]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.37, 2.2916667, 0.8000002)
+
+[node name="Probe274" type="LightmapProbe" parent="." unique_id=917214805]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 0.45833334, -11.8)
+
+[node name="Probe275" type="LightmapProbe" parent="." unique_id=2050507705]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 0.45833334, -10.4)
+
+[node name="Probe276" type="LightmapProbe" parent="." unique_id=1214067066]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 0.45833334, -9)
+
+[node name="Probe277" type="LightmapProbe" parent="." unique_id=1018793038]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 0.45833334, -7.6)
+
+[node name="Probe278" type="LightmapProbe" parent="." unique_id=1351829434]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 0.45833334, -6.2)
+
+[node name="Probe279" type="LightmapProbe" parent="." unique_id=1735297766]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 0.45833334, -4.8)
+
+[node name="Probe280" type="LightmapProbe" parent="." unique_id=1027404762]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 0.45833334, -3.3999996)
+
+[node name="Probe281" type="LightmapProbe" parent="." unique_id=1216318255]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 0.45833334, -2)
+
+[node name="Probe282" type="LightmapProbe" parent="." unique_id=725086235]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 0.45833334, -0.6000004)
+
+[node name="Probe283" type="LightmapProbe" parent="." unique_id=1793200150]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 0.45833334, 0.8000002)
+
+[node name="Probe284" type="LightmapProbe" parent="." unique_id=149629327]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 1.375, -11.8)
+
+[node name="Probe285" type="LightmapProbe" parent="." unique_id=757118976]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 1.375, -10.4)
+
+[node name="Probe286" type="LightmapProbe" parent="." unique_id=537281393]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 1.375, -9)
+
+[node name="Probe287" type="LightmapProbe" parent="." unique_id=1842293467]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 1.375, -7.6)
+
+[node name="Probe288" type="LightmapProbe" parent="." unique_id=1614729218]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 1.375, -6.2)
+
+[node name="Probe289" type="LightmapProbe" parent="." unique_id=2011139637]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 1.375, -4.8)
+
+[node name="Probe290" type="LightmapProbe" parent="." unique_id=356735822]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 1.375, -3.3999996)
+
+[node name="Probe291" type="LightmapProbe" parent="." unique_id=1343569986]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 1.375, -2)
+
+[node name="Probe292" type="LightmapProbe" parent="." unique_id=877142423]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 1.375, -0.6000004)
+
+[node name="Probe293" type="LightmapProbe" parent="." unique_id=1187419212]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 1.375, 0.8000002)
+
+[node name="Probe294" type="LightmapProbe" parent="." unique_id=712042367]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 2.2916667, -11.8)
+
+[node name="Probe295" type="LightmapProbe" parent="." unique_id=1016249825]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 2.2916667, -10.4)
+
+[node name="Probe296" type="LightmapProbe" parent="." unique_id=2056261387]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 2.2916667, -9)
+
+[node name="Probe297" type="LightmapProbe" parent="." unique_id=556947318]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 2.2916667, -7.6)
+
+[node name="Probe298" type="LightmapProbe" parent="." unique_id=2030492672]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 2.2916667, -6.2)
+
+[node name="Probe299" type="LightmapProbe" parent="." unique_id=567670211]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 2.2916667, -4.8)
+
+[node name="Probe300" type="LightmapProbe" parent="." unique_id=1214798040]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 2.2916667, -3.3999996)
+
+[node name="Probe301" type="LightmapProbe" parent="." unique_id=1511702782]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 2.2916667, -2)
+
+[node name="Probe302" type="LightmapProbe" parent="." unique_id=1744000638]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 2.2916667, -0.6000004)
+
+[node name="Probe303" type="LightmapProbe" parent="." unique_id=13593067]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.536667, 2.2916667, 0.8000002)
+
+[node name="LightmapGI" type="LightmapGI" parent="." unique_id=261399350]
+quality = 2
+bounces = 4
+bounce_indirect_energy = 1.4
+directional = true
+environment_mode = 3
+environment_custom_color = Color(0.86, 0.93, 1, 1)
+environment_custom_energy = 1.9
+light_data = ExtResource("30_72261")
+script = ExtResource("31_lgvnx")
+
+[node name="MovingLights" type="Node3D" parent="." unique_id=630933170]
+script = ExtResource("32_4txpb")
+
+[node name="HoleLights" type="Node3D" parent="." unique_id=187254369]
+script = ExtResource("33_csdr0")

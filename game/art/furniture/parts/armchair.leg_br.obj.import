@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bc85avalrrkju"
+path="res://.godot/imported/armchair.leg_br.obj-1961811ed3d45509960247bef9ecf9dc.mesh"
+
+[deps]
+
+files=["res://.godot/imported/armchair.leg_br.obj-1961811ed3d45509960247bef9ecf9dc.mesh"]
+
+source_file="res://art/furniture/parts/armchair.leg_br.obj"
+dest_files=["res://.godot/imported/armchair.leg_br.obj-1961811ed3d45509960247bef9ecf9dc.mesh", "res://.godot/imported/armchair.leg_br.obj-1961811ed3d45509960247bef9ecf9dc.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

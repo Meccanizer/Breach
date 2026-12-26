@@ -1,0 +1,36 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/pixel_lit_two_faces.gdshader" id="1_rv370"]
+[ext_resource type="Texture2D" path="res://art/textures/facade_n.png" id="2_t3s18"]
+[ext_resource type="Texture2D" path="res://art/textures/facade.png" id="3_ooo5s"]
+[ext_resource type="Texture2D" path="res://art/textures/wallpaper_n.png" id="4_brl64"]
+[ext_resource type="Texture2D" path="res://art/textures/bricks_n.png" id="5_tn8lq"]
+[ext_resource type="Texture2D" path="res://art/textures/bricks.png" id="6_4m0jb"]
+[ext_resource type="Texture2D" path="res://art/textures/wallpaper.png" id="7_qk1r8"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_rv370")
+shader_parameter/picture = ExtResource("7_qk1r8")
+shader_parameter/bumps = ExtResource("4_brl64")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.25, 0.35714287)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.85
+shader_parameter/shine = 0.25
+shader_parameter/metal = null
+shader_parameter/back_picture = ExtResource("3_ooo5s")
+shader_parameter/back_bumps = ExtResource("2_t3s18")
+shader_parameter/back_bump_strength = 1.0
+shader_parameter/back_repeat_per_meter = Vector2(0.16666667, 0.32786885)
+shader_parameter/back_tint = Color(0.74, 0.75, 0.77, 1)
+shader_parameter/back_roughness = 0.9
+shader_parameter/back_shine = 0.15
+shader_parameter/has_core = true
+shader_parameter/core_picture = ExtResource("6_4m0jb")
+shader_parameter/core_bumps = ExtResource("5_tn8lq")
+shader_parameter/core_repeat_per_meter = Vector2(1, 2.399808)
+shader_parameter/core_tint = Color(1, 1, 1, 1)
+shader_parameter/torn_color = Color(0.7, 0.66, 0.57, 1)
+shader_parameter/torn_width = null
+shader_parameter/use_baked = null

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dqxq41qwo6trr"
+path="res://.godot/imported/cardboard_box.flap_f.obj-58923e8f67a2d8f7152c49a350a4b59b.mesh"
+
+[deps]
+
+files=["res://.godot/imported/cardboard_box.flap_f.obj-58923e8f67a2d8f7152c49a350a4b59b.mesh"]
+
+source_file="res://art/furniture/parts/cardboard_box.flap_f.obj"
+dest_files=["res://.godot/imported/cardboard_box.flap_f.obj-58923e8f67a2d8f7152c49a350a4b59b.mesh", "res://.godot/imported/cardboard_box.flap_f.obj-58923e8f67a2d8f7152c49a350a4b59b.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

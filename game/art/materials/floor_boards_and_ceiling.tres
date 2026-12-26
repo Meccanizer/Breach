@@ -1,0 +1,32 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/pixel_lit_two_faces.gdshader" id="1_cjeyg"]
+[ext_resource type="Texture2D" path="res://art/textures/ceiling_n.png" id="2_ldlcy"]
+[ext_resource type="Texture2D" path="res://art/textures/ceiling.png" id="3_qxkot"]
+[ext_resource type="Texture2D" path="res://art/textures/floor_boards_n.png" id="4_o2eai"]
+[ext_resource type="Texture2D" path="res://art/textures/floor_boards.png" id="5_guno0"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_cjeyg")
+shader_parameter/picture = ExtResource("5_guno0")
+shader_parameter/bumps = ExtResource("4_o2eai")
+shader_parameter/bump_strength = 1.0
+shader_parameter/repeat_per_meter = Vector2(0.25, 0.5)
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.45
+shader_parameter/shine = 0.4
+shader_parameter/metal = null
+shader_parameter/back_picture = ExtResource("3_qxkot")
+shader_parameter/back_bumps = ExtResource("2_ldlcy")
+shader_parameter/back_bump_strength = 1.0
+shader_parameter/back_repeat_per_meter = Vector2(0.25, 0.25)
+shader_parameter/back_tint = Color(1, 1, 1, 1)
+shader_parameter/back_roughness = 0.85
+shader_parameter/back_shine = 0.25
+shader_parameter/has_core = null
+shader_parameter/core_repeat_per_meter = null
+shader_parameter/core_tint = null
+shader_parameter/torn_color = null
+shader_parameter/torn_width = null
+shader_parameter/use_baked = null
