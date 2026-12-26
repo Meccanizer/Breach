@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://d28iw4aoonpwu"
+path="res://.godot/imported/delivery_van.windscreen.obj-fe46ae892617ee470416e96c053f3d6f.mesh"
+
+[deps]
+
+files=["res://.godot/imported/delivery_van.windscreen.obj-fe46ae892617ee470416e96c053f3d6f.mesh"]
+
+source_file="res://art/house/parts/delivery_van.windscreen.obj"
+dest_files=["res://.godot/imported/delivery_van.windscreen.obj-fe46ae892617ee470416e96c053f3d6f.mesh", "res://.godot/imported/delivery_van.windscreen.obj-fe46ae892617ee470416e96c053f3d6f.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

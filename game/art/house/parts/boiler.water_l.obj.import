@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://jqck0v677sld"
+path="res://.godot/imported/boiler.water_l.obj-2678763ffe2b0c572d0df1c5fd6d28ac.mesh"
+
+[deps]
+
+files=["res://.godot/imported/boiler.water_l.obj-2678763ffe2b0c572d0df1c5fd6d28ac.mesh"]
+
+source_file="res://art/house/parts/boiler.water_l.obj"
+dest_files=["res://.godot/imported/boiler.water_l.obj-2678763ffe2b0c572d0df1c5fd6d28ac.mesh", "res://.godot/imported/boiler.water_l.obj-2678763ffe2b0c572d0df1c5fd6d28ac.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://d4l0hoith8lmf"
+path="res://.godot/imported/rain_barrels.barrel_1.obj-284e82e6b8b71ac5883d3fb6ea6173ab.mesh"
+
+[deps]
+
+files=["res://.godot/imported/rain_barrels.barrel_1.obj-284e82e6b8b71ac5883d3fb6ea6173ab.mesh"]
+
+source_file="res://art/house/parts/rain_barrels.barrel_1.obj"
+dest_files=["res://.godot/imported/rain_barrels.barrel_1.obj-284e82e6b8b71ac5883d3fb6ea6173ab.mesh", "res://.godot/imported/rain_barrels.barrel_1.obj-284e82e6b8b71ac5883d3fb6ea6173ab.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

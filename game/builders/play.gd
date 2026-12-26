@@ -1,7 +1,7 @@
 extends RefCounted
-## The scene the game starts with: the apartment block, a player with a rifle, and everything that shows what happens.
+## The scene the game starts with: the break-in house, a player with a rifle, and everything that shows what happens.
 
-var map := "res://scenes/apartments.tscn"
+var map := "res://scenes/break_in.tscn"
 var spawn := "Yard" ## a marker under Spawns; without one the player starts at the origin
 
 

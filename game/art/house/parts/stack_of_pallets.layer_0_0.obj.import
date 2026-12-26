@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://ca0k0syw1f73t"
+path="res://.godot/imported/stack_of_pallets.layer_0_0.obj-b538ffa5565480b586c97a5d4f639e5c.mesh"
+
+[deps]
+
+files=["res://.godot/imported/stack_of_pallets.layer_0_0.obj-b538ffa5565480b586c97a5d4f639e5c.mesh"]
+
+source_file="res://art/house/parts/stack_of_pallets.layer_0_0.obj"
+dest_files=["res://.godot/imported/stack_of_pallets.layer_0_0.obj-b538ffa5565480b586c97a5d4f639e5c.mesh", "res://.godot/imported/stack_of_pallets.layer_0_0.obj-b538ffa5565480b586c97a5d4f639e5c.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

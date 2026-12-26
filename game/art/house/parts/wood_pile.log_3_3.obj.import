@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://d0by5xhs2m82d"
+path="res://.godot/imported/wood_pile.log_3_3.obj-19ddf1d284411eb4fb05583f58b5e67b.mesh"
+
+[deps]
+
+files=["res://.godot/imported/wood_pile.log_3_3.obj-19ddf1d284411eb4fb05583f58b5e67b.mesh"]
+
+source_file="res://art/house/parts/wood_pile.log_3_3.obj"
+dest_files=["res://.godot/imported/wood_pile.log_3_3.obj-19ddf1d284411eb4fb05583f58b5e67b.mesh", "res://.godot/imported/wood_pile.log_3_3.obj-19ddf1d284411eb4fb05583f58b5e67b.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

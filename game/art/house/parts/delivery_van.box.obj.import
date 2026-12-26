@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://da0ldxs5tlm34"
+path="res://.godot/imported/delivery_van.box.obj-3cc1b31c0014c0dced6148637ca4b0dd.mesh"
+
+[deps]
+
+files=["res://.godot/imported/delivery_van.box.obj-3cc1b31c0014c0dced6148637ca4b0dd.mesh"]
+
+source_file="res://art/house/parts/delivery_van.box.obj"
+dest_files=["res://.godot/imported/delivery_van.box.obj-3cc1b31c0014c0dced6148637ca4b0dd.mesh", "res://.godot/imported/delivery_van.box.obj-3cc1b31c0014c0dced6148637ca4b0dd.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

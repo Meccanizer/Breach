@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bbgt1cq3cbcac"
+path="res://.godot/imported/reception_desk.sign.obj-2e32ba8e3abf0be8e64c961d306e69e8.mesh"
+
+[deps]
+
+files=["res://.godot/imported/reception_desk.sign.obj-2e32ba8e3abf0be8e64c961d306e69e8.mesh"]
+
+source_file="res://art/house/parts/reception_desk.sign.obj"
+dest_files=["res://.godot/imported/reception_desk.sign.obj-2e32ba8e3abf0be8e64c961d306e69e8.mesh", "res://.godot/imported/reception_desk.sign.obj-2e32ba8e3abf0be8e64c961d306e69e8.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

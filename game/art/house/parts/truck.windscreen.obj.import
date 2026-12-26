@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c4csx6r2r0jpr"
+path="res://.godot/imported/truck.windscreen.obj-63ba38c9fcc36921200ad87e7582deee.mesh"
+
+[deps]
+
+files=["res://.godot/imported/truck.windscreen.obj-63ba38c9fcc36921200ad87e7582deee.mesh"]
+
+source_file="res://art/house/parts/truck.windscreen.obj"
+dest_files=["res://.godot/imported/truck.windscreen.obj-63ba38c9fcc36921200ad87e7582deee.mesh", "res://.godot/imported/truck.windscreen.obj-63ba38c9fcc36921200ad87e7582deee.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

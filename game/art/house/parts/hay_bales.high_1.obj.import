@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://k7gob7tuislj"
+path="res://.godot/imported/hay_bales.high_1.obj-8ad87a42cb36dcca14fb523ce88e951e.mesh"
+
+[deps]
+
+files=["res://.godot/imported/hay_bales.high_1.obj-8ad87a42cb36dcca14fb523ce88e951e.mesh"]
+
+source_file="res://art/house/parts/hay_bales.high_1.obj"
+dest_files=["res://.godot/imported/hay_bales.high_1.obj-8ad87a42cb36dcca14fb523ce88e951e.mesh", "res://.godot/imported/hay_bales.high_1.obj-8ad87a42cb36dcca14fb523ce88e951e.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

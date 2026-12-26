@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://nfs3swg1c2f6"
+path="res://.godot/imported/wine_rack.shelf_2.obj-4b6d2e81be52639efe99e0ff2443e2e6.mesh"
+
+[deps]
+
+files=["res://.godot/imported/wine_rack.shelf_2.obj-4b6d2e81be52639efe99e0ff2443e2e6.mesh"]
+
+source_file="res://art/house/parts/wine_rack.shelf_2.obj"
+dest_files=["res://.godot/imported/wine_rack.shelf_2.obj-4b6d2e81be52639efe99e0ff2443e2e6.mesh", "res://.godot/imported/wine_rack.shelf_2.obj-4b6d2e81be52639efe99e0ff2443e2e6.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

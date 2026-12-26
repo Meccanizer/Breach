@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dwu588u7apum4"
+path="res://.godot/imported/bar_counter.back.obj-4d2891e9f5829e041f88659bdb8d42dc.mesh"
+
+[deps]
+
+files=["res://.godot/imported/bar_counter.back.obj-4d2891e9f5829e041f88659bdb8d42dc.mesh"]
+
+source_file="res://art/house/parts/bar_counter.back.obj"
+dest_files=["res://.godot/imported/bar_counter.back.obj-4d2891e9f5829e041f88659bdb8d42dc.mesh", "res://.godot/imported/bar_counter.back.obj-4d2891e9f5829e041f88659bdb8d42dc.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

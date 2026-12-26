@@ -5,6 +5,8 @@ class_name Furniture
 
 const DIR := "res://art/furniture/"
 const SMALL_DIR := "res://art/small/" ## bottles, plates, books: made by tools/make_small_things.py
+const HOUSE_DIR := "res://art/house/" ## van, boiler, counters: made by tools/make_house_things.py
+const HOUSE_FACTS := "res://data/house_things.json"
 
 static var _known := {} ## by file: what it says
 
@@ -225,6 +227,9 @@ static func _point(numbers: Array) -> Vector3:
 
 ## What the scripts that made the models know about them: pictures, weight, parts, and where they are solid.
 static func facts(name: String) -> Dictionary:
+	var house := _read(HOUSE_FACTS)
+	if house.has(name):
+		return house[name]
 	var big := _read(DIR + "furniture.json")
 	return big[name] if big.has(name) else _read(SMALL_DIR + "small.json").get(name, {})
 
@@ -234,6 +239,8 @@ static func small_kinds() -> Array:
 
 
 static func _dir(name: String) -> String:
+	if _read(HOUSE_FACTS).has(name):
+		return HOUSE_DIR
 	return SMALL_DIR if not SIZES.has(name) else DIR
 
 

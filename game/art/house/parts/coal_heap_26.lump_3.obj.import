@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://5qqj41g4iv1w"
+path="res://.godot/imported/coal_heap_26.lump_3.obj-374c7d18b972cc202f588613285e76cc.mesh"
+
+[deps]
+
+files=["res://.godot/imported/coal_heap_26.lump_3.obj-374c7d18b972cc202f588613285e76cc.mesh"]
+
+source_file="res://art/house/parts/coal_heap_26.lump_3.obj"
+dest_files=["res://.godot/imported/coal_heap_26.lump_3.obj-374c7d18b972cc202f588613285e76cc.mesh", "res://.godot/imported/coal_heap_26.lump_3.obj-374c7d18b972cc202f588613285e76cc.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

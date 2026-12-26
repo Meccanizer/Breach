@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://d3xdbb51gsrx1"
+path="res://.godot/imported/lathe.bed.obj-4113b6c657a2d394ab639f1f29abbf59.mesh"
+
+[deps]
+
+files=["res://.godot/imported/lathe.bed.obj-4113b6c657a2d394ab639f1f29abbf59.mesh"]
+
+source_file="res://art/house/parts/lathe.bed.obj"
+dest_files=["res://.godot/imported/lathe.bed.obj-4113b6c657a2d394ab639f1f29abbf59.mesh", "res://.godot/imported/lathe.bed.obj-4113b6c657a2d394ab639f1f29abbf59.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

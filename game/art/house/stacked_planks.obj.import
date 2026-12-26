@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://d1l5smvsg3u5a"
+path="res://.godot/imported/stacked_planks.obj-0a4739789a412f11c4a798c7d1578bda.mesh"
+
+[deps]
+
+files=["res://.godot/imported/stacked_planks.obj-0a4739789a412f11c4a798c7d1578bda.mesh"]
+
+source_file="res://art/house/stacked_planks.obj"
+dest_files=["res://.godot/imported/stacked_planks.obj-0a4739789a412f11c4a798c7d1578bda.mesh", "res://.godot/imported/stacked_planks.obj-0a4739789a412f11c4a798c7d1578bda.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=true
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

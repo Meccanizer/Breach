@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cm2mclpd3te2l"
+path="res://.godot/imported/delivery_van.mirror_l.obj-929e624396c24e98436c767870b3e4a6.mesh"
+
+[deps]
+
+files=["res://.godot/imported/delivery_van.mirror_l.obj-929e624396c24e98436c767870b3e4a6.mesh"]
+
+source_file="res://art/house/parts/delivery_van.mirror_l.obj"
+dest_files=["res://.godot/imported/delivery_van.mirror_l.obj-929e624396c24e98436c767870b3e4a6.mesh", "res://.godot/imported/delivery_van.mirror_l.obj-929e624396c24e98436c767870b3e4a6.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://ble4s245cx5p1"
+path="res://.godot/imported/car_under_a_tarpaulin.obj-bd8a3ad7fd9aa6bcd27def3590db4a1a.mesh"
+
+[deps]
+
+files=["res://.godot/imported/car_under_a_tarpaulin.obj-bd8a3ad7fd9aa6bcd27def3590db4a1a.mesh"]
+
+source_file="res://art/house/car_under_a_tarpaulin.obj"
+dest_files=["res://.godot/imported/car_under_a_tarpaulin.obj-bd8a3ad7fd9aa6bcd27def3590db4a1a.mesh", "res://.godot/imported/car_under_a_tarpaulin.obj-bd8a3ad7fd9aa6bcd27def3590db4a1a.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=true
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

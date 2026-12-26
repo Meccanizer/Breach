@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://du1fqu855jk8w"
+path="res://.godot/imported/cutting_table.cloth_a.obj-39db64e045f193efeb8456ca25541ba9.mesh"
+
+[deps]
+
+files=["res://.godot/imported/cutting_table.cloth_a.obj-39db64e045f193efeb8456ca25541ba9.mesh"]
+
+source_file="res://art/house/parts/cutting_table.cloth_a.obj"
+dest_files=["res://.godot/imported/cutting_table.cloth_a.obj-39db64e045f193efeb8456ca25541ba9.mesh", "res://.godot/imported/cutting_table.cloth_a.obj-39db64e045f193efeb8456ca25541ba9.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

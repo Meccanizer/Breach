@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://d1bwtx7dk4sn4"
+path="res://.godot/imported/hay_cart.wheel_a.obj-9d464c5ea1a7f5910854c8bab29b370b.mesh"
+
+[deps]
+
+files=["res://.godot/imported/hay_cart.wheel_a.obj-9d464c5ea1a7f5910854c8bab29b370b.mesh"]
+
+source_file="res://art/house/parts/hay_cart.wheel_a.obj"
+dest_files=["res://.godot/imported/hay_cart.wheel_a.obj-9d464c5ea1a7f5910854c8bab29b370b.mesh", "res://.godot/imported/hay_cart.wheel_a.obj-9d464c5ea1a7f5910854c8bab29b370b.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bo51gn1pjho6j"
+path="res://.godot/imported/radio_table.back.obj-1762fd70454b2618aa877a4574dbcbde.mesh"
+
+[deps]
+
+files=["res://.godot/imported/radio_table.back.obj-1762fd70454b2618aa877a4574dbcbde.mesh"]
+
+source_file="res://art/house/parts/radio_table.back.obj"
+dest_files=["res://.godot/imported/radio_table.back.obj-1762fd70454b2618aa877a4574dbcbde.mesh", "res://.godot/imported/radio_table.back.obj-1762fd70454b2618aa877a4574dbcbde.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=false
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.1
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false
