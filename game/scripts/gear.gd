@@ -142,6 +142,10 @@ class Pack:
 		return guns.is_empty() and magazines.is_empty() and items.is_empty() and not helmet and vest == 0
 
 
+	func pickup(item: String) -> String:
+		return "ammo_" + item if item in guns else item
+
+
 	func can_take(item: String) -> bool:
 		if not ITEMS.has(item):
 			return false

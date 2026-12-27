@@ -182,6 +182,7 @@ func _draw_armor(rect: Rect2, is_helmet: bool, title: String, left: float) -> vo
 
 
 func _key(at: Vector2, letter: String) -> void:
+	letter = Settings.label_for(letter)
 	if letter:
 		draw_rect(Rect2(at, Vector2(24, 26)), Color(HudLook.PAPER, 0.6), false, 1.5)
 		HudLook.write(self, at + Vector2(12, 20), letter, 18, HudLook.PAPER, HORIZONTAL_ALIGNMENT_CENTER)

@@ -88,7 +88,7 @@ bool Match::is_alive(int id) const {
 bool Match::may_move(int id) const {
     const Player *one = find(id);
     if (!one || !one->alive) return false;
-    return phase_ == Phase::Fight || phase_ == Phase::Over || (phase_ == Phase::Looting && one->team == Team::Defenders);
+    return phase_ == Phase::Fight || phase_ == Phase::Over || phase_ == Phase::Looting;
 }
 
 bool Match::may_fight(int id) const { return phase_ == Phase::Fight && is_alive(id); }

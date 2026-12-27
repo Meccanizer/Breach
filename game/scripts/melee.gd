@@ -32,7 +32,7 @@ func _physics_process(delta: float) -> void:
 
 ## False while the hands are busy.
 func strike() -> bool:
-	if is_striking() or rifle.is_busy() or player.held or game.is_on() and not game.may_move():
+	if is_striking() or rifle.is_busy() or player.held or game.is_on() and (not game.may_move() or game.scouting()):
 		return false
 	_butt = rifle.is_armed()
 	_time = 0.0

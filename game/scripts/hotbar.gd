@@ -80,7 +80,7 @@ func _on_circle(down: float) -> Vector2:
 
 
 func _add(item: String, key: String, count: String, chosen: bool) -> void:
-	slots.append({"item": item, "key": key, "count": count, "chosen": chosen, "middle": Vector2.ZERO})
+	slots.append({"item": item, "key": Settings.label_for(key), "count": count, "chosen": chosen, "middle": Vector2.ZERO})
 
 
 ## Where it is drawn; an empty Rect2 when one doesn't carry it.

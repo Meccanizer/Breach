@@ -1,6 +1,7 @@
 extends Control
 ## The start menu, and the place where everyone waits before a match. The whole look is made here.
 
+const Updates := preload("res://scripts/game_update.gd")
 const PLAY := "res://scenes/play.tscn"
 const SETTINGS := "user://settings.cfg"
 const INK := UseHint.INK
@@ -13,6 +14,16 @@ const PICTURE := "res://art/menu.png"
 var session: Node
 var remembers := true ## the name, for next time
 
+var updates: Control
+var update_text: Label
+var update_action: Button
+var update_back: Button
+var progress: ProgressBar
+var request: HTTPRequest
+var offer := {}
+var download := ""
+var installed := false
+
 var front: Control
 var lobby: Control
 var message: Label
@@ -20,14 +31,11 @@ var name_field: LineEdit
 var code_field: LineEdit
 var host_button: Button
 var join_button: Button
+var paste_button: Button
 var practice_buttons: Array[Button] = []
 var code_label: Label
 var reach_label: Label
-var let_in_row: Control ## for the host: what the friend sent back
-var let_in_field: LineEdit
-var let_in_label: Label
-var answer_panel: Control ## for a guest: what to send back
-var answer_label: Label
+var copy_button: Button
 var start_button: Button
 var start_label: Label
 var switch_button: Button
@@ -38,25 +46,29 @@ var _starts_with := 0 ## players; 0: only when the button is pressed
 
 
 func _ready() -> void:
+	Settings.hide()
 	# exported builds can't be started with another scene, so the speed test is reached from here
 	if "--bench" in OS.get_cmdline_user_args():
 		get_tree().change_scene_to_file.call_deferred("res://bench/bench.tscn")
 		return
 	if session == null:
 		session = get_node("/root/Session")
+	if not session.obeyed and Updates.startup():
+		get_tree().quit()
+		return
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build()
 	session.changed.connect(_refresh)
 	session.joined.connect(_refresh)
 	session.code_made.connect(func(_code: String, _reach: String) -> void: _refresh())
-	session.answer_made.connect(func(_answer: String) -> void: _refresh())
 	session.ended.connect(_on_ended)
 	name_field.text = _remembered_name()
 	message.text = session.last_words
 	session.last_words = ""
 	_refresh()
 	host_button.grab_focus()
+	Updates.activate()
 	if not session.obeyed:
 		session.obeyed = true
 		obey(OS.get_cmdline_user_args())
@@ -121,6 +133,7 @@ func _read_code(file: String) -> String:
 # --- buttons ---
 
 func _host() -> void:
+	copy_button.text = "Copy"
 	_take_name()
 	message.text = ""
 	if not session.host():
@@ -129,20 +142,15 @@ func _host() -> void:
 
 
 func _join() -> void:
+	if join_button.disabled:
+		return
 	_take_name()
 	if session.join(code_field.text):
-		message.text = "Looking for the host..."
-		join_button.disabled = true
+		if session.is_online():
+			message.text = "Looking for the host..."
+			_refresh()
 	else:
 		message.text = "That is not a complete code. Ask the host to copy it again."
-
-
-func _let_in() -> void:
-	if session.let_in(let_in_field.text):
-		let_in_field.text = ""
-		let_in_label.text = "Letting your friend in. This can take some seconds."
-	else:
-		let_in_label.text = "That is not a complete answer code. Ask your friend to copy it again."
 
 
 func _practice(team: int) -> void:
@@ -164,13 +172,10 @@ func _refresh() -> void:
 	if not is_inside_tree():
 		return
 	var together: bool = session.is_online() and session.players.has(session.me())
-	front.visible = not together
+	front.visible = not together and not updates.visible
 	lobby.visible = together
 	join_button.disabled = session.is_online() and not together
-	answer_panel.visible = not together and session.answer != ""
-	answer_label.text = session.answer
-	if answer_panel.visible:
-		message.text = ""
+	paste_button.disabled = join_button.disabled
 	if not together:
 		return
 	message.text = ""
@@ -178,13 +183,15 @@ func _refresh() -> void:
 	code_label.text = session.code if session.code else ("Asking the router..." if host else "")
 	code_label.get_parent().visible = host
 	reach_label.visible = host
-	reach_label.text = {"internet": "Send this code to your friends. They type it in under Join.",
-			"answer": "Send this code to your friends. When they type it in, they get an answer code. Put that in here to let them in, one for each friend.",
-			"vpn": "Send this code to your friends in the same virtual network. They type it in under Join.",
-			"strict": "Your router doesn't allow direct connections, so this code only works in your home network. Let a friend host, or meet in a free virtual network such as Radmin VPN and host again.",
-			"home": "The internet can't be reached, so this code only works for people in your home network."}.get(session.reach, "")
-	let_in_row.visible = host and session.reach == "answer"
-	let_in_label.visible = let_in_row.visible and let_in_label.text != ""
+	copy_button.disabled = session.code.is_empty()
+	reach_label.text = {
+		"internet": "Share this code. Friends paste it into Join.",
+		"direct": "Share this code. Internet joins depend on your router allowing incoming traffic.",
+		"assisted": "Share this code. Connection setup is automatic.",
+		"vpn": "Share this code with friends on the same virtual network.",
+		"strict": "Local network only. For internet play, use a shared VPN or have another player host.",
+		"home": "Share this code with friends on the same local network."
+	}.get(session.reach, "")
 	var counts := [0, 0]
 	var names := ["", ""]
 	for id: int in session.players:
@@ -243,6 +250,16 @@ func _build() -> void:
 	column.add_child(front)
 	lobby = _build_lobby()
 	column.add_child(lobby)
+	update_text = UseHint.words("", 1.0, 22)
+	update_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	update_text.custom_minimum_size = Vector2(560, 74)
+	progress = ProgressBar.new()
+	progress.custom_minimum_size.y = 26
+	update_action = _button("Check again", _update_action)
+	update_back = _button("Back", _close_updates)
+	updates = _panel([UseHint.words("Game updates", 1.0, 28), update_text, progress, _row([update_action, update_back])])
+	updates.hide()
+	column.add_child(updates)
 
 
 func _build_front() -> Control:
@@ -251,36 +268,38 @@ func _build_front() -> Control:
 	name_field = _field("", 20)
 	rows.add_child(_panel([_row([UseHint.words("Your name", 0.8, 20), name_field])]))
 	host_button = _button("Host a match", _host)
-	code_field = _field("Code from the host", 40)
+	code_field = _field("Paste the host’s code", 96)
 	code_field.text_submitted.connect(func(_text: String) -> void: _join())
 	join_button = _button("Join", _join)
-	rows.add_child(_panel([UseHint.words("Play together", 1.0, 26), host_button, _row([code_field, join_button])]))
-	answer_label = UseHint.words("", 1.0, 30)
-	answer_panel = _panel([UseHint.words("Send this answer code back to the host", 1.0, 22), _row([answer_label, _button("Copy", func() -> void: DisplayServer.clipboard_set(session.answer)), _button("Cancel", func() -> void: session.leave())]),
-			UseHint.words("You join by yourself as soon as the host has put it in. Keep this open.", 0.65)])
-	answer_panel.hide()
-	rows.add_child(answer_panel)
+	paste_button = _button("Paste & join", func() -> void:
+		var invite := DisplayServer.clipboard_get().strip_edges()
+		if JoinCode.read(invite).is_empty():
+			message.text = "Copy the host’s code first."
+			return
+		code_field.text = invite
+		_join())
+	rows.add_child(_panel([UseHint.words("Play together", 1.0, 26), host_button, _row([code_field, join_button, paste_button])]))
 	for team in 2:
 		practice_buttons.append(_button("As %s" % SIDES[team].trim_suffix("s").to_lower(), _practice.bind(team)))
 	rows.add_child(_panel([UseHint.words("Alone", 1.0, 26), _row([practice_buttons[0], practice_buttons[1], _button("Free play", _free)]),
 			UseHint.words("A practice round has the full rules, but nobody to fight. Free play has no clock and all test keys.", 0.65)]))
-	rows.add_child(_row([_button("Quit", func() -> void: get_tree().quit())]))
+	rows.add_child(_row([_button("Settings", Settings.open), _button("Check for updates", _check_updates), _button("Quit", func() -> void: get_tree().quit())]))
 	return rows
 
 
 func _build_lobby() -> Control:
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 16)
-	code_label = UseHint.words("", 1.0, 30)
-	var copy := _button("Copy", func() -> void: DisplayServer.clipboard_set(session.code))
+	code_label = UseHint.words("", 1.0, 20)
+	code_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	code_label.custom_minimum_size.x = 460
+	copy_button = _button("Copy", func() -> void:
+		DisplayServer.clipboard_set(session.code)
+		copy_button.text = "Copied")
 	reach_label = UseHint.words("", 0.75, 18)
 	reach_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	reach_label.custom_minimum_size.x = 580
-	let_in_field = _field("Answer code from a friend", 20)
-	let_in_field.text_submitted.connect(func(_text: String) -> void: _let_in())
-	let_in_row = _row([let_in_field, _button("Let in", _let_in)])
-	let_in_label = UseHint.words("", 0.75, 18)
-	rows.add_child(_panel([_row([code_label, copy]), reach_label, let_in_row, let_in_label]))
+	rows.add_child(_panel([_row([code_label, copy_button]), reach_label]))
 	var teams := []
 	for team in 2:
 		var names := UseHint.words("", 0.9, 20)
@@ -297,7 +316,7 @@ func _build_lobby() -> Control:
 	start_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	start_label.custom_minimum_size.x = 580
 	rows.add_child(start_label)
-	rows.add_child(_row([start_button, _button("Leave", func() -> void: session.leave(); _refresh())]))
+	rows.add_child(_row([start_button, _button("Settings", Settings.open), _button("Leave", func() -> void: session.leave(); _refresh())]))
 	return rows
 
 
@@ -360,3 +379,108 @@ func _field(hint: String, most: int) -> LineEdit:
 	field.add_theme_stylebox_override("normal", _box(Color(0.06, 0.06, 0.055), Color(INK, 0.35)))
 	field.add_theme_stylebox_override("focus", _box(Color.TRANSPARENT, INK))
 	return field
+
+
+func _check_updates() -> void:
+	if session.is_online() or request:
+		return
+	message.text = ""
+	front.hide()
+	updates.show()
+	progress.hide()
+	offer = {}
+	installed = false
+	update_text.text = "Checking GitHub for a newer build…"
+	_fetch(Updates.API)
+
+
+func _fetch(url: String) -> void:
+	update_action.hide()
+	update_back.text = "Cancel"
+	request = HTTPRequest.new()
+	add_child(request)
+	request.timeout = 15 if download.is_empty() else 600
+	request.body_size_limit = 1048576 if download.is_empty() else offer.size
+	request.download_file = download
+	request.accept_gzip = false
+	request.request_completed.connect(_response)
+	if request.request(url, ["User-Agent: Breach-Updater"]) != OK:
+		_response(HTTPRequest.RESULT_CANT_CONNECT, 0, [], PackedByteArray())
+
+
+func _process(_delta: float) -> void:
+	if request and download:
+		progress.value = 100.0 * request.get_downloaded_bytes() / offer.size
+
+
+func _response(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	request.queue_free()
+	request = null
+	progress.hide()
+	update_back.text = "Back"
+	update_action.text = "Check again"
+	update_action.show()
+	if result != HTTPRequest.RESULT_SUCCESS or status != 200:
+		update_text.text = "Couldn't reach the release. Check your connection and try again."
+		offer = {}
+	elif download.is_empty():
+		offer = Updates.inspect(JSON.parse_string(body.get_string_from_utf8()), Updates.serial())
+		if offer.has("message"):
+			update_text.text = offer.message
+			offer = {}
+		else:
+			installed = Updates.installed(offer.number)
+			update_action.text = "Launch update" if installed else "Download and install"
+			update_text.text = "Build %d is already installed." % offer.number if installed else "Build %d is available (%s). Your current copy and settings will be kept." % [offer.number, String.humanize_size(offer.size)]
+	else:
+		update_action.hide()
+		update_back.disabled = true
+		update_text.text = "Verifying and installing the download…"
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var error := Updates.install(download, offer)
+		update_back.disabled = false
+		update_action.show()
+		if error:
+			update_text.text = error
+			offer = {}
+		else:
+			installed = true
+			update_text.text = "Update installed. Restart to play the new build."
+			update_action.text = "Restart now"
+	_clear_download()
+
+
+func _update_action() -> void:
+	if offer.is_empty():
+		_check_updates()
+	elif installed:
+		if Updates.launch(offer.number):
+			get_tree().quit()
+		else:
+			update_text.text = "Couldn't start the update. You can keep playing this copy."
+	elif DirAccess.make_dir_recursive_absolute(Updates.ROOT) != OK:
+		update_text.text = "Couldn't create the download folder."
+	else:
+		download = Updates.ROOT.path_join("%d-%d.part" % [OS.get_process_id(), Time.get_ticks_usec()])
+		update_text.text = "Downloading build %d…" % offer.number
+		progress.value = 0
+		progress.show()
+		_fetch(offer.url)
+
+
+func _clear_download() -> void:
+	if download:
+		DirAccess.remove_absolute(download)
+		download = ""
+
+
+func _close_updates() -> void:
+	if request:
+		request.cancel_request()
+		request.queue_free()
+		request = null
+	_clear_download()
+	updates.hide()
+	front.show()
+	host_button.grab_focus()

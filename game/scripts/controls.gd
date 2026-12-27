@@ -45,6 +45,7 @@ var reminder: Control
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Settings.bindings_changed.connect(_rebuild)
 	list = _panel()
 	add_child(list)
 	list.hide()
@@ -56,9 +57,20 @@ func _ready() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if Settings.visible:
+		return
 	if event.pressed and not event.echo and event.physical_keycode == KEY_F1:
 		list.visible = not list.visible
 		reminder.visible = not list.visible
+
+
+func _rebuild() -> void:
+	var old := list
+	list = _panel()
+	list.position = old.position
+	list.visible = old.visible
+	add_child(list)
+	old.queue_free()
 
 
 func _panel() -> Control:
@@ -92,7 +104,7 @@ func _keys(names: Array, does := "") -> HBoxContainer:
 	var caps := HBoxContainer.new()
 	caps.add_theme_constant_override("separation", 5)
 	for key: String in names:
-		caps.add_child(UseHint.cap(key))
+		caps.add_child(UseHint.cap(Settings.label_for(key)))
 	if does != "":
 		caps.add_child(UseHint.words(does))
 	return caps

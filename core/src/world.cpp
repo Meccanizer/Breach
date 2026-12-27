@@ -1010,6 +1010,13 @@ void World::sort_panels() const {
         grow(all, box.max);
         bounds.push_back(box);
     }
+    // Keep furniture near exterior walls in the spatial index. Otherwise every
+    // segment of a fast bullet scans every box just outside the wall bounds.
+    if (!boxes_.empty()) {
+        const Vec3 margin{5, 1, 5};
+        all.min = all.min - margin;
+        all.max = all.max + margin;
+    }
     low_ = all.min;
     const Vec3 size = all.max - all.min;
     for (cube_ = 2;; cube_ *= 2) {

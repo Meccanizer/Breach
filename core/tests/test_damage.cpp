@@ -55,8 +55,8 @@ TEST_CASE("the head stays the best place to hit") {
     }
 }
 
-TEST_CASE("every bullet leaves the barrel at 300 m/s") {
-    for (const BulletDef &gun : GUNS) CHECK(gun.speed == 300);
+TEST_CASE("every bullet leaves the barrel at 400 m/s") {
+    for (const BulletDef &gun : GUNS) CHECK(gun.speed == 400);
 }
 
 TEST_CASE("a helmet stops one-shot kills from weak guns only") {

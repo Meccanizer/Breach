@@ -12,6 +12,7 @@ const BESIDE_DRAWER := 0.03 ## meters: loot this far beside where one looks no l
 const REMIND := 2.0 ## seconds the key to set a thing down shows after picking it up
 
 var _throw_wait := 0.0
+var _opening := false
 var _door: BreakablePanel ## the hand is on its way to this one
 var _prop := {} ## or to this
 var _item := 0 ## or to this piece of loot
@@ -46,6 +47,9 @@ var _right_clicked := false
 
 
 func _ready() -> void:
+	Settings.hide()
+	# The bundled Windows extension predates the new muzzle speed.
+	world.speed_scale *= 400.0 / world.bullet_speed(0)
 	rifle.world = world
 	rifle.fired.connect(_on_fired)
 	rifle.recoiled.connect(func(turn: Vector2) -> void: player.look(deg_to_rad(turn.x), deg_to_rad(turn.y)))
@@ -63,6 +67,8 @@ func _ready() -> void:
 	game.share(props, carry)
 	if not game.is_on():
 		game.practice_pack()
+		if world.has_meta("room_corners"):
+			loot.fill(randi(), [])
 		game.told.connect($Hud.notice)
 	player.pushes_glass.connect(func(pane: BreakablePanel, at: Vector3, way: Vector3) -> void:
 		if game.is_on():
@@ -90,6 +96,12 @@ func _ready() -> void:
 	inventory.laid.connect(_put_down)
 	inventory.closed.connect(player.hold_mouse)
 	round_hud.button("resume").pressed.connect(func() -> void: _pause(false))
+	round_hud.button("settings").pressed.connect(Settings.open)
+	if game.is_on() and game.is_host() and game.session.is_online():
+		var lobby := round_hud.button("lobby")
+		lobby.show()
+		lobby.pressed.connect(game.session.to_lobby)
+		round_hud.button("leave").text = "End session and leave"
 	round_hud.button("leave").pressed.connect(_leave)
 	round_hud.button("quit").pressed.connect(func() -> void: get_tree().quit())
 
@@ -124,7 +136,8 @@ func _leave() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var keeps_in: bool = game.is_on() and game.my_team() == game.session.DEFENDERS and game.phase in [MatchRules.COUNTDOWN, MatchRules.LOOTING] and not watcher.on
+	var keeps_in: bool = game.is_on() and game.phase in [MatchRules.COUNTDOWN, MatchRules.LOOTING] and not watcher.on
+	player.scouting = game.is_on() and game.scouting()
 	if keeps_in != barriers.is_up:
 		barriers.set_up(keeps_in, player)
 	_throw_wait -= delta
@@ -147,8 +160,8 @@ func _physics_process(delta: float) -> void:
 	$Hud.hotbar.in_use = "medkit" if _healing > 0 else "smoke" if _throw_wait > THROW_PAUSE - 0.5 else charge_hands.item
 	_show_what_can_be_used()
 	if player.use_keyboard:
-		rifle.aiming = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-		rifle.trigger = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		rifle.aiming = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Settings.pressed(-MOUSE_BUTTON_RIGHT)
+		rifle.trigger = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Settings.pressed(-MOUSE_BUTTON_LEFT)
 		if rifle.trigger and not _clicked:
 			if watcher.on:
 				watcher.next()
@@ -160,7 +173,7 @@ func _physics_process(delta: float) -> void:
 			detonate_charge()
 		_clicked = rifle.trigger
 		_right_clicked = rifle.aiming
-		var leans := float(_leans_right and Input.is_physical_key_pressed(KEY_E)) - float(Input.is_physical_key_pressed(KEY_Q))
+		var leans := float(_leans_right and Settings.pressed(KEY_E)) - float(Settings.pressed(KEY_Q))
 		player.wants_lean = leans if not (watcher.on or carry.is_busy()) else 0.0
 	if _use_again > 0.0:
 		_use_again -= delta
@@ -176,17 +189,28 @@ func _physics_process(delta: float) -> void:
 		rifle.aiming = false
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_command(event)
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not player.use_keyboard or not event.pressed or event.echo:
+	_command(event)
+
+
+func _command(event: InputEvent) -> void:
+	if Settings.visible or not player.use_keyboard or not event.is_pressed() or event.is_echo():
 		return
-	if event.physical_keycode == KEY_ESCAPE:
+	if event is InputEventKey and event.physical_keycode == KEY_ESCAPE:
 		if inventory.visible:
 			inventory.close()
 		else:
 			_pause(not round_hud.pause.visible)
-	if watcher.on and event.physical_keycode != KEY_F11:
 		return
-	match event.physical_keycode:
+	var action := KEY_F11 if event is InputEventKey and event.physical_keycode == KEY_F11 else Settings.action_for(event)
+	if round_hud.pause.visible or watcher.on and action != KEY_F11:
+		return
+	match action:
 		KEY_R:
 			carry.drop()
 			put_charge_away()
@@ -210,12 +234,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_X: drop_held()
 		KEY_H when game.is_on(): game.use_medkit()
 		KEY_F11:
-			var window := get_window()
-			window.mode = Window.MODE_WINDOWED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+			Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN)
 		KEY_1, KEY_2, KEY_3, KEY_4:
 			carry.drop()
 			put_charge_away()
-			rifle.switch_to(event.physical_keycode - KEY_1)
+			rifle.switch_to(action - KEY_1)
 
 
 func lie_down(on: bool) -> void:
@@ -270,7 +293,7 @@ func _put_down(item: String, rounds: int) -> void:
 
 ## Lets go of what is in hand: something carried, a charge or the gun. The gun simply falls, a charge is put down by the hand that has it.
 func drop_held() -> void:
-	if watcher.on or player.held or game.is_on() and not game.may_move():
+	if watcher.on or player.held or player.scouting or game.is_on() and not game.may_move():
 		return
 	if carry.is_busy():
 		carry.drop()
@@ -317,7 +340,7 @@ func throw_smoke() -> void:
 
 ## Takes a charge in hand: "strip" is the small one, "charge" the heavy one. The same key puts it away again.
 func hold_charge(item: String) -> void:
-	if watcher.on or player.held or rifle.reloading or rifle.is_hand_away() or melee.is_striking() or _healing > 0 or game.is_on() and not game.may_fight():
+	if watcher.on or player.held or player.scouting or rifle.reloading or rifle.is_hand_away() or melee.is_striking() or _healing > 0 or game.is_on() and not game.may_fight():
 		return
 	carry.drop()
 	charge_hands.hold(item)
@@ -349,7 +372,10 @@ func _wall_ahead() -> Dictionary:
 func _loot_in_reach(eye: Vector3, ahead: Vector3) -> Dictionary:
 	if game.is_on() and not game.may_move():
 		return {}
-	return loot.in_reach(eye, ahead, game.may_take)
+	var found := loot.in_reach(eye, ahead, game.may_take)
+	if found and found.item in game.pack.guns:
+		found.text = Loot.text_for(game.pack.pickup(found.item), loot.rounds_of(found.number))
+	return found
 
 
 ## A door right ahead comes before a drawer beside it.
@@ -377,12 +403,12 @@ func _show_what_can_be_used() -> void:
 	if carry.is_busy(): # a reminder, then it is out of the way
 		hint.point_at(carry.thing if carry.since < REMIND else null, Vector3.ZERO, "E", "Set down")
 		return
-	if rifle.is_handled() or watcher.on or player.held:
+	if rifle.is_handled() or watcher.on or player.held or player.scouting:
 		hint.point_at(null)
 		return
 	if charge_hands.is_out():
 		var wall := _wall_ahead() if charge_hands.has_charge() else {}
-		hint.point_at(wall.get("collider"), wall.collider.to_local(wall.position) if wall else Vector3.ZERO, "Click", "Place the charge" + (", right click to detonate" if charge_hands.has_detonator() else ""))
+		hint.point_at(wall.get("collider"), wall.collider.to_local(wall.position) if wall else Vector3.ZERO, "Click", "Place the charge" + (", " + Settings.label_for("Right click") + " to detonate" if charge_hands.has_detonator() else ""))
 		return
 	var eye := player.camera.global_position
 	var meant := _meant(eye, player.aim_dir())
@@ -441,7 +467,7 @@ func use() -> void:
 	if carry.is_busy():
 		carry.set_down()
 		return
-	if watcher.on or player.held:
+	if watcher.on or player.held or player.scouting:
 		return
 	if rifle.is_busy():
 		_use_again = USE_AGAIN
@@ -453,6 +479,7 @@ func use() -> void:
 	_item = meant.get("item", {}).get("number", 0)
 	_prop = meant.get("prop", {})
 	_door = meant.get("door")
+	_opening = _door != null and not doors.is_open(_door)
 	if meant:
 		_reach_out()
 
@@ -471,7 +498,7 @@ func _on_door_pushed() -> void:
 		game.want(_item)
 	if is_instance_valid(_door):
 		if game.is_on():
-			game.use_door(_door, player.camera.global_position)
+			game.use_door(_door, player.camera.global_position, _opening)
 		else:
 			world.use_door(_door, player.camera.global_position)
 	if _prop and is_instance_valid(_prop.thing):

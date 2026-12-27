@@ -7,7 +7,7 @@ enum class Team { Attackers, Defenders };
 enum class Phase { Waiting, Countdown, Looting, Fight, Over };
 enum class Win { None, Killed, Time, Left }; // how it was won
 
-inline constexpr float COUNTDOWN = 5, LOOTING = 60, FIGHT = 120, AFTERWARDS = 6; // seconds
+inline constexpr float COUNTDOWN = 5, LOOTING = 35, FIGHT = 120, AFTERWARDS = 6; // seconds
 
 // One round of Break-in, from loading to its winner.
 class Match {
@@ -27,7 +27,7 @@ public:
     Win how() const { return how_; }
 
     bool is_alive(int id) const;
-    bool may_move(int id) const;   // attackers are held while the defenders loot
+    bool may_move(int id) const;   // attackers scout outside while defenders loot
     bool may_fight(int id) const;  // shoot, blow things up
     bool can_be_hurt(int id) const;
     int alive(Team team) const;

@@ -51,6 +51,7 @@ const LEAN := 0.07 ## radians the head tilts towards the hand on the ledge
 @export var use_keyboard := true
 
 var move_input := Vector2.ZERO ## x right, y forward
+var scouting := false
 var held := false ## the round doesn't let anyone go yet; looking around is fine
 var wants_walk := false
 var wants_sprint := false
@@ -157,7 +158,7 @@ func jump() -> void:
 
 ## What one could climb over from here, see Vault.find.
 func find_ledge() -> Dictionary:
-	return Vault.find(self) if is_on_floor() and _vault.is_empty() and not held and not is_prone() else {}
+	return Vault.find(self) if is_on_floor() and _vault.is_empty() and not held and not scouting and not is_prone() else {}
 
 
 func is_vaulting() -> bool:
@@ -223,15 +224,15 @@ func look(turn: float, tilt: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not use_keyboard:
+	if not use_keyboard or Settings.visible:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		look(-event.relative.x * MOUSE_TURN, -event.relative.y * MOUSE_TURN)
-	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_SPACE:
-		leap()
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		hold_mouse()
 		get_viewport().set_input_as_handled() # this click only takes the mouse back
+	elif (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed() and not event.is_echo() and Settings.action_for(event) == KEY_SPACE:
+		leap()
 
 
 ## Test runs on the hidden desktop would lock the mouse of whoever is working at the computer.
@@ -322,7 +323,7 @@ func _physics_process(delta: float) -> void:
 	if is_prone():
 		_drag_legs(before, delta)
 	_moved = global_position - before
-	if input != Vector2.ZERO:
+	if input != Vector2.ZERO and not scouting:
 		_push_glass()
 	_air = 0.0 if is_on_floor() else _air + delta
 	if (grounded and is_on_floor()) or (_moved.y > 0 and velocity.y <= 0): # stairs and ledges: the feet hop, the eyes follow softly
@@ -342,11 +343,11 @@ func _push_glass() -> void:
 
 
 func _read_keys() -> void:
-	var held := func(key: Key) -> float: return 1.0 if Input.is_physical_key_pressed(key) else 0.0
+	var held := func(key: Key) -> float: return 1.0 if Settings.pressed(key) else 0.0
 	move_input = Vector2(held.call(KEY_D) - held.call(KEY_A), held.call(KEY_W) - held.call(KEY_S))
-	wants_sprint = Input.is_physical_key_pressed(KEY_SHIFT)
-	wants_walk = Input.is_physical_key_pressed(KEY_ALT)
-	wants_crouch = Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_C)
+	wants_sprint = Settings.pressed(KEY_SHIFT)
+	wants_walk = Settings.pressed(KEY_ALT)
+	wants_crouch = Settings.pressed(KEY_CTRL) or Settings.pressed(KEY_C)
 
 
 func _change_height(delta: float) -> void:
@@ -363,6 +364,31 @@ func _change_height(delta: float) -> void:
 	_height = lerpf(STAND_HEIGHT, CROUCH_HEIGHT, _low) if _low <= 1.0 else lerpf(CROUCH_HEIGHT, PRONE_HEIGHT, _low - 1.0)
 	_shape.shape.height = _height
 	_shape.position.y = _height / 2
+
+
+## Check after physics has registered the randomized furniture and other players.
+func clear_spawn() -> void:
+	var origin := global_position
+	var space := get_world_3d().direct_space_state
+	var body := CapsuleShape3D.new()
+	body.radius = _shape.shape.radius + 0.025
+	body.height = STAND_HEIGHT
+	for ring in range(0, 9):
+		for step in maxi(1, ring * 8):
+			var offset := Vector3.RIGHT.rotated(Vector3.UP, TAU * step / maxi(1, ring * 8)) * ring * 0.35
+			var at := origin + offset
+			var floor_ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.25, at + Vector3.DOWN * 0.45, collision_mask, [get_rid()])
+			var floor_hit := space.intersect_ray(floor_ray)
+			if not floor_hit or floor_hit.normal.y < 0.85:
+				continue
+			at = floor_hit.position + Vector3.UP * 0.04
+			if not _is_free(body, Transform3D(Basis.IDENTITY, at + Vector3.UP * STAND_HEIGHT / 2)):
+				continue
+			if ring > 0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(origin + Vector3.UP, at + Vector3.UP, collision_mask, [get_rid()])):
+				continue
+			global_position = at
+			velocity = Vector3.ZERO
+			return
 
 
 func _has_room(high: float) -> bool:

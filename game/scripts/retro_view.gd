@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Draws the 3D view small, enlarges it with hard pixels and reduces its colors.
+## Native resolution by default. The optional retro modes tint the view or also enlarge pixels.
 ## Menus and the HUD go on higher canvas layers and stay sharp.
 
 const TARGET_LINES := 720.0 ## more is finer; the retro look stays, since every pixel covers 2 or more of a big screen's
@@ -11,6 +11,7 @@ const DAY := [Vector3(0.93, 1.03, 0.97), Vector3(1.03, 1.01, 0.91)]
 const DARK := [Vector3(0.86, 1.0, 1.10), Vector3(1.04, 1.0, 0.90)]
 
 var low_size := Vector2i(1280, 720) ## size of the 3D picture before enlarging
+var _mode := 0
 var _finish := ShaderMaterial.new()
 
 
@@ -49,12 +50,19 @@ func set_dark(dark: bool) -> void:
 	_finish.set_shader_parameter("highlight_tint", tints[1])
 
 
+func configure(mode: int, aa: int) -> void:
+	_mode = mode
+	visible = mode != 0
+	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa else Viewport.SCREEN_SPACE_AA_DISABLED
+	_fit()
+
+
 func _fit() -> void:
 	var size := get_window().size
 	var words := maxf(size.y / WORDS_FIT, 0.5)
 	if not is_equal_approx(get_window().content_scale_factor, words):
 		get_window().content_scale_factor = words
-	var shrink := shrink_for(size.y)
+	var shrink := shrink_for(size.y) if _mode == 2 else 1
 	get_viewport().scaling_3d_scale = 1.0 / shrink
 	low_size = Vector2i(maxi(1, size.x / shrink), maxi(1, size.y / shrink))
 	_finish.set_shader_parameter("low_size", Vector2(low_size))

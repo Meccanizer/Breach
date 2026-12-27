@@ -1,7 +1,7 @@
 extends "res://builders/building.gd"
 ## The walls of the break-in house, with everything that opens in them, read from docs/maps/break_in.json.
 ## The plan counts x to the east, y to the north and z up; here that is Vector3(x, z, -y). No two walls run the same way, so
-## every wall gets as many whole pieces as fit between its corners, and a fixed post at each corner takes the rest.
+## every wall gets as many whole pieces as fit between its corners, and a post (breakable at runtime) at each corner takes the rest.
 ## What differs from round to round is all there in the scene and marked; scripts/break_in_round.gd takes away what a round
 ## doesn't have.
 

@@ -40,7 +40,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.pressed or event.echo:
+	if Settings.visible or Settings.action_for(event) or not event.pressed or event.echo:
 		return
 	match event.physical_keycode:
 		KEY_P: drop_something()

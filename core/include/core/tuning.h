@@ -84,7 +84,7 @@ struct BulletDef {
     float door = 0;    // how much of what holds a shut door each one breaks up close, hole or no hole; at 1 in all it bursts open
 };
 
-inline constexpr float BULLET_SPEED = 300; // at the muzzle, the same for every gun
+inline constexpr float BULLET_SPEED = 400; // at the muzzle, the same for every gun
 inline constexpr BulletDef PISTOL{BULLET_SPEED, 34, 10, 0.036f, 12, 30, 7, 0.035f, false};
 inline constexpr BulletDef SMG{BULLET_SPEED, 25, 10, 0.036f, 8, 22, 8, 0.035f, false};
 inline constexpr BulletDef RIFLE{BULLET_SPEED, 40, 9, 0.022f, 20, 45, 20, 0.07f, false};
