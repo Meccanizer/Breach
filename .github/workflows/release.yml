@@ -87,7 +87,7 @@ jobs:
             build/templates/windows_release_x86_64.exe
 
   publish:
-    needs: [windows, linux]
+    needs: [windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
