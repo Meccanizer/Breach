@@ -89,7 +89,6 @@ jobs:
       - name: Package players
         run: |
           python3 tools/player_zip.py Breach.zip "$GITHUB_RUN_ID" files/Breach.pck files/templates/windows_release_x86_64.exe files/core.windows.template_release.x86_64.dll
-          python3 tools/player_zip.py Breach-linux.zip "$GITHUB_RUN_ID" files/Breach.pck files/Breach.x86_64 files/core.linux.template_release.x86_64.so
       - name: Publish both downloads together
         env:
           GH_TOKEN: ${{ github.token }}
