@@ -16,6 +16,7 @@ __pycache__/
 # The finished C++ part is kept, so the project opens in Godot right after downloading it
 game/bin/*
 !game/bin/core.windows.template_debug.x86_64.dll
+!game/bin/core.linux.template_debug.x86_64.so
 !game/bin/core.windows.template_release.x86_64.dll
 
 # AI: notes, plans, instructions
@@ -36,4 +37,6 @@ templates/
 game/tests/
 tools/*
 !tools/build.sh
+!tools/rendezvous.py
+!tools/player_zip.py
 PLAY.bat

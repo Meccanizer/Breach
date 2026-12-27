@@ -71,11 +71,12 @@ func _run() -> void:
 	var settled := Time.get_ticks_msec() + mini(SETTLE, (Time.get_ticks_msec() - _began) / 2)
 	while Time.get_ticks_msec() < settled:
 		await _frame(SETTLE / 10)
-	player.use_keyboard = _keyboard
 	_finish()
 
 
 func _finish() -> void:
+	if _began > 0:
+		player.use_keyboard = _keyboard
 	_asked.clear()
 	done.emit()
 	queue_free()
@@ -84,6 +85,7 @@ func _finish() -> void:
 func _exit_tree() -> void:
 	_asked.clear()
 	if _began > 0:
+		player.use_keyboard = _keyboard
 		get_viewport().disable_3d = false # in case the scene ends in between
 
 

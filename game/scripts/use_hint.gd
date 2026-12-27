@@ -26,7 +26,7 @@ func point_at(what: Node3D, spot := Vector3.ZERO, with_key := "", does := "") ->
 	if what == null:
 		return
 	_spot = spot
-	key = with_key
+	key = Settings.label_for(with_key)
 	text = does
 	if not _glow.has(what):
 		_glow[what] = what.get_meta(ALWAYS, 0.0)

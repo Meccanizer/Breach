@@ -1,7 +1,7 @@
 class_name Barriers
 extends Node3D
-## Keeps defenders in the house while they search it: striped, see-through walls just outside the outer ones, so they fill
-## every door, window and hole. Only the body of a defender on this computer feels them. They are gone when the fight starts.
+## Keeps defenders inside and scouts outside during preparation: striped, see-through walls just outside the outer ones, so they fill
+## every door, window and hole. Only the local player feels them. They are gone when the fight starts.
 
 const LAYER := 1 << 8 ## of physics
 const OUT := 0.3 ## meters from the middle of the outer walls

@@ -22,6 +22,7 @@ func _enter_tree() -> void:
 		number = session.round.dice
 	version = Round.pick(versions, number if number else randi_range(1, 0x7fffffff))
 	Round.apply(self, version)
+	_breakable_posts()
 
 
 func _ready() -> void:
@@ -38,3 +39,43 @@ func _ready() -> void:
 		for shape: Node in body.get_children():
 			if shape is CollisionShape3D and shape.shape is BoxShape3D:
 				add_solid(shape.global_transform, shape.shape.size, 0.0)
+
+
+## Replace both the fixed collision and the bullet blocker before the world adopts panels.
+func _breakable_posts() -> void:
+	var posts := get_node_or_null("Posts")
+	if not posts:
+		return
+	panel_opened.connect(_open_post)
+	for post in posts.get_children():
+		if not post.has_meta("feels"):
+			continue
+		var box: Array = post.get_meta("feels")
+		var pose: Transform3D = box[0]
+		var size: Vector3 = box[1]
+		var stone: Material = post.get_node("Mesh").material_override
+		var piece: float = Kit.PIECE[Kit.BRICK]
+		var width := ceilf(size.x / piece) * piece
+		var corner := pose * Vector3(-width / 2, -size.y / 2, size.z / 2)
+		var panel := Kit.panel(Kit.BRICK, corner, pose.basis.z, width, size.y, size.z, stone, stone)
+		panel.name = post.name
+		# Keep the exact baked silhouette and lightmap paths until the first hole.
+		panel.layers = 0
+		for child in post.get_children():
+			if child is MeshInstance3D:
+				child.transform = panel.transform.affine_inverse() * post.transform * child.transform
+				child.owner = null
+				post.remove_child(child)
+				panel.add_child(child)
+		posts.remove_child(post)
+		post.free()
+		posts.add_child(panel)
+
+
+func _open_post(panel: BreakablePanel) -> void:
+	if panel.get_parent() != $Posts or panel.layers != 0 or panel.hole_area() <= 0:
+		return
+	for child in panel.get_children():
+		if child is MeshInstance3D:
+			child.hide()
+	panel.layers = 1

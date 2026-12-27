@@ -289,7 +289,7 @@ func hear(from: int, what: StringName, about: Array) -> void:
 
 
 func _may(id: int) -> bool:
-	return not game.is_dead(id) and game._rules.may_move(id)
+	return not game.is_dead(id) and game.may_interact(id)
 
 
 # --- every step ---

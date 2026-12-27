@@ -93,7 +93,7 @@ func _process(delta: float) -> void:
 	var seconds := ceili(game.time_left)
 	clock.text = "%d:%02d" % [seconds / 60, seconds % 60] if game.phase != MatchRules.WAITING else ""
 	clock.modulate = BAD if game.phase == MatchRules.FIGHT and game.time_left <= WARN else Color.WHITE
-	what_now.text = {MatchRules.WAITING: "Waiting for everyone to load", MatchRules.COUNTDOWN: "Get ready", MatchRules.LOOTING: "Defenders search the house",
+	what_now.text = {MatchRules.WAITING: "Waiting for everyone to load", MatchRules.COUNTDOWN: "Get ready", MatchRules.LOOTING: "Scout outside" if game.scouting() else "Search the house",
 			MatchRules.FIGHT: "Attackers are coming" if game.my_team() == 1 else "Kill every defender before time runs out", MatchRules.OVER: "Next round"}[game.phase]
 	_phase_for += delta
 	what_now.modulate.a = 1.0 if game.phase == MatchRules.WAITING else clampf(CLOSE - _phase_for, 0.0, 1.0)
@@ -156,7 +156,9 @@ func _on_phase(now: int) -> void:
 			else:
 				say("Defend the house", "You have no weapon yet. Search drawers, wardrobes and boxes.", 9.0)
 		MatchRules.LOOTING:
-			if not attacks:
+			if attacks:
+				say("Scout the house", "Choose an entry point. The barriers drop in %d seconds." % ceili(game.time_left))
+			else:
 				say("Find a weapon", "The attackers come in %d seconds." % ceili(game.time_left))
 		MatchRules.FIGHT:
 			say("Go!" if attacks else "They are coming")
@@ -225,10 +227,11 @@ func _make_pause() -> Control:
 	rows.add_theme_constant_override("separation", 14)
 	back.add_child(rows)
 	rows.add_child(UseHint.words("The game goes on", 1.0, 26))
-	for one: Array in [["Back to the game", "resume"], ["Leave to the menu", "leave"], ["Quit", "quit"]]:
+	for one: Array in [["Back to the game", "resume"], ["Settings", "settings"], ["Return everyone to lobby", "lobby"], ["Leave to the menu", "leave"], ["Quit", "quit"]]:
 		var button := Button.new()
 		button.text = one[0]
 		button.name = one[1]
+		button.visible = button.name != "lobby"
 		button.focus_mode = FOCUS_NONE # space and enter belong to the game
 		button.add_theme_font_size_override("font_size", 22)
 		rows.add_child(button)

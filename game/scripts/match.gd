@@ -39,7 +39,7 @@ const ASKS := {
 	&"reload": [TYPE_INT, TYPE_FLOAT],
 	&"reloaded": [TYPE_INT, TYPE_INT],
 	&"lay": [TYPE_STRING, TYPE_INT],
-	&"door": [TYPE_INT, TYPE_VECTOR3],
+	&"door": [TYPE_INT, TYPE_VECTOR3, TYPE_BOOL],
 	&"glass": [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3],
 	&"climb": [TYPE_VECTOR3],
 	&"clear": [TYPE_INT, TYPE_VECTOR3],
@@ -67,7 +67,7 @@ const ASKS := {
 
 var session: Node
 var make_body: Callable ## () -> Avatar; tests use something simpler
-var times := [] ## countdown, looting, fight; empty for the usual ones
+var times := [5.0, 35.0, 120.0] ## countdown, looting, fight; empty for the usual ones
 var hears := {} ## for Session: what comes over the network, by name
 
 var phase := MatchRules.WAITING
@@ -90,6 +90,7 @@ var _on := false
 var _gone := {} ## who is dead
 var _clock := 0.0
 var _tick := 0
+var _opened_at := {}
 var _ping := 0.0
 var _reloading: WeaponStats
 var _planted := {} ## by number: {node, by, heavy, panel, at}
@@ -185,7 +186,6 @@ func _begin() -> void:
 			_packs[id] = Gear.Pack.of_role(roles[id]) if roles.has(id) else Gear.Pack.new()
 			_wear(_vitals[id], _packs[id])
 	session.match_node = self
-	_ask(&"loaded", [])
 
 
 ## From now on furniture and small things are the same for everybody. For Play, when the map is ready.
@@ -228,7 +228,11 @@ func name_of(id: int) -> String:
 
 
 func may_move() -> bool:
-	return not is_dead() and (phase == MatchRules.FIGHT or phase == MatchRules.OVER or phase == MatchRules.LOOTING and my_team() == session.DEFENDERS)
+	return not is_dead() and (phase == MatchRules.FIGHT or phase == MatchRules.OVER or phase == MatchRules.LOOTING)
+
+
+func scouting() -> bool:
+	return phase == MatchRules.LOOTING and my_team() == session.ATTACKERS
 
 
 ## Attackers find nothing in the house. What one of them put down they may take back.
@@ -292,7 +296,11 @@ func _starts() -> Dictionary:
 		var ids := _team(team)
 		for i in ids.size():
 			var at: Transform3D = (here[i % here.size()] as Node3D).global_transform if here else player.global_transform
-			var beside: Vector2 = RING[(i / maxi(here.size(), 1)) % RING.size()]
+			var slot := i / maxi(here.size(), 1)
+			var beside: Vector2 = RING[slot % RING.size()]
+			# Large attacking teams share a single marker. Continue in fresh rows.
+			if slot >= RING.size():
+				beside = Vector2((slot - RING.size()) % 5 - 2, 3 + (slot - RING.size()) / 5) * 1.1
 			at.origin += Vector3(beside.x, 0, beside.y)
 			places[ids[i]] = at
 	return places
@@ -346,16 +354,27 @@ func _arm() -> void:
 func _physics_process(delta: float) -> void:
 	_clock += delta
 	_tick += 1
+	if _tick == 2:
+		player.clear_spawn()
 	time_left = maxf(0.0, time_left - delta)
+	# Announce readiness only after the loading cover has released keyboard input.
+	if phase == MatchRules.WAITING and _tick >= 3 and not get_node_or_null("../WarmUp"):
+		_ping -= delta
+		if _ping <= 0:
+			_ping = 0.5
+			_ask(&"loaded", [])
 	if is_host():
+		if phase == MatchRules.WAITING and session.is_online():
+			for id: int in teams:
+				if not session.players.has(id) and not _gone.has(id):
+					player_left(id)
+			if not session.round.practice and (alive(0) == 0 or alive(1) == 0):
+				_stop()
+				session.to_lobby()
+				return
 		_lead(delta)
 		if not _on:
 			return
-	elif phase == MatchRules.WAITING:
-		_ping -= delta
-		if _ping <= 0: # the host may still be loading, then it hears nothing
-			_ping = 0.5
-			_ask(&"loaded", [])
 	_hold_back()
 	_watch_reload()
 	if _tick % EVERY == 0 and not is_dead():
@@ -462,7 +481,7 @@ func _on_asked(from: int, about: Array, what: StringName) -> void:
 		&"reload": _hear_reload(from, about[0], about[1])
 		&"reloaded": _hear_reloaded(from, about[0], about[1])
 		&"lay": _hear_lay(from, about[0], about[1])
-		&"door": _hear_door(from, about[0], about[1])
+		&"door": _hear_door(from, about[0], about[1], about[2])
 		&"glass": _hear_glass(from, about[0], about[1], about[2])
 		&"climb": _hear_climb(from, about[0])
 		&"clear": _hear_clear(from, about[0], about[1])
@@ -513,7 +532,7 @@ func _hear_state(id: int, state: PackedFloat32Array) -> void:
 	if state.size() != 14 or Array(state).any(func(value: float) -> bool: return not is_finite(value)) or _gone.has(id):
 		return
 	var at := Vector3(state[1], state[2], state[3])
-	if not _rules.may_move(id) and at.distance_to(_places[id]) > HOLD:
+	if _rules.phase() in [MatchRules.WAITING, MatchRules.COUNTDOWN] and at.distance_to(_places[id]) > HOLD:
 		return
 	if _states.has(id) and _states[id][0] >= state[0]: # overtaken on the way
 		return
@@ -533,7 +552,7 @@ func _hear_shot(id: int, gun: int, from: Vector3, way: Vector3, dice: int) -> vo
 
 func _hear_blow(id: int, eye: Vector3, way: Vector3, butt: bool) -> void:
 	var now := Time.get_ticks_msec()
-	if not _rules.may_move(id) or way.length() < 0.5 or eye.distance_to(_place_of(id)) > REACH or now - _blows.get(id, -10000) < BLOW_PAUSE:
+	if not may_interact(id) or way.length() < 0.5 or eye.distance_to(_place_of(id)) > REACH or now - _blows.get(id, -10000) < BLOW_PAUSE:
 		return
 	_blows[id] = now
 	butt = butt and not _packs[id].guns.is_empty()
@@ -554,7 +573,7 @@ func _hear_reloaded(id: int, gun: int, rounds: int) -> void:
 
 func _hear_lay(id: int, item: String, rounds: int) -> void:
 	var carried: Gear.Pack = _packs[id]
-	if not _rules.may_move(id) or not (Gear.is_gun(item) or Gear.gun_of(item) or carried.items.has(item)):
+	if not may_interact(id) or not (Gear.is_gun(item) or Gear.gun_of(item) or carried.items.has(item)):
 		return
 	var left: int = carried.rounds.get(item, -1) if Gear.is_gun(item) else rounds
 	if carried.lay_down(item, rounds):
@@ -571,27 +590,37 @@ func _place_of(id: int) -> Vector3:
 	return Vector3(_states[id][1], _states[id][2], _states[id][3]) if _states.has(id) else _places.get(id, Vector3.ZERO)
 
 
-func _hear_door(id: int, number: int, eye: Vector3) -> void:
+func may_interact(id: int) -> bool:
+	return _rules.may_move(id) and not (_rules.phase() == MatchRules.LOOTING and teams[id] == session.ATTACKERS)
+
+
+func _hear_door(id: int, number: int, eye: Vector3, opening: bool) -> void:
 	var door := world.panel_by_number(number)
-	if _rules.may_move(id) and door and door.hinge > 0 and eye.distance_to(_place_of(id)) < REACH:
-		world.use_door(door, eye)
+	if may_interact(id) and door and door.hinge > 0 and eye.distance_to(_place_of(id)) < REACH:
+		# Two open requests must never toggle the same leaf twice.
+		if opening:
+			_opened_at[number] = _clock
+		elif _clock - _opened_at.get(number, -1.0) < 0.25:
+			return
+		if opening != (not is_zero_approx(world.door_target(door))):
+			world.use_door(door, eye)
 
 
 func _hear_glass(id: int, number: int, at: Vector3, way: Vector3) -> void:
 	var pane := world.panel_by_number(number)
-	if _rules.may_move(id) and pane and at.distance_to(_place_of(id)) < REACH and way.length() > 0.5:
+	if may_interact(id) and pane and at.distance_to(_place_of(id)) < REACH and way.length() > 0.5:
 		push_out(world, pane, at, way.normalized())
 
 
 func _hear_climb(id: int, at: Vector3) -> void:
-	if _rules.may_move(id) and at.distance_to(_place_of(id)) < REACH:
+	if may_interact(id) and at.distance_to(_place_of(id)) < REACH:
 		_say(&"climbs", [id, at])
 
 
 ## Somebody climbs through a window: what is left in it goes. It has to be broken already.
 func _hear_clear(id: int, number: int, at: Vector3) -> void:
 	var part := world.panel_by_number(number)
-	if _rules.may_move(id) and part and at.distance_to(_place_of(id)) < REACH and _is_at(part, at):
+	if may_interact(id) and part and at.distance_to(_place_of(id)) < REACH and _is_at(part, at):
 		Vault.clear(world, part)
 
 
@@ -619,9 +648,12 @@ func _hear_smoke(id: int, from: Vector3, speed: Vector3) -> void:
 
 func _hear_take(id: int, number: int, in_hand: int) -> void:
 	var item: String = loot.item_of(number) if loot else ""
-	if item == "" or not loot.is_near(number, _place_of(id), REACH) or Gear.is_gun(item) and Gear.stats_of(item) == null or teams[id] != session.DEFENDERS and not _ours.has(number) or not _rules.may_move(id):
+	if item == "" or not loot.is_near(number, _place_of(id), REACH) or Gear.is_gun(item) and Gear.stats_of(item) == null or teams[id] != session.DEFENDERS and not _ours.has(number) or not may_interact(id):
 		return
 	var carried: Gear.Pack = _packs[id]
+	item = carried.pickup(item)
+	if Gear.gun_of(item) and loot.rounds_of(number) == 0:
+		return
 	var left := _makes_room(carried, item, in_hand)
 	if left == "" and not carried.can_take(item):
 		return
@@ -655,7 +687,7 @@ func _drop(what: Array, at: Vector3, by := 0) -> void:
 	var there := []
 	for i in what.size():
 		var turn := i * TAU / what.size()
-		var place := at + Vector3(cos(turn), 0, sin(turn)) * (0.45 if what.size() > 1 else 0.0) + Vector3.UP * 0.5
+		var place := at + Vector3(cos(turn), 0, sin(turn)) * (0.26 if what.size() > 1 else 0.0) + Vector3.UP * 0.5
 		there.append([what[i][0], what[i][1], place, loot.drop(what[i][0], what[i][1], place)])
 		if teams.get(by, session.DEFENDERS) == session.ATTACKERS:
 			_ours[there[-1][3]] = true
@@ -917,7 +949,10 @@ func _on_went(about: Array) -> void:
 
 ## Asks for a thing that lies in reach.
 func want(number: int) -> void:
-	var item: String = loot.item_of(number)
+	var item := pack.pickup(loot.item_of(number))
+	if Gear.gun_of(item) and loot.rounds_of(number) == 0:
+		told.emit("No rounds left")
+		return
 	var in_hand := rifle.stats.gun if rifle.is_armed() else -1
 	if pack.why_not(item):
 		told.emit(pack.why_not(item))
@@ -935,7 +970,7 @@ func want(number: int) -> void:
 
 ## Puts a gun, a magazine with this many rounds or an item on the floor. False when I have none.
 func lay_down(item: String, rounds := -1) -> bool:
-	if _on and not may_move() or not (Gear.is_gun(item) or Gear.gun_of(item) or pack.items.has(item)):
+	if _on and (not may_move() or scouting()) or not (Gear.is_gun(item) or Gear.gun_of(item) or pack.items.has(item)):
 		return false
 	var left: int = pack.rounds.get(item, -1) if Gear.is_gun(item) else rounds
 	if not pack.lay_down(item, rounds):
@@ -976,8 +1011,8 @@ func fill_magazines() -> void:
 	rifle.switch_to(rifle.guns.find(in_hand))
 
 
-func use_door(door: BreakablePanel, eye: Vector3) -> void:
-	_ask(&"door", [world.panel_number(door), eye])
+func use_door(door: BreakablePanel, eye: Vector3, opening: bool) -> void:
+	_ask(&"door", [world.panel_number(door), eye, opening])
 
 
 ## My fist or gun butt gets there.

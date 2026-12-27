@@ -40,13 +40,13 @@ TEST_CASE("a round waits until everybody has loaded and both teams are there") {
     CHECK(m.time_left() == 5);
 }
 
-TEST_CASE("five seconds, one minute, two minutes") {
+TEST_CASE("five seconds, 35 seconds, two minutes") {
     Match m = started();
     run(m, 4.9f);
     CHECK(m.phase() == Phase::Countdown);
     run(m, 0.2f);
     CHECK(m.phase() == Phase::Looting);
-    run(m, 59.7f);
+    run(m, 34.7f);
     CHECK(m.phase() == Phase::Looting);
     run(m, 0.3f);
     CHECK(m.phase() == Phase::Fight);
@@ -61,17 +61,17 @@ TEST_CASE("five seconds, one minute, two minutes") {
     CHECK(m.is_finished());
 }
 
-TEST_CASE("nobody moves in the countdown, only defenders while looting, everybody in the fight") {
+TEST_CASE("nobody moves in the countdown, both teams during preparation, everybody in the fight") {
     Match m = started();
     CHECK(!m.may_move(A));
     CHECK(!m.may_move(D));
     run(m, 5.1f);
-    CHECK(!m.may_move(A));
+    CHECK(m.may_move(A));
     CHECK(m.may_move(D));
     CHECK(!m.may_fight(A));
     CHECK(!m.may_fight(D));
     CHECK(!m.can_be_hurt(A));
-    run(m, 60);
+    run(m, 35);
     for (int id : {A, D}) {
         CHECK(m.may_move(id));
         CHECK(m.may_fight(id));

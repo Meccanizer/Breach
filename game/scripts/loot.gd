@@ -10,19 +10,19 @@ signal fell(number: int, to: Transform3D) ## off its furniture, or through a hol
 
 const REACH := Props.REACH
 const BESIDE := 0.14 ## small things are also found this far beside where one looks, more for larger ones
-const SHARE := 0.20 ## of all places hold something, and more for each defender, up to MOST_SHARE
+const SHARE := 0.30 ## of all places hold something, and more for each defender, up to MOST_SHARE
 const SHARE_EACH := 0.045
 const MOST_SHARE := 0.62
 const GUN_SHARE := 0.25 ## of what is hidden are firearms
-const OPENLY := 7.0 ## things lie on tables, and as many on the floor, and more for each defender
+const OPENLY := 12.0 ## things lie on tables, and as many on the floor, and more for each defender
 const OPENLY_EACH := 2.5
-const NEAREST := 3 ## pieces of furniture around a start, one of which holds a firearm
+const NEAREST := 2 ## pieces of furniture around a start, one of which holds a firearm
 const SAME_FLOOR := Vector2(-0.6, 2.5) ## how far below and above the feet of a start counts as the same storey
 const WALL := 4.0 ## meters longer a way counts with a wall in between
 const ROOM_REACH := 9.0 ## furniture that sees each other over at most this is in one room
-const ROOM_SHARE := 1.6 ## no room has more than this times what it would have if all were spread evenly
+const ROOM_SHARE := 2.0 ## no room has more than this times what it would have if all were spread evenly
 const START_GUNS := {"pistol": 5.0, "smg": 4.0, "shotgun": 2.0, "rifle": 1.2}
-const FAR_GUNS := {"pistol": [2.0, 0.0], "smg": [3.0, 0.4], "rifle": [3.0, 1.5], "shotgun": [2.5, 0.8], "sniper": [2.0, 2.5]} ## how often, and how much it likes to be far from every start
+const EXTRA_GUNS := {"pistol": [2.0, 0.0], "smg": [3.0, 0.4], "rifle": [3.0, 1.5], "shotgun": [2.5, 0.8], "sniper": [2.0, 2.5]} ## draw weight and additional preference for nearby rooms
 const REST := {"medkit": 0.65, "vest_light": 1.7, "vest_heavy": 0.8, "helmet": 1.7, "smoke": 0.5, "charge": 0.2, "strip": 0.2, "ammo": 4.0}
 const WET: Array[String] = ["washing_machine", "sink_unit", "kitchen_cabinet", "wall_cabinet", "fridge", "wash_basin", "mirror"] ## kitchens and bathrooms, where medkits are
 const TABLES := {"dining_table": "top", "coffee_table": "top", "stool": "seat", "workbench": "top", "tv_stand": "top", "nightstand": "top", "telephone_table": "top",
@@ -205,7 +205,7 @@ func drop(item: String, rounds: int, at: Vector3, number := -1) -> int:
 	var turn := it.number * 2.4
 	it.node.global_transform = Transform3D(Basis(Vector3.UP, turn), at)
 	it.node.show()
-	_let_fall(it, _aside(at, Vector3(cos(turn), 0, sin(turn)) * 0.18))
+	_let_fall(it, _aside(at, Vector3(cos(turn), 0, sin(turn)) * 0.12))
 	return it.number
 
 
@@ -282,6 +282,8 @@ func _find_places(starts: Array[Vector3]) -> void:
 	var rays := _ray_through(things)
 	var one_each: Array[Place] = []
 	for thing: RigidBody3D in things:
+		if not _inside(_start_of(thing).origin):
+			continue
 		var kind: String = thing.get_meta("kind", "")
 		var first := _places.size()
 		for hold: Dictionary in Furniture.facts(kind).get("holds", []):
@@ -370,16 +372,22 @@ func _deal(starts: Array[Vector3]) -> void:
 		var gun := _put_near(starts[i], i)
 		if gun:
 			guns.append(gun)
+	# Every round offers the complete loadout, even with one defender.
+	for gun in Gear.GUNS:
+		if not gun in guns and _put_somewhere(gun):
+			guns.append(gun)
+	for item: String in ["helmet", "vest_light", "vest_heavy", "medkit", "smoke", "strip", "charge"]:
+		_put_somewhere(item)
 	var most := maxi(starts.size() + 1, roundi(total * GUN_SHARE))
 	while guns.size() < most:
-		var gun := _pick(FAR_GUNS, func(name: String) -> float: return FAR_GUNS[name][0])
-		if not _put_somewhere(gun, FAR_GUNS[gun][1]):
+		var gun := _pick(EXTRA_GUNS, func(name: String) -> float: return EXTRA_GUNS[name][0])
+		if not _put_somewhere(gun, EXTRA_GUNS[gun][1]):
 			gun = "pistol"
 			if not _put_somewhere(gun):
 				break
 		guns.append(gun)
-	for i in ceili(guns.size() * 0.8): # more for those that are there
-		_put_somewhere("ammo_" + guns[i % guns.size()])
+	for gun in guns:
+		_put_somewhere("ammo_" + gun)
 	for tries in count * 2:
 		if _places.filter(func(place: Place) -> bool: return place.used and not place.extra).size() >= total:
 			break
@@ -388,6 +396,45 @@ func _deal(starts: Array[Vector3]) -> void:
 			item = "ammo_" + (guns[_dice.randi_range(0, guns.size() - 1)] if guns else "pistol")
 		_put_somewhere(item)
 	_lay_openly(starts.size(), guns)
+	_complete_set()
+
+
+func _inside(at: Vector3) -> bool:
+	var rooms: Dictionary = world.get_meta("room_corners", {})
+	for id: String in rooms:
+		if id in Barriers.OUTSIDE:
+			continue
+		var room: Array = rooms[id]
+		if absf(at.y - room[1]) < 2.5 and Geometry2D.is_point_in_polygon(Vector2(at.x, -at.z), room[0]):
+			return true
+	return rooms.is_empty()
+
+
+## Long guns and bulky gear may not fit any remaining container. Use clear
+## floor near indoor markers. Reserve IDs independently of local physics.
+func _complete_set() -> void:
+	var markers := world.get_node_or_null("Spawns")
+	if not markers:
+		return
+	for item: String in Gear.ITEMS:
+		var number := _next
+		_next += 1
+		if _items.values().any(func(it: Item) -> bool: return it.item == item):
+			continue
+		var size: Vector3 = _model(item).size
+		for marker: Node3D in markers.get_children():
+			var at := marker.global_position
+			if not _inside(at):
+				continue
+			var ground := _floor_below(at + Vector3.UP * 0.25)
+			if not ground or absf(ground.position.y - at.y) > 0.2:
+				continue
+			at = ground.position
+			if _items.values().any(func(it: Item) -> bool: return it.node.global_position.distance_to(at) < 0.85):
+				continue
+			if _is_empty(Transform3D(Basis.IDENTITY, at + Vector3.UP * (size.y / 2 + 0.03)), size, null):
+				_lay_at(item, Transform3D(Basis.IDENTITY, at), ground.collider, number)
+				break
 
 
 ## A firearm for this start and a magazine for it. Which one is chance, but it is among the nearest furniture that has room for one.
@@ -442,18 +489,21 @@ func _first_things(near: Array, count: int) -> Array:
 	return here
 
 
-## Somewhere it fits and belongs, rather where little lies yet. far: how much it prefers to be away from every start.
-func _put_somewhere(item: String, far := 0.0) -> bool:
-	var farthest := 0.01
-	for place in _places:
-		farthest = maxf(farthest, minf(place.near, 60.0))
+## Prefer nearby rooms and group matching ammunition with a weapon.
+func _put_somewhere(item: String, near_bonus := 0.0) -> bool:
+	var gun := Gear.gun_of(item)
+	var weapons := _items.values().filter(func(it: Item) -> bool: return it.item == gun) if gun else []
 	var shares: Array[float] = []
 	var sum := 0.0
 	for place in _places:
 		var share := 0.0
 		if _is_free(place) and _belongs(item, place) and _has_share_left(place) and _fits(item, place):
 			share = 1.0 / (1.0 + 4.0 * _in_room.get(place.room, 0) / maxf(_room_size.get(place.room, 1), 1.0))
-			share *= pow(clampf(place.near / farthest, 0.05, 1.0), far)
+			share *= 1.0 + (6.0 + near_bonus) / (1.0 + minf(place.near, 60.0))
+			for weapon: Item in weapons:
+				if weapon.thing and _in_thing[weapon.thing][0].room == place.room:
+					share *= 12.0
+					break
 		shares.append(share)
 		sum += share
 	if sum <= 0.0:
@@ -633,14 +683,14 @@ func _lay_beside(what: String, things: Array, count: int, pick: Callable) -> voi
 			var out: float = room.z / 2 + size.z / 2 + 0.03 + _dice.randf() * 0.08
 			var at := start * Transform3D(turn * Basis(Vector3.UP, (_dice.randf() - 0.5) * 0.12), turn * Vector3((_dice.randf() - 0.5) * 0.3, 0, out))
 			var ground := _floor_below(at.origin + Vector3.UP * 0.3)
-			if ground and absf(ground.position.y - start.origin.y) < 0.05 and _is_empty(at.translated(Vector3.UP * (size.y / 2 + 0.03)), size + Vector3(0, 0.02, 0), null):
+			if ground and _inside(ground.position) and absf(ground.position.y - start.origin.y) < 0.05 and _is_empty(at.translated(Vector3.UP * (size.y / 2 + 0.03)), size + Vector3(0, 0.02, 0), null):
 				at.origin.y = ground.position.y
 				_lay_at(item, at, ground.collider, number)
 				break
 
 
 func _of_kinds(kinds: Array) -> Array:
-	var found := get_tree().get_nodes_in_group(Props.GROUP).filter(func(thing: Node) -> bool: return thing is RigidBody3D and world.is_ancestor_of(thing) and thing.get_meta("kind", "") in kinds)
+	var found := get_tree().get_nodes_in_group(Props.GROUP).filter(func(thing: Node) -> bool: return thing is RigidBody3D and world.is_ancestor_of(thing) and thing.get_meta("kind", "") in kinds and _inside(_start_of(thing).origin))
 	found.sort_custom(func(a: Node, b: Node) -> bool: return _name_for_all(a) < _name_for_all(b))
 	return found
 
