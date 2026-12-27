@@ -6,9 +6,9 @@ using namespace core;
 
 namespace {
 
-// A wall across the way, one meter ahead.
+// A wall across the way, within melee reach.
 uint32_t wall(World &w, Material material, float thick = 0.05f) {
-    return w.add_panel({{1, 0, 1}, {-1, 0, 0}, {0, 1, 0}, {0, 0, -1}}, PanelGrid(material, 32, 32, thick));
+    return w.add_panel({{1, 0, 1.8f}, {-1, 0, 0}, {0, 1, 0}, {0, 0, -1}}, PanelGrid(material, 32, 32, thick));
 }
 
 const Vec3 EYE{0, 0.8f, 0}, AHEAD{0, 0, 1};
@@ -24,7 +24,7 @@ int broken(Material material, const BlowDef &blow) {
 } // namespace
 
 TEST_CASE("a fist goes through drywall and glass, a gun butt through wood as well, neither through brick") {
-    CHECK(broken(Material::Drywall, FIST) > 0);
+    CHECK(broken(Material::Drywall, FIST) >= 8);
     CHECK(broken(Material::Glass, FIST) > 0);
     CHECK(broken(Material::Wood, FIST) == 0);
     CHECK(broken(Material::Wood, BUTT) > 0);
@@ -48,10 +48,10 @@ TEST_CASE("blows break a door open: three with the butt, five with the fist") {
     }
 }
 
-TEST_CASE("a blow strikes the person in front, but not who gives it, and reaches no further than an arm") {
+TEST_CASE("a blow strikes the person in front within reach, but not who gives it") {
     World w;
     w.set_body(1, {{{0, 0.8f, 0}, {0, 0.9f, 0}, 0.2f, Zone::Head}});
-    w.set_body(7, {{{0, 0.5f, 1}, {0, 1.0f, 1}, 0.2f, Zone::Chest}});
+    w.set_body(7, {{{0, 0.5f, 1.8f}, {0, 1.0f, 1.8f}, 0.2f, Zone::Chest}});
     CHECK(w.blow(EYE, AHEAD, BUTT, 1).landed);
     const auto events = w.take_events();
     REQUIRE(events.size() == 1);
@@ -60,7 +60,7 @@ TEST_CASE("a blow strikes the person in front, but not who gives it, and reaches
     CHECK(events[0].owner == 1);
     CHECK(events[0].gun == BUTT.kind);
     CHECK(events[0].damage == BUTT.damage);
-    CHECK_FALSE(w.blow({0, 0.8f, -1.5f}, AHEAD, BUTT, 1).landed);
+    CHECK_FALSE(w.blow({0, 0.8f, -0.5f}, AHEAD, BUTT, 1).landed);
     CHECK_FALSE(w.blow(EYE, {0, 0, -1}, BUTT, 1).landed);
 }
 

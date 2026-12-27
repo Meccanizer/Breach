@@ -105,6 +105,7 @@ inline constexpr BlowDef FIST{15, 75, 0.2f, GUN_COUNT};
 inline constexpr BlowDef BUTT{35, 190, 0.34f, GUN_COUNT + 1};
 inline constexpr BlowDef BLOWS[] = {FIST, BUTT};
 inline constexpr int KIND_COUNT = GUN_COUNT + 2; // of everything that hurts, blasts aside
-inline constexpr float BLOW_REACH = 1.35f;       // meters from the eye
+inline constexpr float BLOW_REACH = 2.0f;        // meters from the eye
+inline constexpr float BLOW_HOLE_SCALE = 2.0f;   // wall and window hole radius
 
 } // namespace core
