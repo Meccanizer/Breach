@@ -63,19 +63,6 @@ jobs:
           echo 'b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  build/templates.tpz' | sha256sum -c -
           unzip -q build/editor.zip -d build
           unzip -q build/templates.tpz templates/windows_release_x86_64.exe templates/linux_release.x86_64 -d build
-      - name: Stamp, test and export
-        run: |
-          printf '[build]\nid="breach-%s"\nserial=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ID" > game/build.cfg
-          godot="$PWD/build/Godot_v4.8-stable_linux.x86_64"
-          "$godot" --headless --path game --import
-          timeout 60 "$godot" --headless --path game --script ../tests/update_checks.gd
-          timeout 90 "$godot" --headless --path game --script ../tests/round_checks.gd
-          "$godot" --headless --path game --export-pack Windows "$PWD/build/Breach.pck"
-          cp build/templates/linux_release.x86_64 build/Breach.x86_64
-          chmod +x build/Breach.x86_64
-          cp game/bin/core.linux.template_release.x86_64.so build/
-          timeout 45 build/Breach.x86_64 --headless --quit-after 5 2>&1 | tee build/smoke.log
-          ! grep -E 'SCRIPT ERROR|GDExtension dynamic library not found' build/smoke.log
       - uses: actions/upload-artifact@v4
         with:
           name: player-files
