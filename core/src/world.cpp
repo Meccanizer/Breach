@@ -244,7 +244,7 @@ World::Landed World::blow(Vec3 eye, Vec3 way, const BlowDef &def, uint32_t owner
             } else if (door(hit.panel)) {
                 if (!hurt_door(hit.panel, def.door, out.pos, way)) strike(hit.panel, out.pos, way, def.energy);
             } else {
-                strike(hit.panel, out.pos, way, def.energy);
+                strike(hit.panel, out.pos, way, def.energy, BLOW_HOLE_SCALE);
                 strike_beside(hit.panel, out.pos, way, def.energy);
             }
         } else {
@@ -280,7 +280,7 @@ void World::strike_beside(uint32_t id, Vec3 pos, Vec3 way, float energy) {
                 at = middle;
             }
         }
-        if (at.x >= 0) strike(other, pose.origin + pose.right * at.x + pose.up * at.y, way, energy);
+        if (at.x >= 0) strike(other, pose.origin + pose.right * at.x + pose.up * at.y, way, energy, BLOW_HOLE_SCALE);
     }
 }
 
@@ -584,7 +584,7 @@ bool World::clear_out(uint32_t id) {
     return true;
 }
 
-bool World::strike(uint32_t id, Vec3 pos, Vec3 way, float energy) {
+bool World::strike(uint32_t id, Vec3 pos, Vec3 way, float energy, float hole_scale) {
     PanelGrid &grid = panel(id);
     float needed = 0;
     switch (grid.material()) {
@@ -600,7 +600,9 @@ bool World::strike(uint32_t id, Vec3 pos, Vec3 way, float energy) {
     const bool from_back = to_local(pose, way).z > 0;
     BulletDef blow{};
     // thin bars snap where a board only gets a hole
-    blow.hole = std::min((grid.is_frame() ? 0.13f : 0.05f) * std::sqrt(energy / needed), grid.material() == Material::Glass ? 0.3f : grid.is_frame() ? 0.2f : 0.14f);
+    const float base_hole = (grid.is_frame() ? 0.13f : 0.05f) * std::sqrt(energy / needed);
+    const float max_hole = grid.material() == Material::Glass ? 0.3f : grid.is_frame() ? 0.2f : 0.14f;
+    blow.hole = std::min(base_hole, max_hole) * hole_scale;
     const int whole = grid.solid_count();
     Event e;
     e.type = Event::PanelHit;

@@ -122,7 +122,7 @@ public:
     std::vector<uint32_t> blast(uint32_t panel, Vec2 center, Blast kind, uint32_t seed);
 
     // Something thrown lands on a wall. energy: in joules. True if something of the wall broke.
-    bool strike(uint32_t panel, Vec3 pos, Vec3 way, float energy);
+    bool strike(uint32_t panel, Vec3 pos, Vec3 way, float energy, float hole_scale = 1.0f);
 
     // A blind that is drawn up is in nobody's way. Its holes stay.
     void draw_up(uint32_t panel, bool up) { panels_[panel - 1].away = up; }
