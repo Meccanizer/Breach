@@ -147,7 +147,29 @@ func _build() -> void:
 	fullscreen.toggled.connect(set_fullscreen)
 	visibility_changed.connect(func() -> void:
 		fullscreen.set_pressed_no_signal(get_window().mode == Window.MODE_FULLSCREEN))
-	rows.add_child(fullscreen)
+	var sound := HBoxContainer.new()
+	sound.add_theme_constant_override("separation", 24)
+	rows.add_child(sound)
+	sound.add_child(fullscreen)
+	sound.add_child(UseHint.words("Master volume", 0.85, 21))
+	var volume := HSlider.new()
+	volume.name = "MasterVolume"
+	volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	volume.step = 1
+	volume.value = _config.get_value("audio", "volume", 100)
+	sound.add_child(volume)
+	var percent := UseHint.words("", 0.9, 21)
+	percent.custom_minimum_size.x = 68
+	sound.add_child(percent)
+	var apply_volume := func(value: float) -> void:
+		AudioServer.set_bus_volume_linear(0, value / 100.0)
+		AudioServer.set_bus_mute(0, value == 0)
+		percent.text = "%d%%" % int(value)
+	apply_volume.call(volume.value)
+	volume.value_changed.connect(func(value: float) -> void:
+		apply_volume.call(value)
+		_config.set_value("audio", "volume", int(value))
+		_config.save(FILE))
 	_status = UseHint.words("", 0.8, 19)
 	rows.add_child(_status)
 	var scroll := ScrollContainer.new()

@@ -1,26 +1,28 @@
 class_name JoinCode
-## LAN and public endpoints, a session secret and an optional rendezvous ID.
+## The code a host gives to friends: where the host's game can be reached, at home and over the internet, and a secret
+## that only somebody with the code knows. 25 letters and digits, without any that are easily mixed up.
+## When the host's router lets in only those the host has written to first, the guest sends back an answer: where the guest is.
+
 const LETTERS := "0123456789ABCDEFGHJKMNPQRSTVWXYZ" ## 5 bits each
 const ALIKE := {"O": "0", "I": "1", "L": "1", "U": "V"}
 const BYTES := 15
-const ROOM_BYTES := 8
+const ANSWER_BYTES := 6
 const GROUP := 5 ## letters between two dashes
-const MAX_SECRET := 0xffffff
+const NEEDS_ANSWER := 0x800000 ## in the secret
 
 
 ## home and internet: addresses like "192.168.0.5", "" for none. outer: the port on the internet, where it is another one.
-static func make(home: String, internet: String, port: int, secret: int, outer := 0, room := PackedByteArray()) -> String:
+static func make(home: String, internet: String, port: int, secret: int, outer := 0, needs_answer := false) -> String:
 	outer = outer if outer else port
+	secret = secret & (NEEDS_ANSWER - 1) | (NEEDS_ANSWER if needs_answer else 0)
 	var bytes := _bytes_of(home) + _bytes_of(internet)
 	bytes.append_array([port >> 8, port & 255, outer >> 8, outer & 255, secret >> 16 & 255, secret >> 8 & 255, secret & 255])
-	return _write(bytes + room)
+	return _write(bytes)
 
 
-## {home, internet, port, outer, secret, room}, or nothing when it can't be right. Spaces, dashes and small letters don't matter.
+## {home, internet, port, outer, secret, needs_answer}, or nothing when it can't be right. Spaces, dashes and small letters don't matter.
 static func read(code: String) -> Dictionary:
 	var bytes := _read(code, BYTES)
-	if bytes.is_empty():
-		bytes = _read(code, BYTES + ROOM_BYTES)
 	if bytes.is_empty():
 		return {}
 	var port := bytes[8] << 8 | bytes[9]
@@ -28,7 +30,21 @@ static func read(code: String) -> Dictionary:
 	if port == 0 or outer == 0:
 		return {}
 	var secret := bytes[12] << 16 | bytes[13] << 8 | bytes[14]
-	return {"home": _address(bytes, 0), "internet": _address(bytes, 4), "port": port, "outer": outer, "secret": secret, "room": bytes.slice(BYTES)}
+	return {"home": _address(bytes, 0), "internet": _address(bytes, 4), "port": port, "outer": outer, "secret": secret & (NEEDS_ANSWER - 1), "needs_answer": secret & NEEDS_ANSWER != 0}
+
+
+static func make_answer(address: String, port: int) -> String:
+	var bytes := _bytes_of(address)
+	bytes.append_array([port >> 8, port & 255])
+	return _write(bytes)
+
+
+## {address, port}, or nothing.
+static func read_answer(code: String) -> Dictionary:
+	var bytes := _read(code, ANSWER_BYTES)
+	if bytes.is_empty() or _address(bytes, 0) == "" or bytes[4] + bytes[5] == 0:
+		return {}
+	return {"address": _address(bytes, 0), "port": bytes[4] << 8 | bytes[5]}
 
 
 static func _write(bytes: PackedByteArray) -> String:

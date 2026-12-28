@@ -16,6 +16,25 @@ func check(ok: bool, message: String) -> void:
 
 
 func run() -> void:
+	var invite := JoinCode.make("192.168.1.7", "203.0.113.7", 24565, 12345, 24566, true)
+	var decoded := JoinCode.read(invite)
+	check(decoded.needs_answer and decoded.outer == 24566 and decoded.secret == 12345, "Host code")
+	var reply := JoinCode.make_answer("203.0.113.8", 24567)
+	check(JoinCode.read_answer(reply) == {"address": "203.0.113.8", "port": 24567}, "Answer code")
+	check(JoinCode.read_answer(invite).is_empty(), "Host code is not an answer")
+	var empty := Gear.Pack.new()
+	check(empty.speed_multiplier() > 1.0, "Empty pack speed boost")
+	for role in Gear.ROLES:
+		var pack := Gear.Pack.of_role(role)
+		check(pack.count_magazines() == 5 and pack.rounds[pack.guns[0]] == Gear.magazine_of(pack.guns[0]) and pack.count_magazines() <= pack.room(), role + " magazines")
+		check(pack.items.get("medkit") == 1, role + " medkit")
+		if role == "breacher":
+			check(pack.items.strip == 5 and pack.items.charge == 2, "Breacher charges")
+		var speed := pack.speed_multiplier()
+		check(speed < 1.0 and speed == Gear.Pack.from_data(pack.to_data()).speed_multiplier(), "Pack speed")
+		pack.spend("medkit")
+		check(pack.speed_multiplier() > speed, "Spending equipment restores speed")
+		check(pack.take("medkit"), role + " can replace a used kit")
 	var session = root.get_node("Session")
 	session.changes_scene = false
 	for team in [1, 0]:
@@ -29,14 +48,22 @@ func run() -> void:
 			await physics_frame
 		check(game.may_move() and not game.may_fight(), "Preparation movement")
 		check(game.time_left > 34 and game.time_left <= 35, "Loot timer")
-		check(scene.barriers.is_up, "House boundary")
+		check(scene.barriers.is_up and scene.barriers.visible, "House boundary")
 		check(game.may_interact(1) == (team == 1), "Scouts cannot enter or interact")
 		for gun in 6:
-			check(is_equal_approx(scene.world.bullet_speed(gun), 400.0), "Muzzle speed")
+			check(is_equal_approx(scene.world.bullet_speed(gun), 456.0), "Muzzle speed")
 		var loot = scene.loot
 		var kinds := {}
+		var base := int((loot._next + 3) / 4.0)
+		var rng := RandomNumberGenerator.new()
 		for number in loot.numbers():
-			kinds[loot.item_of(number)] = true
+			var item: String = loot.item_of(number)
+			kinds[item] = true
+			if Gear.is_gun(item):
+				rng.seed = hash([session.round.dice, "spares", number])
+				for i in rng.randi_range(1, 3):
+					var spare: int = base + 3 * (number - 1) + i
+					check(loot.item_of(spare) == "ammo_" + item and loot.rounds_of(spare) == Gear.magazine_of(item), "Matching full spare for " + item)
 			check(loot._inside(loot.node_of(number).global_position), "Outdoor loot")
 		for kind in load("res://scripts/gear.gd").ITEMS:
 			check(kinds.has(kind), "Missing " + kind)

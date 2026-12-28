@@ -19,7 +19,7 @@ inline constexpr float WEAKENED = 0.7f;     // blocks this far worn fall along w
 
 inline constexpr float GLASS_HOLE = 1.6f;  // holes in glass are this much wider than in wood
 inline constexpr float GLASS_HOLDS = 0.4f; // with less than this share of a pane left, the rest falls too
-inline constexpr float DOOR_HOLDS = 0.8f; // the same for a wooden door
+inline constexpr int DOOR_BREAK_PERCENT = 35;
 
 inline constexpr int MOST_DENTS = 160; // per wall; the oldest goes first
 inline constexpr float BRICK_DENT = 0.06f; // meters, at most
@@ -84,7 +84,7 @@ struct BulletDef {
     float door = 0;    // how much of what holds a shut door each one breaks up close, hole or no hole; at 1 in all it bursts open
 };
 
-inline constexpr float BULLET_SPEED = 400; // at the muzzle, the same for every gun
+inline constexpr float BULLET_SPEED = 456; // at the muzzle, the same for every gun
 inline constexpr BulletDef PISTOL{BULLET_SPEED, 34, 10, 0.036f, 12, 30, 7, 0.035f, false};
 inline constexpr BulletDef SMG{BULLET_SPEED, 25, 10, 0.036f, 8, 22, 8, 0.035f, false};
 inline constexpr BulletDef RIFLE{BULLET_SPEED, 40, 9, 0.022f, 20, 45, 20, 0.07f, false};

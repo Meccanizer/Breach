@@ -4,7 +4,6 @@ extends Node3D
 const THROW := 9.5 ## m/s
 const THROW_PAUSE := 1.2 ## seconds between two throws
 const PLANT_REACH := 2.4 ## meters
-const HEAVY_VEST := 0.95 ## share of the speed left in one
 const HEALING := 0.45 ## and while using a medkit
 const LEDGE_KEY := Vector3(-0.42, 0.12, 0) ## where the key to climb shows, from the middle of the edge: clear of the gun
 const USE_AGAIN := 0.6 ## seconds a press of the key is remembered while the hand is busy
@@ -48,8 +47,6 @@ var _right_clicked := false
 
 func _ready() -> void:
 	Settings.hide()
-	# The bundled Windows extension predates the new muzzle speed.
-	world.speed_scale *= 400.0 / world.bullet_speed(0)
 	rifle.world = world
 	rifle.fired.connect(_on_fired)
 	rifle.recoiled.connect(func(turn: Vector2) -> void: player.look(deg_to_rad(turn.x), deg_to_rad(turn.y)))
@@ -143,7 +140,7 @@ func _physics_process(delta: float) -> void:
 	_throw_wait -= delta
 	player.nod = rifle.model.head_turn
 	_healing -= delta
-	player.slowed = lerpf(1.0, 0.55, rifle.aim) * carry.slows() * (HEAVY_VEST if game.pack.vest == 2 else 1.0) * (HEALING if _healing > 0 else 1.0)
+	player.slowed = lerpf(1.0, 0.55, rifle.aim) * carry.slows() * game.pack.speed_multiplier() * (HEALING if _healing > 0 else 1.0)
 	if charge_hands.is_out() and (carry.is_busy() or _healing > 0 or watcher.on or player.held or game.is_on() and not game.may_fight()):
 		charge_hands.drop()
 	rifle.holding = carry.is_busy() or _healing > 0 or charge_hands.is_out()

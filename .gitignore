@@ -37,6 +37,5 @@ templates/
 game/tests/
 tools/*
 !tools/build.sh
-!tools/rendezvous.py
 !tools/player_zip.py
 PLAY.bat

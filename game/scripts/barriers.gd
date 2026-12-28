@@ -1,24 +1,23 @@
 class_name Barriers
 extends Node3D
-## Keeps defenders inside and scouts outside during preparation: striped, see-through walls just outside the outer ones, so they fill
+## Keeps defenders inside and scouts outside during preparation: opaque striped walls just outside the outer ones, so they fill
 ## every door, window and hole. Only the local player feels them. They are gone when the fight starts.
 
 const LAYER := 1 << 8 ## of physics
 const OUT := 0.3 ## meters from the middle of the outer walls
 const OUTSIDE: Array[String] = ["", "yard", "balcony", "earth"] ## in the names of what an opening lies between
-const FADE := 2.5 ## shares in a second
 const SIGN := Vector2(0.56, 0.36)
 const SIGN_HEIGHT := 1.45
 
 var is_up := false
 var _look := ShaderMaterial.new()
 var _sign_look := StandardMaterial3D.new()
-var _shown := 0.0
 var _body: StaticBody3D
 
 
 ## house: the root of the map, which knows its rooms and openings. A map that doesn't gets no barriers.
 func enclose(house: Node3D) -> void:
+	visible = false
 	_look.shader = load("res://shaders/barrier.gdshader")
 	_sign_look.albedo_texture = load("res://art/textures/no_passage.png")
 	_sign_look.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -132,14 +131,7 @@ static func is_way_out(opening: Dictionary) -> bool:
 
 func set_up(on: bool, player: CharacterBody3D) -> void:
 	is_up = on and _body != null
+	visible = is_up
 	if _body:
 		_body.collision_layer = LAYER if is_up else 0
 	player.collision_mask = player.collision_mask | LAYER if is_up else player.collision_mask & ~LAYER
-
-
-func _process(delta: float) -> void:
-	_shown = move_toward(_shown, 1.0 if is_up else 0.0, delta * FADE)
-	visible = _shown > 0.0
-	if visible:
-		_look.set_shader_parameter("shown", _shown)
-		_sign_look.albedo_color.a = _shown * 0.9
