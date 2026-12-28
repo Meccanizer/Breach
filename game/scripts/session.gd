@@ -5,6 +5,7 @@ extends Node
 
 signal changed ## who is here, or in which team
 signal code_made(code: String, reach: String) ## reach: how others get in, see `reach`
+signal answer_made(answer: String) ## for a guest: the host has to type this in
 signal joined
 signal ended(why: String) ## the game with the others is over; why: for people to read
 signal round_begins(round: Dictionary)
@@ -13,6 +14,9 @@ const PORT := 24565
 const PORTS := 10 ## tries this many from there on
 const MOST := 32
 const TRY_TIME := 3.0 ## seconds for each address
+const PATIENCE := 600.0 ## seconds a guest waits for the host to type in the answer
+const CALL_TIME := 90.0 ## seconds the host calls out to a guest
+const CALL_EVERY := 0.25
 const STAY_EVERY := 12.0
 const PLAY := "res://scenes/play.tscn"
 const MENU := "res://scenes/menu.tscn"
@@ -27,7 +31,8 @@ var score := [0, 0] ## rounds won by those who attack now, and by those who defe
 var my_name := "Player"
 var build := _read_build() ## a name for exactly this state of the game, made by tools/stamp.py; everyone needs the same
 var code := ""
-var reach := "" ## internet, direct, assisted, vpn, strict or home
+var reach := "" ## "internet"; "answer": only those whose answer was let in; "vpn": who is in the same virtual network; "home"; "strict": home, and the router is why
+var answer := "" ## what a guest has to send back to the host
 var obeyed := false ## what the game was started with has been done
 var last_words := "" ## why the last game ended, for the menu
 var match_node: Node ## the round's Match, once its map is there. It has `hears`: what it understands
@@ -45,10 +50,12 @@ var _refused := ""
 var _router: Thread
 var _opening := false ## asks around before the port is taken
 var _helper: Array = [] ## [address, port]: hears from us now and then, so that the router keeps our place
+var _calls: Array = [] ## [address, port, seconds left]: guests we write to, so that the router lets them in
+var _call_wait := 0.0
 var _stay_wait := 0.0
-var _rendezvous := preload("res://scripts/rendezvous.gd").new()
-var _attempt_assisted := false
-var _serial := 0 ## Keep packets from an abandoned match out of the next one.
+var _own_port := 0 ## a guest's, the same for every try once it has sent an answer
+var _host_at: Array = [] ## [address, port] of a host that has to let us in first
+var _patience := 0.0
 var _opened := 0 ## port on the router
 
 
@@ -100,7 +107,7 @@ func host() -> bool:
 			peer.set_bind_ip("127.0.0.1")
 	if peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		return false
-	_secret = randi_range(1, JoinCode.MAX_SECRET)
+	_secret = randi_range(1, JoinCode.NEEDS_ANSWER - 1)
 	players = {1: {"name": my_name, "team": ATTACKERS}}
 	if only_here:
 		multiplayer.multiplayer_peer = peer
@@ -153,7 +160,7 @@ func _find_ways(port: int) -> void:
 		_show_code.call_deferred(home, virtual, port, "vpn")
 	elif seen and not seen.strict and _is_public(seen.address):
 		_helper = seen.helper
-		_show_code.call_deferred(home, seen.address, seen.port, "direct")
+		_show_code.call_deferred(home, seen.address, seen.port, "answer")
 	else:
 		_show_code.call_deferred(home, "", port, "strict" if seen else "home")
 
@@ -161,22 +168,35 @@ func _find_ways(port: int) -> void:
 func _show_code(home: String, internet: String, outer: int, how: String) -> void:
 	if not is_online(): # left meanwhile
 		return
-	if how == "direct" and _rendezvous.listen():
-		how = "assisted"
-	code = JoinCode.make(home, internet, _port, _secret, outer, _rendezvous.room)
+	code = JoinCode.make(home, internet, _port, _secret, outer, how == "answer")
 	reach = how
 	print("Hosting, build %s, reachable by: %s" % [build, reach])
 	code_made.emit(code, reach)
 
 
-## Keep the mapped port alive while waiting for guests.
+## The host types in what a guest sent back. Our router lets in whoever we have written to, so we write there for a while.
+func let_in(with_answer: String) -> bool:
+	var at := JoinCode.read_answer(with_answer)
+	if at.is_empty() or not is_host() or not multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		return false
+	_calls.append([at.address, at.port, CALL_TIME])
+	_call_wait = 0.0
+	return true
+
+
+## The host writes a few bytes to guests who are on their way, and to the helper. ENet throws such messages away.
 func _call_out(delta: float) -> void:
 	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if peer == null:
+	if peer == null or not multiplayer.is_server():
 		return
-	_rendezvous.poll(peer, delta, _joining and _attempt_assisted)
-	if not multiplayer.is_server():
-		return
+	_call_wait -= delta
+	if _calls and _call_wait <= 0.0:
+		_call_wait = CALL_EVERY
+		for call: Array in _calls.duplicate():
+			peer.host.socket_send(call[0], call[1], PackedByteArray([0]))
+			call[2] -= CALL_EVERY
+			if call[2] <= 0.0:
+				_calls.erase(call)
 	_stay_wait -= delta
 	if _helper and _stay_wait <= 0.0:
 		_stay_wait = STAY_EVERY
@@ -238,16 +258,14 @@ func join(with_code: String) -> bool:
 	_secret = at.secret
 	_port = at.port
 	_refused = ""
-	_rendezvous.room = at.room
-	_addresses = []
-	if at.home and _is_near(at.home):
-		_addresses.append([at.home, at.port, false])
-	if at.internet:
-		_addresses.append([at.internet, at.outer, not at.room.is_empty()])
-	if at.home and not _is_near(at.home):
-		_addresses.append([at.home, at.port, false])
-	if _addresses.is_empty():
-		return false
+	_own_port = 0
+	_host_at = [at.internet, at.outer] if at.needs_answer else []
+	_addresses = [[at.home, at.port], [at.internet, at.outer]]
+	if not _is_near(at.home):
+		_addresses.reverse()
+	_addresses = _addresses.filter(func(one: Array) -> bool: return one[0] != "" and not (at.needs_answer and one[0] == at.internet))
+	if at.needs_answer and not _is_near(at.home):
+		_addresses = [] # somebody else's home: no use trying
 	_joining = true
 	_try_next()
 	return true
@@ -264,25 +282,57 @@ static func _is_near(address: String) -> bool:
 func _try_next() -> void:
 	if not _joining:
 		return
+	if _addresses.is_empty() and _host_at and not _refused:
+		if _own_port == 0:
+			_ask_for_answer()
+			return
+		if _patience > 0.0:
+			_addresses = [_host_at]
 	if _refused or _addresses.is_empty():
-		leave(_refused if _refused else "Could not reach the host. Check the code, try a shared VPN, or have another player host.")
+		leave(_refused if _refused else "Nobody answers. Is the host still there, and is the code up to date?")
 		return
 	var peer := ENetMultiplayerPeer.new()
 	if only_here:
 		peer.set_bind_ip("127.0.0.1")
 	var at: Array = _addresses.pop_front()
-	_attempt_assisted = at[2]
-	if peer.create_client(at[0], at[1]) != OK:
+	if peer.create_client(at[0], at[1], 0, 0, 0, _own_port) != OK:
+		if _own_port: # Windows gives a port back a moment later
+			_addresses = []
+			_wait = 0.2
+			return
 		_try_next()
 		return
 	multiplayer.multiplayer_peer = peer
-	_wait = 8.0 if _attempt_assisted else TRY_TIME
+	_wait = TRY_TIME
+
+
+## The host's router keeps us out until the host has written to us. So we find out where we are, and the host has to be told.
+func _ask_for_answer() -> void:
+	_own_port = randi_range(30000, 60000)
+	_wait = INF
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	_close_router()
+	_router = Thread.new()
+	_router.start(func() -> void: _show_answer.call_deferred(Outside.ask(_own_port, helpers, "127.0.0.1" if only_here else "*")))
+
+
+func _show_answer(seen: Dictionary) -> void:
+	if not _joining or _host_at.is_empty():
+		return
+	if seen.is_empty() or seen.strict:
+		leave("Your router or internet provider doesn't allow a direct connection. A free virtual network such as Radmin VPN gets around that: when both of you are in it, host again and use the new code.")
+		return
+	answer = JoinCode.make_answer(seen.address, seen.port)
+	_patience = PATIENCE
+	answer_made.emit(answer)
+	_try_next() # from now on without a break, which also keeps our router open
 
 
 func _process(delta: float) -> void:
 	_call_out(delta)
 	if _joining:
 		_wait -= delta
+		_patience -= delta
 		if _wait <= 0:
 			multiplayer.multiplayer_peer.close()
 			_try_next()
@@ -380,9 +430,10 @@ func leave(why := "") -> void:
 	_joining = false
 	_opening = false
 	_addresses = []
-	_rendezvous.close()
+	_host_at = []
 	_helper = []
-	_attempt_assisted = false
+	_calls = []
+	answer = ""
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -434,6 +485,8 @@ func _set_team(id: int, team: int) -> void:
 		players[id].team = team
 		_share()
 
+
+var _serial := 0 ## Keep packets from an abandoned match out of the next one.
 
 # --- rounds ---
 

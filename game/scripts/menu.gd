@@ -31,11 +31,14 @@ var name_field: LineEdit
 var code_field: LineEdit
 var host_button: Button
 var join_button: Button
-var paste_button: Button
 var practice_buttons: Array[Button] = []
 var code_label: Label
 var reach_label: Label
-var copy_button: Button
+var let_in_row: Control ## for the host: what the friend sent back
+var let_in_field: LineEdit
+var let_in_label: Label
+var answer_panel: Control ## for a guest: what to send back
+var answer_label: Label
 var start_button: Button
 var start_label: Label
 var switch_button: Button
@@ -62,6 +65,7 @@ func _ready() -> void:
 	session.changed.connect(_refresh)
 	session.joined.connect(_refresh)
 	session.code_made.connect(func(_code: String, _reach: String) -> void: _refresh())
+	session.answer_made.connect(func(_answer: String) -> void: _refresh())
 	session.ended.connect(_on_ended)
 	name_field.text = _remembered_name()
 	message.text = session.last_words
@@ -133,7 +137,6 @@ func _read_code(file: String) -> String:
 # --- buttons ---
 
 func _host() -> void:
-	copy_button.text = "Copy"
 	_take_name()
 	message.text = ""
 	if not session.host():
@@ -142,15 +145,20 @@ func _host() -> void:
 
 
 func _join() -> void:
-	if join_button.disabled:
-		return
 	_take_name()
 	if session.join(code_field.text):
-		if session.is_online():
-			message.text = "Looking for the host..."
-			_refresh()
+		message.text = "Looking for the host..."
+		join_button.disabled = true
 	else:
 		message.text = "That is not a complete code. Ask the host to copy it again."
+
+
+func _let_in() -> void:
+	if session.let_in(let_in_field.text):
+		let_in_field.text = ""
+		let_in_label.text = "Letting your friend in. This can take some seconds."
+	else:
+		let_in_label.text = "That is not a complete answer code. Ask your friend to copy it again."
 
 
 func _practice(team: int) -> void:
@@ -175,7 +183,10 @@ func _refresh() -> void:
 	front.visible = not together and not updates.visible
 	lobby.visible = together
 	join_button.disabled = session.is_online() and not together
-	paste_button.disabled = join_button.disabled
+	answer_panel.visible = not together and session.answer != ""
+	answer_label.text = session.answer
+	if answer_panel.visible:
+		message.text = ""
 	if not together:
 		return
 	message.text = ""
@@ -183,15 +194,13 @@ func _refresh() -> void:
 	code_label.text = session.code if session.code else ("Asking the router..." if host else "")
 	code_label.get_parent().visible = host
 	reach_label.visible = host
-	copy_button.disabled = session.code.is_empty()
-	reach_label.text = {
-		"internet": "Share this code. Friends paste it into Join.",
-		"direct": "Share this code. Internet joins depend on your router allowing incoming traffic.",
-		"assisted": "Share this code. Connection setup is automatic.",
-		"vpn": "Share this code with friends on the same virtual network.",
-		"strict": "Local network only. For internet play, use a shared VPN or have another player host.",
-		"home": "Share this code with friends on the same local network."
-	}.get(session.reach, "")
+	reach_label.text = {"internet": "Send this code to your friends. They type it in under Join.",
+			"answer": "Send this code to your friends. When they type it in, they get an answer code. Put that in here to let them in, one for each friend.",
+			"vpn": "Send this code to your friends in the same virtual network. They type it in under Join.",
+			"strict": "Your router doesn't allow direct connections, so this code only works in your home network. Let a friend host, or meet in a free virtual network such as Radmin VPN and host again.",
+			"home": "The internet can't be reached, so this code only works for people in your home network."}.get(session.reach, "")
+	let_in_row.visible = host and session.reach == "answer"
+	let_in_label.visible = let_in_row.visible and let_in_label.text != ""
 	var counts := [0, 0]
 	var names := ["", ""]
 	for id: int in session.players:
@@ -268,17 +277,15 @@ func _build_front() -> Control:
 	name_field = _field("", 20)
 	rows.add_child(_panel([_row([UseHint.words("Your name", 0.8, 20), name_field])]))
 	host_button = _button("Host a match", _host)
-	code_field = _field("Paste the host’s code", 96)
+	code_field = _field("Code from the host", 40)
 	code_field.text_submitted.connect(func(_text: String) -> void: _join())
 	join_button = _button("Join", _join)
-	paste_button = _button("Paste & join", func() -> void:
-		var invite := DisplayServer.clipboard_get().strip_edges()
-		if JoinCode.read(invite).is_empty():
-			message.text = "Copy the host’s code first."
-			return
-		code_field.text = invite
-		_join())
-	rows.add_child(_panel([UseHint.words("Play together", 1.0, 26), host_button, _row([code_field, join_button, paste_button])]))
+	rows.add_child(_panel([UseHint.words("Play together", 1.0, 26), host_button, _row([code_field, join_button])]))
+	answer_label = UseHint.words("", 1.0, 30)
+	answer_panel = _panel([UseHint.words("Send this answer code back to the host", 1.0, 22), _row([answer_label, _button("Copy", func() -> void: DisplayServer.clipboard_set(session.answer)), _button("Cancel", func() -> void: session.leave())]),
+			UseHint.words("You join by yourself as soon as the host has put it in. Keep this open.", 0.65)])
+	answer_panel.hide()
+	rows.add_child(answer_panel)
 	for team in 2:
 		practice_buttons.append(_button("As %s" % SIDES[team].trim_suffix("s").to_lower(), _practice.bind(team)))
 	rows.add_child(_panel([UseHint.words("Alone", 1.0, 26), _row([practice_buttons[0], practice_buttons[1], _button("Free play", _free)]),
@@ -290,16 +297,16 @@ func _build_front() -> Control:
 func _build_lobby() -> Control:
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 16)
-	code_label = UseHint.words("", 1.0, 20)
-	code_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	code_label.custom_minimum_size.x = 460
-	copy_button = _button("Copy", func() -> void:
-		DisplayServer.clipboard_set(session.code)
-		copy_button.text = "Copied")
+	code_label = UseHint.words("", 1.0, 30)
+	var copy := _button("Copy", func() -> void: DisplayServer.clipboard_set(session.code))
 	reach_label = UseHint.words("", 0.75, 18)
 	reach_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	reach_label.custom_minimum_size.x = 580
-	rows.add_child(_panel([_row([code_label, copy_button]), reach_label]))
+	let_in_field = _field("Answer code from a friend", 20)
+	let_in_field.text_submitted.connect(func(_text: String) -> void: _let_in())
+	let_in_row = _row([let_in_field, _button("Let in", _let_in)])
+	let_in_label = UseHint.words("", 0.75, 18)
+	rows.add_child(_panel([_row([code_label, copy]), reach_label, let_in_row, let_in_label]))
 	var teams := []
 	for team in 2:
 		var names := UseHint.words("", 0.9, 20)

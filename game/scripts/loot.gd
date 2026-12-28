@@ -10,12 +10,12 @@ signal fell(number: int, to: Transform3D) ## off its furniture, or through a hol
 
 const REACH := Props.REACH
 const BESIDE := 0.14 ## small things are also found this far beside where one looks, more for larger ones
-const SHARE := 0.30 ## of all places hold something, and more for each defender, up to MOST_SHARE
+const SHARE := 0.40 ## of all places hold something, and more for each defender, up to MOST_SHARE
 const SHARE_EACH := 0.045
-const MOST_SHARE := 0.62
+const MOST_SHARE := 0.72
 const GUN_SHARE := 0.25 ## of what is hidden are firearms
-const OPENLY := 12.0 ## things lie on tables, and as many on the floor, and more for each defender
-const OPENLY_EACH := 2.5
+const OPENLY := 24.0 ## things lie on tables, and as many on the floor, and more for each defender
+const OPENLY_EACH := 4.0
 const NEAREST := 2 ## pieces of furniture around a start, one of which holds a firearm
 const SAME_FLOOR := Vector2(-0.6, 2.5) ## how far below and above the feet of a start counts as the same storey
 const WALL := 4.0 ## meters longer a way counts with a wall in between
@@ -386,8 +386,6 @@ func _deal(starts: Array[Vector3]) -> void:
 			if not _put_somewhere(gun):
 				break
 		guns.append(gun)
-	for gun in guns:
-		_put_somewhere("ammo_" + gun)
 	for tries in count * 2:
 		if _places.filter(func(place: Place) -> bool: return place.used and not place.extra).size() >= total:
 			break
@@ -397,6 +395,60 @@ func _deal(starts: Array[Vector3]) -> void:
 		_put_somewhere(item)
 	_lay_openly(starts.size(), guns)
 	_complete_set()
+	_supply_guns()
+
+
+## Only map weapons get spares. Reserve three IDs per possible gun so differences
+## in local placement never change the IDs of other piles or later player drops.
+func _supply_guns() -> void:
+	var base := _next
+	_next += 3 * (base - 1)
+	for gun: Item in _items.values():
+		if not Gear.is_gun(gun.item):
+			continue
+		_dice.seed = hash([_seed, "spares", gun.number])
+		var count := _dice.randi_range(1, 3)
+		var ammo := "ammo_" + gun.item
+		var size: Vector3 = _model(ammo).size
+		var center := gun.node.global_position
+		var angle := _dice.randf() * TAU
+		var first := base + 3 * (gun.number - 1)
+		var walls := _ray_through([])
+		for i in 96:
+			var offset := Vector3.RIGHT.rotated(Vector3.UP, angle + i * 2.39996) * (0.32 + 0.22 * floori(i / 10.0))
+			var floor_hit := _floor_below(center + offset + Vector3.UP * 0.15)
+			if not floor_hit or floor_hit.normal.y < 0.9:
+				continue
+			var at: Vector3 = floor_hit.position
+			if center.y - at.y > 2.25 or not _inside(at):
+				continue
+			if _is_blocked(walls, center + Vector3.UP * 0.05, at + Vector3.UP * 0.05):
+				continue
+			if _items.values().any(func(other: Item) -> bool:
+				return other.node.global_position.distance_to(at) < 0.5 * (maxf(other.size.x, other.size.z) + maxf(size.x, size.z)) + 0.035):
+				continue
+			if not _is_empty(Transform3D(Basis.IDENTITY, at + Vector3.UP * (size.y / 2 + 0.03)), size, null):
+				continue
+			_lay_at(ammo, Transform3D(Basis.IDENTITY, at), floor_hit.collider, first)
+			first += 1
+			count -= 1
+			if count == 0:
+				break
+		# A tightly enclosed gun may have no free floor nearby. Stack any
+		# remaining spares with it, following the same drawer or shelf.
+		for i in count:
+			var above := Vector3.UP * (gun.size.y + 0.005 + i * size.y)
+			if gun.tie:
+				var place := Place.new()
+				place.thing = gun.thing
+				place.kind = gun.thing.get_meta("kind")
+				place.box = gun.box
+				place.behind = gun.behind
+				place.on = gun.on
+				var local := gun.thing.to_local(center + above)
+				_tie(_make(ammo, -1, first + i), place, Transform3D(Basis.IDENTITY, local))
+			else:
+				_lay_at(ammo, Transform3D(Basis.IDENTITY, center + above), gun.ground, first + i)
 
 
 func _inside(at: Vector3) -> bool:
@@ -437,7 +489,7 @@ func _complete_set() -> void:
 				break
 
 
-## A firearm for this start and a magazine for it. Which one is chance, but it is among the nearest furniture that has room for one.
+## A firearm for this start. Which one is chance, but it is among the nearest furniture that has room for one.
 func _put_near(start: Vector3, i: int) -> String:
 	var near := _places.duplicate()
 	var order := {}
@@ -464,17 +516,6 @@ func _put_near(start: Vector3, i: int) -> String:
 				break
 			left = START_GUNS.duplicate()
 			reach *= 2
-	reach = NEAREST
-	while true:
-		var here := _first_things(near, reach)
-		var fitting := here.filter(func(place: Place) -> bool: return not place.extra and _is_free(place) and _fits("ammo_" + put, place))
-		if fitting:
-			_put("ammo_" + put, fitting[_dice.randi_range(0, fitting.size() - 1)])
-			return put
-		if here.size() == near.size():
-			_lay_on_floor("ammo_" + put, start + Vector3(0.3, 0, 0), _dice.randf() * TAU)
-			return put
-		reach *= 2
 	return put
 
 

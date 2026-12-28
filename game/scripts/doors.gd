@@ -14,7 +14,7 @@ const HEAVY := 45.0 ## kilograms: such a thing bars a door
 const SHOVE := 2.0 ## m/s a door gives to what it runs into
 const STUCK := 0.5 ## m/s: slower than this in spite of the shove, a thing has nowhere to go
 const SLABS := [[0.0, 0.0, 0.5, 0.42], [0.5, 0.0, 0.5, 0.3], [0.0, 0.42, 0.42, 0.58], [0.42, 0.42, 0.58, 0.26], [0.5, 0.68, 0.5, 0.32]] ## what a door falls into: left, low, wide and high, as shares of it
-const USABLE := 0.6 ## a door with a larger share of it gone can't be used
+const USABLE := 0.35 ## a door with a larger share of it gone can't be used
 
 @export var world: GameWorld
 @export var debris: Debris

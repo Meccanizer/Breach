@@ -31,11 +31,11 @@ const ITEMS := {
 const POUCHES: Array[int] = [2, 4, 6]
 ## magazines counts the one in the gun too.
 const ROLES := {
-	"leader": {"title": "Leader", "gun": "rifle", "magazines": 4, "helmet": true, "vest": 2, "items": {"smoke": 2, "strip": 1}},
-	"breacher": {"title": "Breacher", "gun": "shotgun", "magazines": 4, "helmet": true, "vest": 1, "items": {"strip": 2, "charge": 1}},
-	"marksman": {"title": "Marksman", "gun": "sniper", "magazines": 4, "helmet": false, "vest": 1, "items": {"smoke": 1}},
-	"rifleman": {"title": "Rifleman", "gun": "rifle", "magazines": 3, "helmet": true, "vest": 1, "items": {}},
-	"point": {"title": "Point trooper", "gun": "smg", "magazines": 3, "helmet": false, "vest": 1, "items": {}},
+	"leader": {"title": "Leader", "gun": "rifle", "magazines": 6, "helmet": true, "vest": 2, "items": {"smoke": 2, "strip": 1}},
+	"breacher": {"title": "Breacher", "gun": "shotgun", "magazines": 6, "helmet": true, "vest": 1, "items": {"strip": 5, "charge": 2}},
+	"marksman": {"title": "Marksman", "gun": "sniper", "magazines": 6, "helmet": false, "vest": 1, "items": {"smoke": 1}},
+	"rifleman": {"title": "Rifleman", "gun": "rifle", "magazines": 6, "helmet": true, "vest": 1, "items": {}},
+	"point": {"title": "Point trooper", "gun": "smg", "magazines": 6, "helmet": false, "vest": 1, "items": {}},
 }
 const FILL_UP: Array[String] = ["leader", "point", "breacher", "rifleman", "marksman"]
 const THEN: Array[String] = ["rifleman", "point"] ## over and over
@@ -119,6 +119,7 @@ class Pack:
 	var guns: Array[String] = [] ## in the order they were taken
 	var rounds := {} ## by gun: how many are in it
 	var magazines := {} ## by gun: the rounds in each spare one, fullest first; also for guns one doesn't have yet
+	var has_medkit_slot := false ## Attacker rigs can carry first aid alongside two utility types.
 	var pouches := 0 ## the best vest one has worn: what is left of it still holds magazines
 	var helmet := false
 	var vest := 0 ## 0 none, 1 light, 2 heavy
@@ -131,11 +132,22 @@ class Pack:
 		pack.take(about.gun)
 		pack.helmet = about.helmet
 		pack.vest = about.vest
-		pack.pouches = about.vest
+		pack.has_medkit_slot = true
+		pack.pouches = POUCHES.size() - 1 # Attackers bring a six-mag rig.
 		for i in about.magazines - 1:
 			pack.take("ammo_" + about.gun)
 		pack.items = about.items.duplicate()
+		pack.items["medkit"] = 1
 		return pack
+
+
+	func speed_multiplier() -> float:
+		var weight := guns.size() * 4 + vest * 3 + count_magazines()
+		if helmet:
+			weight += 2
+		for item: String in items:
+			weight += int(items[item]) * (2 if item == "charge" else 1)
+		return maxf(0.80, 1.10 - weight * 0.01)
 
 
 	func is_empty() -> bool:
@@ -157,7 +169,10 @@ class Pack:
 			return not helmet
 		if ITEMS[item].has("vest"):
 			return ITEMS[item].vest > vest
-		return items.has(item) or items.size() < MOST_KINDS
+		if has_medkit_slot and item == "medkit":
+			return true
+		var used := items.size() - int(has_medkit_slot and items.has("medkit"))
+		return items.has(item) or used < MOST_KINDS
 
 
 	func count_magazines() -> int:
@@ -276,7 +291,7 @@ class Pack:
 
 	## Plain values, for sending.
 	func to_data() -> Dictionary:
-		return {"guns": Array(guns), "rounds": rounds.duplicate(), "magazines": magazines.duplicate(true), "helmet": helmet, "vest": vest, "pouches": pouches, "items": items.duplicate()}
+		return {"guns": Array(guns), "rounds": rounds.duplicate(), "magazines": magazines.duplicate(true), "helmet": helmet, "vest": vest, "pouches": pouches, "has_medkit_slot": has_medkit_slot, "items": items.duplicate()}
 
 
 	## Leaves out whatever makes no sense.
@@ -295,6 +310,7 @@ class Pack:
 				if gun is String and Gear.is_gun(gun) and spare[gun] is Array and spare[gun].all(func(left: Variant) -> bool: return left is int and left > 0):
 					pack.magazines[gun] = spare[gun].duplicate()
 		pack.pouches = clampi(data.pouches, 0, 2) if data.get("pouches") is int else 0
+		pack.has_medkit_slot = data.get("has_medkit_slot", false) == true
 		pack.items = _counts(data.get("items"))
 		pack.helmet = data.get("helmet") is bool and data.helmet
 		pack.vest = clampi(data.vest, 0, 2) if data.get("vest") is int else 0

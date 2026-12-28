@@ -196,8 +196,12 @@ void PanelGrid::drop_loose() {
 }
 
 bool PanelGrid::give_way() {
-    const float holds = material_ == Material::Glass ? tuning::GLASS_HOLDS : hinge_ >= 0 ? tuning::DOOR_HOLDS : 0;
-    if (solid_count_ >= cols_ * rows_ * holds) return false;
+    const int total = cols_ * rows_;
+    if (hinge_ >= 0 && material_ != Material::Glass) {
+        if (100LL * missing() < int64_t(total - left_out_) * tuning::DOOR_BREAK_PERCENT) return false;
+    } else if (material_ != Material::Glass || solid_count_ >= total * tuning::GLASS_HOLDS) {
+        return false;
+    }
     remove_all();
     return true;
 }

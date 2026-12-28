@@ -162,6 +162,19 @@ int shots_until_gone(const BulletDef &gun, bool right_hinge) {
 
 } // namespace
 
+TEST_CASE("a wooden door holds at 34 percent damage and shatters at 35 percent") {
+    PanelGrid leaf(Material::Wood, 10, 10, 0.1f);
+    leaf.hang(false);
+    BulletDef gun = RIFLE;
+    gun.hole = 0;
+    for (int i = 0; i < 35; ++i) {
+        const Vec2 at{(9.5f - i / 10) * leaf.piece(), (i % 10 + 0.5f) * leaf.piece()};
+        const auto result = leaf.hit(at, gun, false, 1);
+        CHECK(result == (i == 34 ? Hit::Shattered : Hit::Opened));
+        CHECK(leaf.solid_count() == (i == 34 ? 0 : 99 - i));
+    }
+}
+
 TEST_CASE("a door with too much of it gone breaks apart whole") {
     for (bool right : {false, true}) {
         CAPTURE(right);
@@ -174,7 +187,7 @@ TEST_CASE("a door with too much of it gone breaks apart whole") {
             d.w.strike(d.door, {0.1f + 0.8f * float(i * 7 % 11) / 10, 0.2f + 1.6f * float(i * 5 % 13) / 12, 5}, {0, 0, 1}, 900);
         }
         CHECK(leaf.solid_count() == 0);
-        CHECK(least >= whole * tuning::DOOR_HOLDS); // nothing less than that ever hung there
+        CHECK(least * 100 > whole * 65); // nothing less than that ever hung there
         CHECK(leaf.take_removed().size() == size_t(whole)); // all of it flies as debris
     }
     MESSAGE("rifle " << shots_until_gone(RIFLE, false) << ", pistol " << shots_until_gone(PISTOL, true) << ", sniper " << shots_until_gone(SNIPER, false));
