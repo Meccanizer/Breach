@@ -18,8 +18,6 @@ const LIGHT_EVERY := 0.09 ## seconds
 const LIGHT_EASE := 0.45 ## how much of a change is taken over each time
 const SHADOW := Vector2(0.62, 0.5) ## meters, without the soft rim
 const LYING_SHADOW := Vector2(0.6, 1.55)
-const ARM_ROOM := 0.6 ## meters to each side of somebody lying
-const LIES := 1.35 ## meters from the feet to where the head comes down
 ## The capsules: from joint, to joint (see AvatarBody.JOINTS), radius, zone, and how far along they reach.
 const PARTS := [
 	[4, 5, 0.115, 0], [2, 3, 0.185, 1, 0.65], [0, 2, 0.165, 2],
@@ -54,8 +52,6 @@ var _shadow: MultiMeshInstance3D
 var _shadow_wait := 0
 var _ground := NAN ## height of the ground below, NAN for none in reach
 var _slope := Vector3.UP
-var _way := Vector3.FORWARD ## it fell
-var _drop := 0.0 ## m/s, of a dead one with no ground below
 
 
 class Pose:
@@ -220,10 +216,20 @@ func show_side(is_friend: bool) -> void:
 func _process(delta: float) -> void:
 	_clock += delta
 	if is_dead:
-		_lie_down(delta)
+		if not body.ragdoll.sync_pose():
+			return
+	elif _states.is_empty():
 		return
-	if _states.is_empty():
-		return
+	else:
+		_follow_states(delta)
+	_light_wait -= delta
+	if _light_wait <= 0.0:
+		_light_wait = LIGHT_EVERY
+		_take_light()
+	_place_shadow()
+
+
+func _follow_states(delta: float) -> void:
 	_lag = move_toward(_lag, _lags.min(), DRIFT * delta)
 	var now := _showing()
 	while _states.size() > 2 and _states[1].at <= now:
@@ -237,11 +243,6 @@ func _process(delta: float) -> void:
 	_shown.yaw += _wrong_turn.x
 	_shown.pitch += _wrong_turn.y
 	_place_body(delta)
-	_light_wait -= delta
-	if _light_wait <= 0.0:
-		_light_wait = LIGHT_EVERY
-		_take_light()
-	_place_shadow()
 
 
 func _showing() -> float:
@@ -339,7 +340,7 @@ func _take_light() -> void:
 
 
 func _middle() -> Vector3:
-	return body.global_transform * Vector3(0, 1.1, 0) if is_dead else global_position + Vector3.UP * _shown.height * 0.65
+	return body.middle() if is_dead else global_position + Vector3.UP * _shown.height * 0.65
 
 
 ## The room's lamps, windows and sun as far as they reach this one. MovingLights does that for the player's own gun, but
@@ -396,10 +397,13 @@ func _make_shadow() -> void:
 
 
 func _place_shadow() -> void:
+	var feet := global_position
+	if is_dead:
+		feet = body.ragdoll.pelvis() - Vector3.UP * 0.14
 	_shadow_wait -= 1
 	if _shadow_wait <= 0:
 		_shadow_wait = 3
-		var hit := _ray(global_position + Vector3.UP * 0.4, global_position + Vector3.DOWN * (GroundShadows.REACH + 0.6))
+		var hit := _ray(feet + Vector3.UP * 0.4, feet + Vector3.DOWN * (GroundShadows.REACH + 0.6))
 		_ground = hit.position.y if hit else NAN
 		_slope = hit.normal if hit else Vector3.UP
 	var middle := global_position
@@ -410,10 +414,11 @@ func _place_shadow() -> void:
 		middle = body.global_transform * Vector3(0, 0.9, 0)
 		turn = global_basis * Basis(Vector3.UP, _shown.twist)
 	if is_dead:
-		middle = body.global_transform * Vector3(0, 0.9, 0)
+		middle = body.ragdoll.pelvis()
+		var along := body.middle() - middle
 		size = LYING_SHADOW
-		turn = Basis(Vector3.UP, atan2(_way.x, _way.z))
-	var high := (global_position.y - _ground) / GroundShadows.REACH
+		turn = Basis(Vector3.UP, atan2(along.x, along.z))
+	var high := (feet.y - _ground) / GroundShadows.REACH
 	_shadow.visible = not is_nan(_ground) and high < 1.0 and _slope.y > 0.5
 	if not _shadow.visible:
 		return
@@ -478,8 +483,8 @@ func _leave_core() -> void:
 
 # --- death ---
 
-## Falls over the way the shot pushed it and stays lying. zone: where it was struck.
-func die(way: Vector3, zone: int) -> void:
+## World-space direction and location of the lethal hit.
+func die(way: Vector3, zone: int, gun: int, at: Vector3) -> void:
 	if is_dead:
 		return
 	is_dead = true
@@ -487,75 +492,16 @@ func die(way: Vector3, zone: int) -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_shape_node.disabled = true
-	_way = _free_way(Vector3(way.x, 0, way.z)) if body.lie < 0.5 else Basis(Vector3.UP, _shown.yaw + _shown.twist) * Vector3.FORWARD
-	var here := _ray(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN)
-	var there := _ray(global_position + _way * LIES * 0.8 + Vector3.UP * 0.8, global_position + _way * LIES * 0.8 + Vector3.DOWN)
-	var rise := clampf((there.position.y - here.position.y) / (LIES * 0.8), -0.6, 0.6) if here and there else 0.0
-	# to the side with more room, so that nobody lies on it
-	var across := _way.cross(Vector3.UP)
-	var chest := global_position + Vector3.UP * 0.5
+	set_physics_process(false)
+	_shadow.hide()
+	_shadow_wait = 0
+	var across := way.cross(Vector3.UP).normalized()
+	if across.is_zero_approx():
+		across = global_basis.x
+	var chest := body.middle()
 	var right := _ray(chest, chest + across * 1.5)
 	var left := _ray(chest, chest - across * 1.5)
 	if right and (left.is_empty() or chest.distance_to(left.position) > chest.distance_to(right.position)):
 		across = -across
 	body.drop_gun(velocity * 0.4 + across * 2.0)
-	var into_body := -global_rotation.y
-	body.fall(_way.rotated(Vector3.UP, into_body), zone, rise, _aside().rotated(Vector3.UP, into_body))
-
-
-func _lie_down(delta: float) -> void:
-	var falling := body.fall_on(delta)
-	var hit := _ray(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 0.6)
-	if hit and global_position.y + _drop * delta <= hit.position.y + 0.02:
-		global_position.y = move_toward(global_position.y, hit.position.y, 2.0 * delta)
-		_drop = 0.0
-	else:
-		_drop -= Player.GRAVITY * delta
-		global_position.y += _drop * delta
-		falling = true
-	_light_wait -= delta
-	if _light_wait <= 0.0:
-		_light_wait = LIGHT_EVERY
-		_take_light()
-	_shadow_wait = 0
-	_place_shadow()
-	if not falling or global_position.y < -60.0:
-		set_process(false)
-
-
-## How far the body has to move so that its arms don't end up in a wall beside it.
-func _aside() -> Vector3:
-	var across := _way.cross(Vector3.UP)
-	var push := Vector3.ZERO
-	for side: Vector3 in [across, -across]:
-		for along: float in [-0.2, 0.3, 0.7]:
-			var from := global_position + _way * along + Vector3.UP * 0.25
-			var hit := _ray(from, from + side * ARM_ROOM)
-			if hit:
-				var needed: Vector3 = side * (from.distance_to(hit.position) - ARM_ROOM)
-				if needed.length() > push.length():
-					push = needed
-	return push
-
-
-## The direction nearest to this one with room to lie.
-func _free_way(way: Vector3) -> Vector3:
-	way = way.normalized() if way.length() > 0.01 else global_basis.z
-	var ball := PhysicsShapeQueryParameters3D.new()
-	ball.shape = SphereShape3D.new()
-	(ball.shape as SphereShape3D).radius = 0.28
-	ball.collision_mask = 1
-	ball.exclude = [get_rid()]
-	ball.transform = Transform3D(Basis(), global_position + Vector3.UP * 0.4)
-	var best := way
-	var most := -1.0
-	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.6, -2.6, PI]:
-		var one := way.rotated(Vector3.UP, turn)
-		ball.motion = one * LIES
-		var free: float = get_world_3d().direct_space_state.cast_motion(ball)[0]
-		if free > most + 0.05:
-			most = free
-			best = one
-		if free >= 1.0:
-			break
-	return best
+	body.fall(velocity, way, zone, gun, at)

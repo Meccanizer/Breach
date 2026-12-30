@@ -31,7 +31,7 @@ var score := [0, 0] ## rounds won by those who attack now, and by those who defe
 var my_name := "Player"
 var build := _read_build() ## a name for exactly this state of the game, made by tools/stamp.py; everyone needs the same
 var code := ""
-var reach := "" ## "internet"; "answer": only those whose answer was let in; "vpn": who is in the same virtual network; "home"; "strict": home, and the router is why
+var reach := "" ## "internet"; "answer": approved guests; "vpn": shared VPN; "lan": skipped discovery; "home"; "strict": home due to router
 var answer := "" ## what a guest has to send back to the host
 var obeyed := false ## what the game was started with has been done
 var last_words := "" ## why the last game ended, for the menu
@@ -92,8 +92,8 @@ func me() -> int:
 
 # --- hosting ---
 
-## Opens a game for others. False when this computer has no free port.
-func host() -> bool:
+## Opens a game for others. Skip discovery for a LAN or shared VPN invite.
+func host(skip_router := false) -> bool:
 	leave()
 	var peer := ENetMultiplayerPeer.new()
 	if only_here:
@@ -109,10 +109,18 @@ func host() -> bool:
 		return false
 	_secret = randi_range(1, JoinCode.NEEDS_ANSWER - 1)
 	players = {1: {"name": my_name, "team": ATTACKERS}}
-	if only_here:
+	if only_here or skip_router:
+		# Keep the bound socket. No STUN, UPnP, or discovery thread.
+		var addresses := PackedStringArray() if only_here else IP.get_local_addresses()
+		var home := "127.0.0.1" if only_here else _home_address(addresses)
+		var virtual := _virtual_address(addresses)
+		if not home and not virtual:
+			peer.close()
+			leave("No LAN or VPN address found. Connect to a network or uncheck Skip router check.")
+			return false
 		multiplayer.multiplayer_peer = peer
+		_show_code(home, virtual, _port, "vpn" if virtual else "lan")
 		changed.emit()
-		_show_code("127.0.0.1", "", _port, "home")
 	else:
 		peer.close() # the port has to be free to ask how it looks from outside
 		_opening = true
@@ -144,7 +152,7 @@ func practice(team: int) -> void:
 func _find_ways(port: int) -> void:
 	var seen := Outside.ask(port, helpers)
 	_open.call_deferred(port)
-	var home := _home_address()
+	var home := _home_address(IP.get_local_addresses())
 	var internet := ""
 	var router := UPNP.new()
 	if router.discover(2000, 2, "InternetGatewayDevice") == UPNP.UPNP_RESULT_SUCCESS and router.get_gateway() and router.get_gateway().is_valid_gateway():
@@ -166,7 +174,7 @@ func _find_ways(port: int) -> void:
 
 
 func _show_code(home: String, internet: String, outer: int, how: String) -> void:
-	if not is_online(): # left meanwhile
+	if not is_online() or code: # left or already hosted again while discovery finished
 		return
 	code = JoinCode.make(home, internet, _port, _secret, outer, how == "answer")
 	reach = how
@@ -215,9 +223,9 @@ func _close_router() -> void:
 			router.delete_port_mapping(port, "UDP")
 
 
-static func _home_address() -> String:
+static func _home_address(addresses: PackedStringArray) -> String:
 	var best := ""
-	for address in IP.get_local_addresses():
+	for address in addresses:
 		if address.begins_with("192.168.") or address.begins_with("10.") and best == "" or _is_172(address) and best == "":
 			best = address
 			if address.begins_with("192.168.") and not address.ends_with(".1"): # those are mostly made up by other programs
@@ -431,13 +439,13 @@ func leave(why := "") -> void:
 	_opening = false
 	_addresses = []
 	_host_at = []
-	_helper = []
 	_calls = []
 	answer = ""
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_close_router()
+	_helper = []
 	players = {}
 	round = {}
 	score = [0, 0]

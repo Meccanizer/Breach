@@ -12,7 +12,7 @@ const SIDES: Array[String] = ["Attackers", "Defenders"]
 const PICTURE := "res://art/menu.png"
 
 var session: Node
-var remembers := true ## the name, for next time
+var remembers := true ## player preferences, for next time
 
 var updates: Control
 var update_text: Label
@@ -30,6 +30,7 @@ var message: Label
 var name_field: LineEdit
 var code_field: LineEdit
 var host_button: Button
+var skip_router: CheckBox
 var join_button: Button
 var practice_buttons: Array[Button] = []
 var code_label: Label
@@ -61,13 +62,27 @@ func _ready() -> void:
 		return
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	# The lobby runs entirely in GDScript. A missing extension would otherwise
+	# let us connect, then fail to load Play and leave everyone waiting.
+	for required in ["GameWorld", "BreakablePanel", "MatchRules", "Vitals"]:
+		if not ClassDB.class_exists(required):
+			var platform := "windows" if OS.get_name() == "Windows" else "linux"
+			var target := "debug" if OS.is_debug_build() else "release"
+			var suffix := "dll" if platform == "windows" else "so"
+			var library := "core.%s.template_%s.x86_64.%s" % [platform, target, suffix]
+			var reason := "Breach couldn't load %s.\nExtract the entire game ZIP into a new folder and launch it there." % library
+			push_error(reason)
+			var panel := _panel([UseHint.words(reason, 1.0, 22), _button("Quit", func() -> void: get_tree().quit())])
+			add_child(panel)
+			panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+			return
 	_build()
 	session.changed.connect(_refresh)
 	session.joined.connect(_refresh)
 	session.code_made.connect(func(_code: String, _reach: String) -> void: _refresh())
 	session.answer_made.connect(func(_answer: String) -> void: _refresh())
 	session.ended.connect(_on_ended)
-	name_field.text = _remembered_name()
+	_restore_preferences()
 	message.text = session.last_words
 	session.last_words = ""
 	_refresh()
@@ -78,11 +93,12 @@ func _ready() -> void:
 		obey(OS.get_cmdline_user_args())
 
 
-func _remembered_name() -> String:
+func _restore_preferences() -> void:
 	var settings := ConfigFile.new()
-	if remembers and settings.load(SETTINGS) == OK:
-		return settings.get_value("player", "name", "Player")
-	return "Player"
+	if remembers:
+		settings.load(SETTINGS)
+	name_field.text = settings.get_value("player", "name", "Player")
+	skip_router.button_pressed = settings.get_value("player", "skip_router", false)
 
 
 func _take_name() -> void:
@@ -91,6 +107,7 @@ func _take_name() -> void:
 		var settings := ConfigFile.new()
 		settings.load(SETTINGS)
 		settings.set_value("player", "name", session.my_name)
+		settings.set_value("player", "skip_router", skip_router.button_pressed)
 		settings.save(SETTINGS)
 
 
@@ -139,7 +156,7 @@ func _read_code(file: String) -> String:
 func _host() -> void:
 	_take_name()
 	message.text = ""
-	if not session.host():
+	if not session.host(skip_router.button_pressed) and not message.text:
 		message.text = "Hosting didn't work: this computer has no free port."
 	_refresh()
 
@@ -197,6 +214,7 @@ func _refresh() -> void:
 	reach_label.text = {"internet": "Send this code to your friends. They type it in under Join.",
 			"answer": "Send this code to your friends. When they type it in, they get an answer code. Put that in here to let them in, one for each friend.",
 			"vpn": "Send this code to your friends in the same virtual network. They type it in under Join.",
+			"lan": "Share this code with friends on the same local network. For internet play, host again with the router check enabled.",
 			"strict": "Your router doesn't allow direct connections, so this code only works in your home network. Let a friend host, or meet in a free virtual network such as Radmin VPN and host again.",
 			"home": "The internet can't be reached, so this code only works for people in your home network."}.get(session.reach, "")
 	let_in_row.visible = host and session.reach == "answer"
@@ -277,10 +295,16 @@ func _build_front() -> Control:
 	name_field = _field("", 20)
 	rows.add_child(_panel([_row([UseHint.words("Your name", 0.8, 20), name_field])]))
 	host_button = _button("Host a match", _host)
+	host_button.size_flags_horizontal = SIZE_EXPAND_FILL
+	skip_router = CheckBox.new()
+	skip_router.text = "Skip router check (LAN / VPN only)"
+	skip_router.tooltip_text = "Get a code instantly for friends on the same network or a shared VPN."
+	skip_router.add_theme_font_size_override("font_size", 18)
+	skip_router.add_theme_color_override("font_color", INK)
 	code_field = _field("Code from the host", 40)
 	code_field.text_submitted.connect(func(_text: String) -> void: _join())
 	join_button = _button("Join", _join)
-	rows.add_child(_panel([UseHint.words("Play together", 1.0, 26), host_button, _row([code_field, join_button])]))
+	rows.add_child(_panel([UseHint.words("Play together", 1.0, 26), _row([host_button, skip_router]), _row([code_field, join_button])]))
 	answer_label = UseHint.words("", 1.0, 30)
 	answer_panel = _panel([UseHint.words("Send this answer code back to the host", 1.0, 22), _row([answer_label, _button("Copy", func() -> void: DisplayServer.clipboard_set(session.answer)), _button("Cancel", func() -> void: session.leave())]),
 			UseHint.words("You join by yourself as soon as the host has put it in. Keep this open.", 0.65)])

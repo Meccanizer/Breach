@@ -54,14 +54,13 @@ const SKULL := Vector3(0, 0.125, 0.0)
 const LEFT_ARM: Array[int] = [6, 7, 8, 20]
 const RIGHT_ARM: Array[int] = [13, 14, 15, 21]
 const LEG_JOINTS: Array[int] = [9, 10, 11, 12, 16, 17, 18, 19]
-const CHEST := 2
 const PHASES := 12 ## moments of a step that are measured
 const PITCHES := 7 ## and angles from all the way down to all the way up
 ## Armband: where it is in the picture, and the two colors.
 const BAND := [Rect2i(448, 928, 200, 40), Rect2i(288, 464, 224, 48)]
 const BLUE := Color(0.18, 0.34, 0.60)
 const RED := Color(0.60, 0.16, 0.13)
-const FALL_TIME := 0.8 ## seconds
+const Ragdoll := preload("res://scripts/ragdoll.gd")
 
 ## Where it can come apart: the piece above, the piece below. Each side has a hidden wound, "Cap_Neck_Upper" is the head's.
 const CUTS := {
@@ -122,7 +121,7 @@ var _jump := INF
 var _land := INF
 var _hang := {} ## how the bones of the arms are turned when they hang straight down
 var _own_rest: Array[Transform3D] = [] ## before the skeleton was told to rest with a gun
-var _fall: Fall
+var ragdoll: Ragdoll
 var _pieces := {} ## by name
 var _caps := {}
 var _mask: Image ## where it bleeds; made with the first wound
@@ -131,7 +130,7 @@ var _jerk_axis := Vector3.RIGHT
 var _jerk := 0.0
 var _jerk_time := INF
 var _jerk_head := false
-var _vest := 0.0 ## what the pouches of the attackers' vest add when they lie on it
+
 
 
 ## Which clips play, how much of each, and where in the step the feet are. Used twice: for the picture and for the newest state.
@@ -218,20 +217,6 @@ class Table:
 	var looks: Array = [[], []] ## standing and crouched, by pitch: how far each joint is moved
 	var hanging: Array = [] ## standing and crouched: arms without a gun
 	var lying: Array = [] ## by pitch, then once more without a gun: joints before the figure is tipped over
-
-
-class Fall:
-	var time := 0.0
-	var length := FALL_TIME
-	var from: Array[Quaternion] = []
-	var to: Array[Quaternion] = []
-	var knees: Array[Quaternion] = [] ## a crouch it goes through
-	var hips: Vector3
-	var hips_after: Vector3
-	var basis: Basis ## how it lies
-	var slide: Vector3
-	var began: Transform3D ## how the figure was turned, if it lay already
-	var gap := 0.0 ## between the lowest joint and the ground at the start
 
 
 func _ready() -> void:
@@ -910,109 +895,17 @@ func _joints_now() -> PackedVector3Array:
 
 # --- falling ---
 
-## Goes down with the head toward `way`, a level direction seen from the body. rise: how much higher the ground is there, per meter.
-## aside: how far it is pushed away from something it would lie against.
-func fall(way: Vector3, zone: int, rise := 0.0, aside := Vector3.ZERO) -> void:
+func fall(velocity: Vector3, way: Vector3, zone: int, weapon: int, at: Vector3) -> void:
 	_tree.active = false
-	_fall = Fall.new()
-	_fall.length = FALL_TIME * (0.85 if zone == 0 else (1.1 if zone == 4 else 1.0))
-	var on_back := way.z >= -0.05
-	_vest = 0.03 if team == 0 and not on_back else 0.0
-	var along := (way.normalized() + Vector3.UP * rise).normalized()
-	var under := (Vector3.DOWN - along * Vector3.DOWN.dot(along)).normalized() # the way down, square to the body
-	var back := under if on_back else -under
-	_fall.basis = Basis(along.cross(back), along, back)
-	_fall.slide = -way.normalized() * 0.5 + aside if lie < 0.5 else Vector3(position.x, 0, position.z)
-	var hips: int = _bones["Hips"]
-	_fall.hips = skeleton.get_bone_pose_position(hips)
-	_fall.hips_after = _own_rest[hips].origin
-	var low := _low_pose()
-	for i in skeleton.get_bone_count():
-		_fall.from.append(skeleton.get_bone_pose_rotation(i))
-		_fall.knees.append(low.get(i, _fall.from[i]))
-	_fall.began = transform
-	_fall.gap = position.y + _lowest(basis)
-	_lie(on_back)
-	for i in skeleton.get_bone_count():
-		_fall.to.append(skeleton.get_bone_pose_rotation(i))
-		skeleton.set_bone_pose_rotation(i, _fall.from[i])
-	skeleton.set_bone_pose_position(hips, _fall.hips)
-
-
-## Goes on falling. False once it lies still.
-func fall_on(delta: float) -> bool:
-	_fall.time += delta
-	var u := minf(_fall.time / _fall.length, 1.0)
-	var limp := smoothstep(0.05, 0.95, u)
-	var sag := sin(PI * minf(u * 1.15, 1.0)) * 0.45
-	for i in _fall.from.size():
-		var turn := _fall.from[i].slerp(_fall.to[i], limp)
-		skeleton.set_bone_pose_rotation(i, turn.slerp(_fall.knees[i], sag) if _fall.knees[i] != _fall.from[i] else turn)
-	skeleton.set_bone_pose_position(_bones["Hips"], _fall.hips.lerp(_fall.hips_after, limp))
-	basis = Basis(_fall.began.basis.get_rotation_quaternion().slerp(_fall.basis.get_rotation_quaternion(), u * u))
-	position = _fall.began.origin.lerp(_fall.slide, smoothstep(0.0, 1.0, u))
-	position.y = -_lowest(basis) + _fall.gap * (1.0 - u)
-	return u < 1.0
-
-
-## How far the lowest part of the body is from the feet's level, for a body turned like this.
-func _lowest(turned: Basis) -> float:
-	var low := INF
-	var all := _joints_now()
-	for i in all.size():
-		low = minf(low, (turned * all[i]).y - LYING[i] - (_vest if i == CHEST else 0.0))
-	return low
+	ragdoll = Ragdoll.new()
+	ragdoll.name = "Ragdoll"
+	ragdoll.top_level = true
+	add_child(ragdoll)
+	ragdoll.start(skeleton, PIECE_MASS, velocity, way, zone, weapon, at)
 
 
 ## By joint: how thick the body is around it when it lies on it.
 const LYING: Array[float] = [0.125, 0.135, 0.16, 0.09, 0.07, 0.10, 0.07, 0.05, 0.06, 0.09, 0.065, 0.095, 0.06, 0.07, 0.05, 0.06, 0.09, 0.065, 0.095, 0.06, 0.045, 0.045]
-
-
-## Bones of the legs in a crouch, by number.
-func _low_pose() -> Dictionary:
-	var found := {}
-	var clips := _tree.get_node(_tree.anim_player) as AnimationPlayer
-	var low := clips.get_animation("crouch_idle")
-	for track in low.get_track_count():
-		var bone := String(low.track_get_path(track).get_concatenated_subnames())
-		if low.track_get_type(track) == Animation.TYPE_ROTATION_3D and (bone.contains("Leg") or bone.contains("Foot")):
-			found[_bones[bone]] = low.rotation_track_interpolate(track, 0.0)
-	return found
-
-
-## The pose of somebody lying on their back or face: loose, and every limb down on the ground.
-func _lie(on_back: bool) -> void:
-	for i in skeleton.get_bone_count():
-		skeleton.set_bone_pose_rotation(i, _own_rest[i].basis.get_rotation_quaternion())
-	skeleton.set_bone_pose_position(_bones["Hips"], _own_rest[_bones["Hips"]].origin)
-	# turned within the plane it lies in, so nothing leaves the ground
-	_swing_bone("LeftUpperArm", Vector3.BACK, 0.15)
-	_swing_bone("LeftLowerArm", Vector3.BACK, -0.35)
-	_swing_bone("RightUpperArm", Vector3.BACK, -0.3)
-	_swing_bone("RightLowerArm", Vector3.BACK, 0.35)
-	_swing_bone("RightUpperLeg", Vector3.BACK, 0.20)
-	_swing_bone("RightLowerLeg", Vector3.BACK, -0.38)
-	_swing_bone("LeftUpperLeg", Vector3.BACK, -0.06)
-	_swing_bone("Neck", Vector3.RIGHT, 0.32 if on_back else -0.36 - _vest * 3.0)
-	_swing_bone("Head", Vector3.UP, 0.5 if on_back else 1.15)
-	var down := Vector3.BACK if on_back else Vector3.FORWARD
-	var all := _joints_now()
-	var ground := -INF
-	for i in 6:
-		ground = maxf(ground, all[i].dot(down) + LYING[i] + (_vest if i == CHEST else 0.0))
-	for limb: Array in [["LeftUpperArm", 6, 8], ["RightUpperArm", 13, 15], ["LeftUpperLeg", 9, 11], ["RightUpperLeg", 16, 18]]:
-		var root: Vector3 = all[limb[1]]
-		var old: Vector3 = all[limb[2]] - root
-		var length := old.length()
-		var deep := clampf(ground - LYING[limb[2]] - root.dot(down), -0.6 * length, 0.6 * length)
-		var flat := (old - down * old.dot(down)).normalized()
-		_turn_all(limb[0], Quaternion(old.normalized(), (flat * sqrt(length * length - deep * deep) + down * deep).normalized()))
-	for side in ["Left", "Right"]: # feet fall outward, and stretch when they lie on their toes
-		if on_back:
-			_swing_bone(side + "Foot", Vector3.UP, 0.7 if side == "Left" else -0.7)
-			_swing_bone(side + "Foot", Vector3.RIGHT, -0.35)
-		else:
-			_swing_bone(side + "Foot", Vector3.RIGHT, -1.1)
 
 
 ## Turns a bone and all it carries around an axis of the whole body.
@@ -1078,6 +971,8 @@ func take_apart(cuts: Array[String]) -> Array[Dictionary]:
 		var kind := piece.trim_prefix("Left").trim_prefix("Right")
 		found.append({"name": piece, "meshes": loose[piece], "at": _place_of(loose[piece][0], PIECE_BONE.get(piece, piece)), "mass": PIECE_MASS[kind], "stuff": "flesh"})
 		_pieces[piece].hide()
+		if ragdoll:
+			ragdoll.remove_piece(piece)
 		if piece == "Head":
 			for gear: String in HEADGEAR:
 				if _pieces.has(gear):
