@@ -896,7 +896,7 @@ func _on_death(about: Array) -> void:
 	if bodies.has(id):
 		if id == _me:
 			_unseen.show()
-		bodies[id].die(about[3], about[2])
+		bodies[id].die(about[3], about[2], about[4], about[5])
 		body_fell.emit(bodies[id], about[4], about[2], about[5], about[3], about[6])
 	if id == _me:
 		pack = Gear.Pack.new()

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Two local Godot processes, one sharing a single code through a temporary file.
 ## Pass -- host <file> or -- guest <file> after the script argument.
+## Add --lan to both to test instant hosting on the local network instead of loopback.
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -8,14 +9,26 @@ func _initialize() -> void:
 
 func run() -> void:
 	var session = root.get_node("Session")
-	session.only_here = true
 	var args := OS.get_cmdline_user_args()
+	var lan := "--lan" in args
+	session.only_here = not lan
 	var host := args[0] == "host"
 	change_scene_to_file("res://scenes/menu.tscn")
 	await scene_changed
+	current_scene.remembers = false
 	if host:
+		current_scene.skip_router.button_pressed = lan
 		current_scene.host_button.pressed.emit()
 		assert(session.is_online() and session.code)
+		assert(current_scene.code_label.text == session.code and session._router == null)
+		var invite := JoinCode.read(session.code)
+		assert(not invite.needs_answer and invite.port == session._port)
+		if lan:
+			assert(session.reach in ["lan", "vpn"])
+			var addresses := IP.get_local_addresses()
+			assert(invite.home in addresses or invite.internet in addresses)
+		else:
+			assert(invite.home == "127.0.0.1")
 		var file := FileAccess.open(args[1], FileAccess.WRITE)
 		file.store_string(session.code)
 		file.close()

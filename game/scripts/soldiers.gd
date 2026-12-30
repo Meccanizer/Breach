@@ -146,7 +146,7 @@ func _hurt(one: Avatar, gun: int, zone: int, damage: float, at: Vector3, way: Ve
 		told.emit("%s: %d health left" % [where, ceili(vitals.health)])
 		return
 	told.emit("%s: dead" % where)
-	one.die(way, zone)
+	one.die(way, zone, gun, at)
 	body_fell.emit(one, gun, zone, at, way, damage)
 	died.emit(one)
 

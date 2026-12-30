@@ -49,7 +49,10 @@ func _process(delta: float) -> void:
 		next()
 	var body: Node3D = _game.bodies.get(whom)
 	if body:
-		_at = _at.lerp(body.global_position + Vector3.UP * (HEAD if not _game.is_dead(whom) else 0.7), 1.0 - exp(-FOLLOW * delta))
+		var target := body.global_position + Vector3.UP * HEAD
+		if body is Avatar and body.is_dead:
+			target = body.body.middle() + Vector3.UP * 0.35
+		_at = _at.lerp(target, 1.0 - exp(-FOLLOW * delta))
 	var camera := _player.camera
 	var back := camera.global_basis.z * BEHIND
 	var ray := PhysicsRayQueryParameters3D.create(_at, _at + back)
