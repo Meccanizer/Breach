@@ -305,7 +305,7 @@ func _build() -> void:
 		picture.modulate = Color(0.62, 0.62, 0.62)
 		add_child(picture)
 	var column := VBoxContainer.new()
-	column.position = Vector2(130, 110)
+	column.position = Vector2(130, 40)
 	column.custom_minimum_size.x = 620
 	column.add_theme_constant_override("separation", 16)
 	add_child(column)
@@ -382,7 +382,13 @@ func _build_front() -> Control:
 		practice_buttons.append(_button("As %s" % SIDES[team].trim_suffix("s").to_lower(), _practice.bind(team)))
 	rows.add_child(_panel([UseHint.words("Alone", 1.0, 26), _row([practice_buttons[0], practice_buttons[1], _button("Free play", _free)]),
 			UseHint.words("A practice round has the full rules, but nobody to fight. Free play has no clock and all test keys.", 0.65)]))
-	rows.add_child(_row([_button("Settings", Settings.open), _button("Check for updates", _check_updates), _button("Quit", func() -> void: get_tree().quit())]))
+	# In the screen's corner, not below the panels: down there they no longer fit on the screen.
+	var corner := _row([_button("Settings", Settings.open), _button("Check for updates", _check_updates), _button("Quit", func() -> void: get_tree().quit())])
+	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	corner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	corner.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 24)
+	add_child(corner)
+	rows.visibility_changed.connect(func() -> void: corner.visible = rows.visible)
 	return rows
 
 
