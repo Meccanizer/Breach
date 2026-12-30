@@ -30,6 +30,14 @@ var message: Label
 var name_field: LineEdit
 var code_field: LineEdit
 var host_button: Button
+var steam_host_button: Button
+var steam_invite_button: Button
+var steam_public: CheckBox
+var steam_find_button: Button
+var steam_server_list: ItemList
+var steam_servers: Array = []
+var steam_join_button: Button
+var steam_browser_status: Label
 var skip_router: CheckBox
 var join_button: Button
 var practice_buttons: Array[Button] = []
@@ -82,6 +90,7 @@ func _ready() -> void:
 	session.code_made.connect(func(_code: String, _reach: String) -> void: _refresh())
 	session.answer_made.connect(func(_answer: String) -> void: _refresh())
 	session.ended.connect(_on_ended)
+	session.steam_servers_found.connect(_on_steam_servers)
 	_restore_preferences()
 	message.text = session.last_words
 	session.last_words = ""
@@ -153,6 +162,44 @@ func _read_code(file: String) -> String:
 
 # --- buttons ---
 
+func _host_steam() -> void:
+	_take_name()
+	message.text = "Creating Steam lobby?"
+	if not session.host_steam(steam_public.button_pressed):
+		message.text = "Steam is unavailable. Start Steam and restart the game, or use a code."
+	_refresh()
+
+
+func _find_steam_servers() -> void:
+	steam_servers.clear()
+	steam_server_list.clear()
+	steam_join_button.disabled = true
+	if session.find_steam_servers():
+		steam_browser_status.text = "Searching Steam?"
+		steam_find_button.disabled = true
+	else:
+		steam_browser_status.text = "Steam is unavailable or a search is already running."
+
+
+func _on_steam_servers(servers: Array) -> void:
+	steam_find_button.disabled = not session.steam_ready
+	steam_servers = servers
+	steam_server_list.clear()
+	for server: Dictionary in servers:
+		steam_server_list.add_item("%s  ?  %d / %d players" % [server.host, server.players, server.limit])
+	steam_browser_status.text = "No matching servers found. Refresh to try again." if servers.is_empty() else "Select a server to join."
+
+
+func _join_steam_server() -> void:
+	var selected := steam_server_list.get_selected_items()
+	if selected.is_empty() or selected[0] >= steam_servers.size():
+		return
+	_take_name()
+	message.text = "Joining Steam lobby?"
+	session.join_steam(steam_servers[selected[0]].id)
+	_refresh()
+
+
 func _host() -> void:
 	_take_name()
 	message.text = ""
@@ -200,6 +247,8 @@ func _refresh() -> void:
 	front.visible = not together and not updates.visible
 	lobby.visible = together
 	join_button.disabled = session.is_online() and not together
+	steam_host_button.disabled = not session.steam_ready or session.is_online()
+	host_button.disabled = session.is_online() and not together
 	answer_panel.visible = not together and session.answer != ""
 	answer_label.text = session.answer
 	if answer_panel.visible:
@@ -208,10 +257,13 @@ func _refresh() -> void:
 		return
 	message.text = ""
 	var host: bool = session.is_host()
-	code_label.text = session.code if session.code else ("Asking the router..." if host else "")
-	code_label.get_parent().visible = host
+	code_label.text = session.code if session.code else ("Steam friends lobby" if session.reach == "steam" else ("Asking the router..." if host else ""))
+	code_label.get_parent().visible = host and session.reach != "steam"
 	reach_label.visible = host
-	reach_label.text = {"internet": "Send this code to your friends. They type it in under Join.",
+	steam_host_button.disabled = not session.steam_ready or session.is_online()
+	steam_invite_button.visible = host and session.reach == "steam"
+	reach_label.text = {"steam": "Friends can join from an invitation. Public lobbies also appear in the Steam server browser.",
+			"internet": "Send this code to your friends. They type it in under Join.",
 			"answer": "Send this code to your friends. When they type it in, they get an answer code. Put that in here to let them in, one for each friend.",
 			"vpn": "Send this code to your friends in the same virtual network. They type it in under Join.",
 			"lan": "Share this code with friends on the same local network. For internet play, host again with the router check enabled.",
@@ -294,7 +346,23 @@ func _build_front() -> Control:
 	rows.add_theme_constant_override("separation", 16)
 	name_field = _field("", 20)
 	rows.add_child(_panel([_row([UseHint.words("Your name", 0.8, 20), name_field])]))
-	host_button = _button("Host a match", _host)
+	steam_host_button = _button("Host on Steam", _host_steam)
+	steam_host_button.disabled = not session.steam_ready
+	steam_public = CheckBox.new()
+	steam_public.text = "Show in server browser"
+	steam_public.button_pressed = true
+	steam_public.add_theme_font_size_override("font_size", 18)
+	steam_public.add_theme_color_override("font_color", INK)
+	steam_find_button = _button("Find servers", _find_steam_servers)
+	steam_find_button.disabled = not session.steam_ready
+	steam_join_button = _button("Join server", _join_steam_server)
+	steam_join_button.disabled = true
+	steam_server_list = ItemList.new()
+	steam_server_list.custom_minimum_size = Vector2(560, 100)
+	steam_server_list.item_selected.connect(func(_index: int) -> void: steam_join_button.disabled = false)
+	steam_server_list.item_activated.connect(func(_index: int) -> void: _join_steam_server())
+	steam_browser_status = UseHint.words("Find public servers on this game version.", 0.7, 18)
+	host_button = _button("Host with code", _host)
 	host_button.size_flags_horizontal = SIZE_EXPAND_FILL
 	skip_router = CheckBox.new()
 	skip_router.text = "Skip router check (LAN / VPN only)"
@@ -304,7 +372,7 @@ func _build_front() -> Control:
 	code_field = _field("Code from the host", 40)
 	code_field.text_submitted.connect(func(_text: String) -> void: _join())
 	join_button = _button("Join", _join)
-	rows.add_child(_panel([UseHint.words("Play together", 1.0, 26), _row([host_button, skip_router]), _row([code_field, join_button])]))
+	rows.add_child(_panel([UseHint.words("Play together", 1.0, 26), _row([steam_host_button, steam_public]), _row([steam_find_button, steam_join_button]), steam_server_list, steam_browser_status, _row([host_button, skip_router]), _row([code_field, join_button])]))
 	answer_label = UseHint.words("", 1.0, 30)
 	answer_panel = _panel([UseHint.words("Send this answer code back to the host", 1.0, 22), _row([answer_label, _button("Copy", func() -> void: DisplayServer.clipboard_set(session.answer)), _button("Cancel", func() -> void: session.leave())]),
 			UseHint.words("You join by yourself as soon as the host has put it in. Keep this open.", 0.65)])
@@ -322,7 +390,8 @@ func _build_lobby() -> Control:
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 16)
 	code_label = UseHint.words("", 1.0, 30)
-	var copy := _button("Copy", func() -> void: DisplayServer.clipboard_set(session.code))
+	var copy := _button("Copy code", func() -> void: DisplayServer.clipboard_set(session.code))
+	steam_invite_button = _button("Invite Steam friends", session.invite_steam)
 	reach_label = UseHint.words("", 0.75, 18)
 	reach_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	reach_label.custom_minimum_size.x = 580
@@ -330,7 +399,7 @@ func _build_lobby() -> Control:
 	let_in_field.text_submitted.connect(func(_text: String) -> void: _let_in())
 	let_in_row = _row([let_in_field, _button("Let in", _let_in)])
 	let_in_label = UseHint.words("", 0.75, 18)
-	rows.add_child(_panel([_row([code_label, copy]), reach_label, let_in_row, let_in_label]))
+	rows.add_child(_panel([_row([code_label, copy]), steam_invite_button, reach_label, let_in_row, let_in_label]))
 	var teams := []
 	for team in 2:
 		var names := UseHint.words("", 0.9, 20)

@@ -22,9 +22,13 @@ Keep using the same shortcut. Updated versions are stored in `breach-updates` un
 
 If the guest sees a frozen view outside and the host waits for everyone to load, check the files on both computers. The prep5 debug export needs `core.windows.template_debug.x86_64.dll` beside `Breach.exe` and `Breach.pck`, including under Proton or Wine. Release exports use `core.windows.template_release.x86_64.dll`. Extract the complete matching ZIP and restart the game.
 
-For friends on the same LAN or shared VPN, check **Skip router check (LAN / VPN only)** beside **Host a match** for an instant invite. The game remembers your choice. Leave it unchecked for internet hosting so the game can find your public address and try to open a port.
+For Steam play, start Steam and sign in. Choose **Host on Steam** to create a public lobby, then other players can choose **Find servers**, select your lobby and choose **Join server**. Uncheck **Show in server browser** for a friends-only lobby. Hosts can also choose **Invite Steam friends**, and friends can accept the invitation through Steam. Both players need the same build and separate Steam accounts. The prototype uses Steam's shared test App ID 480 (Spacewar); a production release needs its own App ID. If Steam or its overlay is unavailable, use the code option below.
 
-Choose **Host a match** and copy the code once it appears. Share it privately with your group. Guests paste the code into **Code from the host** and select **Join**. If the game displays an answer code, send it back to the host, who enters it and selects **Let in**. Leave the guest window open while connecting. The host can press **Esc → Return everyone to lobby** during a match. This clears the score and keeps the players, teams and invite code. **End session and leave** disconnects the group.
+The first Steam-enabled build must be installed from a complete player ZIP: older versions of the updater don't install the new Steam libraries. Keep the Steam DLLs beside Breach.exe and Breach.pck.
+
+For friends on the same LAN or shared VPN, check **Skip router check (LAN / VPN only)** beside **Host with code** for an instant invite. The game remembers your choice. Leave it unchecked for internet hosting so the game can find your public address and try to open a port.
+
+Choose **Host with code** and copy the code once it appears. Share it privately with your group. Guests paste the code into **Code from the host** and select **Join**. If the game displays an answer code, send it back to the host, who enters it and selects **Let in**. Leave the guest window open while connecting. The host can press **Esc → Return everyone to lobby** during a match. This clears the score and keeps the players, teams and invite code. **End session and leave** disconnects the group.
 
 Direct connections work on a LAN, a shared VPN, or when the host has a reachable UDP port. The lobby tells the host which route the game found. A router that filters incoming traffic can prevent internet joins. If that happens, another player can host or everyone can use a shared VPN.
 

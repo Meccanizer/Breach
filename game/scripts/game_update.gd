@@ -5,8 +5,8 @@ const API := "https://api.github.com/repos/Meccanizer/Breach/releases/latest"
 const RELEASES := "https://github.com/Meccanizer/Breach/releases/download/"
 const ROOT := "user://breach-updates"
 const MAX_SIZE := 512 * 1024 * 1024
-const WINDOWS := ["Breach.exe", "Breach.pck", "core.windows.template_release.x86_64.dll", "version.txt"]
-const LINUX := ["Breach.x86_64", "Breach.pck", "core.linux.template_release.x86_64.so", "version.txt"]
+const WINDOWS := ["Breach.exe", "Breach.pck", "core.windows.template_release.x86_64.dll", "libgodotsteam.windows.template_release.x86_64.dll", "steam_api64.dll", "version.txt"]
+const LINUX := ["Breach.x86_64", "Breach.pck", "core.linux.template_release.x86_64.so", "libgodotsteam.linux.template_release.x86_64.so", "libsteam_api.so", "version.txt"]
 
 static func serial() -> int:
 	var build := ConfigFile.new()

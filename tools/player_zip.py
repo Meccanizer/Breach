@@ -12,7 +12,10 @@ def package(output, serial, pack, exe, library, debug=False):
     native = f"core.{platform}.template_{target}.x86_64.{suffix}"
     if library.name != native or serial <= 0:
         raise ValueError(f"Expected {native} and a positive build serial")
-    for source in [pack, exe, library]:
+    steam_dir = pathlib.Path(__file__).resolve().parent.parent / "game/zsteam" / ("win64" if windows else "linux64")
+    steam_files = ([steam_dir / f"libgodotsteam.windows.template_{target}.x86_64.dll", steam_dir / "steam_api64.dll"] if windows
+                   else [steam_dir / f"libgodotsteam.linux.template_{target}.x86_64.so", steam_dir / "libsteam_api.so"])
+    for source in [pack, exe, library, *steam_files]:
         if not source.is_file() or source.stat().st_size == 0:
             raise ValueError(f"Missing or empty file: {source}")
     if not windows:
@@ -21,6 +24,8 @@ def package(output, serial, pack, exe, library, debug=False):
         archive.write(exe, "Breach/" + engine)
         archive.write(pack, "Breach/Breach.pck")
         archive.write(library, "Breach/" + native)
+        for source in steam_files:
+            archive.write(source, "Breach/" + source.name)
         archive.writestr("Breach/version.txt", f"breach-{serial}\n")
     with zipfile.ZipFile(output) as archive:
         if archive.testzip():

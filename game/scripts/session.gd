@@ -8,6 +8,7 @@ signal code_made(code: String, reach: String) ## reach: how others get in, see `
 signal answer_made(answer: String) ## for a guest: the host has to type this in
 signal joined
 signal ended(why: String) ## the game with the others is over; why: for people to read
+signal steam_servers_found(servers: Array)
 signal round_begins(round: Dictionary)
 
 const PORT := 24565
@@ -41,6 +42,16 @@ var changes_scene := true ## tests don't
 var helpers: Array = Outside.HELPERS ## tests have their own
 var first_port := PORT ## tests take others, so that several can run at once
 
+var steam: Object
+var steam_ready := false
+var steam_lobby := 0
+var _steam_pending := ""
+var _steam_target := 0
+var _steam_active := false
+var _steam_wait := 0.0
+var _steam_list_pending := false
+var _steam_list_wait := 0.0
+
 var _secret := 0
 var _addresses: Array = [] ## still to try
 var _port := 0
@@ -72,6 +83,7 @@ func _ready() -> void:
 	api.connected_to_server.connect(_on_joined)
 	api.connection_failed.connect(_try_next)
 	api.server_disconnected.connect(func() -> void: leave("The host has left the game."))
+	_setup_steam()
 
 
 func _exit_tree() -> void:
@@ -83,11 +95,139 @@ func is_host() -> bool:
 
 
 func is_online() -> bool:
-	return _opening or multiplayer.multiplayer_peer is ENetMultiplayerPeer
+	return _opening or _steam_pending != "" or _steam_active or multiplayer.multiplayer_peer is ENetMultiplayerPeer
 
 
 func me() -> int:
 	return multiplayer.get_unique_id() if multiplayer.multiplayer_peer else 1
+
+
+# --- Steam friends-only lobbies ---
+
+func _setup_steam() -> void:
+	if only_here or not Engine.has_singleton("Steam") or not ClassDB.class_exists("SteamMultiplayerPeer"):
+		return
+	steam = Engine.get_singleton("Steam")
+	OS.set_environment("SteamAppId", "480")
+	OS.set_environment("SteamGameId", "480")
+	steam_ready = steam.steamInit(480, false)
+	if not steam_ready:
+		return
+	steam.lobby_created.connect(_steam_created)
+	steam.lobby_joined.connect(_steam_joined)
+	steam.join_requested.connect(_steam_invited)
+	steam.lobby_match_list.connect(_steam_server_list)
+	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	var index := args.find("+connect_lobby")
+	if index >= 0 and index + 1 < args.size():
+		_steam_invited.call_deferred(int(args[index + 1]), 0)
+
+
+func host_steam(public := true) -> bool:
+	if not steam_ready:
+		return false
+	leave()
+	_steam_pending = "host"
+	_steam_wait = 30.0
+	steam.createLobby(2 if public else 1, MOST) # public or friends-only
+	changed.emit()
+	return true
+
+
+func _steam_created(result: int, lobby_id: int) -> void:
+	if _steam_pending != "host":
+		if result == 1:
+			steam.leaveLobby(lobby_id)
+		return
+	if result != 1:
+		leave("Steam couldn't create the lobby. Try the code-based option.")
+		return
+	steam_lobby = lobby_id
+	steam.setLobbyData(lobby_id, "game", "breach-prototype")
+	steam.setLobbyData(lobby_id, "build", build)
+	steam.setLobbyData(lobby_id, "host", _clean(my_name))
+	var peer: MultiplayerPeer = ClassDB.instantiate("SteamMultiplayerPeer")
+	if peer.call("create_host", 0) != OK:
+		leave("Steam couldn't start the connection. Try the code-based option.")
+		return
+	_secret = 0
+	_steam_pending = ""
+	_steam_active = true
+	multiplayer.multiplayer_peer = peer
+	players = {1: {"name": my_name, "team": ATTACKERS}}
+	reach = "steam"
+	changed.emit()
+
+
+func find_steam_servers() -> bool:
+	if not steam_ready or _steam_list_pending:
+		return false
+	_steam_list_pending = true
+	_steam_list_wait = 20.0
+	steam.addRequestLobbyListStringFilter("game", "breach-prototype", 0)
+	steam.addRequestLobbyListStringFilter("build", build, 0)
+	steam.addRequestLobbyListDistanceFilter(3) # worldwide
+	steam.requestLobbyList()
+	return true
+
+
+func _steam_server_list(lobbies: Array) -> void:
+	if not _steam_list_pending:
+		return
+	_steam_list_pending = false
+	var servers := []
+	for lobby_id in lobbies:
+		if steam.getLobbyData(lobby_id, "game") == "breach-prototype" and steam.getLobbyData(lobby_id, "build") == build:
+			servers.append({"id": lobby_id, "host": _clean(steam.getLobbyData(lobby_id, "host")), "players": steam.getNumLobbyMembers(lobby_id), "limit": steam.getLobbyMemberLimit(lobby_id)})
+	steam_servers_found.emit(servers)
+
+
+func join_steam(lobby_id: int) -> void:
+	_steam_invited(lobby_id, 0)
+
+
+func invite_steam() -> void:
+	if steam_ready and steam_lobby and _steam_active and is_host():
+		steam.activateGameOverlayInviteDialog(steam_lobby)
+
+
+func _steam_invited(lobby_id: int, _friend_id: int) -> void:
+	if not steam_ready or lobby_id == 0 or (steam_lobby == lobby_id and _steam_active):
+		return
+	leave()
+	_steam_pending = "join"
+	_steam_target = lobby_id
+	_steam_wait = 30.0
+	steam.joinLobby(lobby_id)
+	changed.emit()
+
+
+func _steam_joined(lobby_id: int, _permissions: int, _locked: bool, response: int) -> void:
+	if _steam_pending == "host" or (_steam_active and lobby_id == steam_lobby):
+		return
+	if _steam_pending != "join" or lobby_id != _steam_target:
+		if response == 1 and lobby_id != steam_lobby:
+			steam.leaveLobby(lobby_id)
+		return
+	if response != 1:
+		leave("Couldn't join the Steam lobby. Ask for another invite or use a code.")
+		return
+	steam_lobby = lobby_id
+	if steam.getLobbyData(lobby_id, "game") != "breach-prototype" or steam.getLobbyData(lobby_id, "build") != build:
+		leave("This Steam lobby is for another game or build of Breach.")
+		return
+	var owner: int = steam.getLobbyOwner(lobby_id)
+	var peer: MultiplayerPeer = ClassDB.instantiate("SteamMultiplayerPeer")
+	if owner == 0 or peer.call("create_client", owner, 0) != OK:
+		leave("Couldn't connect through Steam. Try the code-based option.")
+		return
+	_secret = 0
+	_refused = ""
+	_steam_pending = ""
+	_steam_active = true
+	_steam_wait = 30.0
+	multiplayer.multiplayer_peer = peer
+	changed.emit()
 
 
 # --- hosting ---
@@ -289,6 +429,8 @@ static func _is_near(address: String) -> bool:
 
 func _try_next() -> void:
 	if not _joining:
+		if _steam_active and not multiplayer.is_server():
+			leave(_refused if _refused else "Steam connection failed. Try another invite or use a code.")
 		return
 	if _addresses.is_empty() and _host_at and not _refused:
 		if _own_port == 0:
@@ -337,6 +479,17 @@ func _show_answer(seen: Dictionary) -> void:
 
 
 func _process(delta: float) -> void:
+	if steam_ready:
+		steam.run_callbacks()
+	if _steam_list_pending:
+		_steam_list_wait -= delta
+		if _steam_list_wait <= 0:
+			_steam_list_pending = false
+			steam_servers_found.emit([])
+	if _steam_pending != "" or (_steam_active and not multiplayer.is_server() and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTING):
+		_steam_wait -= delta
+		if _steam_wait <= 0:
+			leave("Steam connection timed out. Try another invite or use a code.")
 	_call_out(delta)
 	if _joining:
 		_wait -= delta
@@ -367,6 +520,8 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 			why = "You have another version of the game (%s) than the host (%s). Both of you need the newest one." % [str(said[0]).left(12), build]
 		elif said[1] != _secret:
 			why = "This code is no longer right. Ask the host for the new one."
+		elif _steam_active and not _steam_member(id):
+			why = "Join the Steam lobby before connecting."
 		elif players.size() >= MOST:
 			why = "The game is full."
 		else:
@@ -375,6 +530,16 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 	api.send_auth(id, var_to_bytes(why))
 	if why == "":
 		api.complete_auth(id)
+
+
+func _steam_member(id: int) -> bool:
+	if not steam_ready or not steam_lobby:
+		return false
+	var steam_id: int = multiplayer.multiplayer_peer.call("get_steam_id_for_peer_id", id)
+	for index in steam.getNumLobbyMembers(steam_lobby):
+		if steam_id != 0 and steam.getLobbyMemberByIndex(steam_lobby, index) == steam_id:
+			return true
+	return false
 
 
 static func _read_build() -> String:
@@ -437,11 +602,17 @@ func leave(why := "") -> void:
 	var was_on := is_online() or in_round
 	_joining = false
 	_opening = false
+	_steam_pending = ""
+	_steam_target = 0
+	_steam_active = false
+	if steam_ready and steam_lobby:
+		steam.leaveLobby(steam_lobby)
+	steam_lobby = 0
 	_addresses = []
 	_host_at = []
 	_calls = []
 	answer = ""
-	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+	if multiplayer.multiplayer_peer and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_close_router()
