@@ -919,13 +919,13 @@ func _joints_now() -> PackedVector3Array:
 
 # --- falling ---
 
-func fall(velocity: Vector3, way: Vector3, zone: int, weapon: int, at: Vector3) -> void:
+func fall(velocity: Vector3, way: Vector3, zone: int, weapon: int, at: Vector3, damage := 60.0) -> void:
 	_tree.active = false
 	ragdoll = Ragdoll.new()
 	ragdoll.name = "Ragdoll"
 	ragdoll.top_level = true
 	add_child(ragdoll)
-	ragdoll.start(skeleton, PIECE_MASS, velocity, way, zone, weapon, at)
+	ragdoll.start(skeleton, PIECE_MASS, velocity, way, zone, weapon, at, damage)
 
 
 ## By joint: how thick the body is around it when it lies on it.

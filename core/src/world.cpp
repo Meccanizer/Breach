@@ -576,9 +576,9 @@ std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_
     release(id, pose(id).normal * -1);
     blast_dust(id, center, (whole - grid.solid_count()) * grid.piece() * grid.piece());
     const Vec2 half = grid.blast_half(kind);
-    if (half.x == 0) return changed; // blown away whole, or not at all
-    const Vec2 middle = grid.blast_middle(center, half, all);
-    const Vec2 reach = half + Vec2{grid.blast_rim(), grid.blast_rim()};
+    const Vec2 footprint = half.x > 0 ? half : tuning::CRAWL_HOLE * 0.5f;
+    const Vec2 middle = half.x > 0 ? grid.blast_middle(center, half, all) : center;
+    const Vec2 reach = footprint + Vec2{grid.blast_rim(), grid.blast_rim()};
     for (const auto &[other, low] : beside) {
         PanelGrid &next = panel(other);
         if (middle.x + reach.x < low.x || middle.y + reach.y < low.y || middle.x - reach.x > low.x + box_width(next) || middle.y - reach.y > low.y + box_height(next)) continue;
@@ -588,6 +588,34 @@ std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_
         blast_dust(other, at, (before - next.solid_count()) * next.piece() * next.piece());
         if (next.solid_count() < before) release(other, pose(other).normal * -1);
         changed.push_back(other);
+    }
+    // At a corner, project the charge onto the adjoining face. Keep slab
+    // openings independent and require the neighboring wall to meet this edge.
+    const Pose &source = pose(id);
+    const float width = box_width(grid);
+    if (std::abs(source.normal.y) < 0.1f && std::min(center.x, width - center.x) < reach.x) {
+        const float edge_x = center.x < width * 0.5f ? 0.0f : width;
+        const Vec3 edge = source.origin + source.right * edge_x + source.up * center.y;
+        const Vec3 charge = source.origin + source.right * center.x + source.up * center.y
+            - source.normal * (from_back ? grid.thickness() : 0.0f);
+        for (uint32_t other = 1; other <= panels_.size(); ++other) {
+            const Pose &face = pose(other);
+            if (std::abs(face.normal.y) >= 0.1f || std::abs(face.normal.dot(source.normal)) > 0.999f) continue;
+            PanelGrid &next = panel(other);
+            const Vec3 seam = to_local(face, edge - face.origin);
+            const float tolerance = grid.thickness() + 0.03f;
+            if (seam.z > tolerance || seam.z < -next.thickness() - tolerance
+                || seam.x < -tolerance || seam.x > box_width(next) + tolerance
+                || seam.y < 0 || seam.y > box_height(next)) continue;
+            const Vec3 on = to_local(face, charge - face.origin);
+            const Vec2 at{on.x, on.y};
+            const int before = next.solid_count();
+            next.blast_beside(at, kind, seed);
+            blast_dust(other, {std::clamp(on.x, 0.0f, box_width(next)), on.y},
+                (before - next.solid_count()) * next.piece() * next.piece());
+            if (next.solid_count() < before) release(other, face.normal * -1);
+            changed.push_back(other);
+        }
     }
     return changed;
 }

@@ -1,12 +1,16 @@
 class_name Particles
 extends MultiMeshInstance3D
 ## Sparks, splinters, grit, paper flakes, glass glints, embers and fireballs, in chunky pixels. Only for show: they
-## touch nothing and hide nobody. All are drawn in one go and fly by themselves in the shader.
+## are drawn in one go and fly in the shader. Blood drops also trace their flight for surface impacts.
 ## An explosion also lights up the room for a moment.
+
+signal blood_landed(hit: Dictionary, width: float)
 
 enum { GRIT, SPARK, SPLINTER, FLAKE, EMBER, FIRE, GLINT, DROP, MIST }
 
 const MOST := 2048 ## the oldest goes first
+const DROP_AIR := 0.8
+const DROP_GRAVITY := 9.8
 const DOWN := 6.0 ## meters to look for the ground below
 const GLOW := 1.8 ## how bright an explosion is at first
 const GLOW_TIME := 0.32 ## seconds until it is dark again
@@ -22,6 +26,7 @@ const COLORS := [
 
 @export var world: GameWorld
 
+var _drops: Dictionary[int, Dictionary] = {}
 var _next := 0
 var _used := 0
 var _kinds := PackedByteArray()
@@ -122,25 +127,61 @@ func explode(at: Vector3, normal: Vector3, kind: int, wide := 1.0) -> void:
 				_add(FLAKE, from, _spray(side, 0.9) * randf_range(1.0, 6.0), randf_range(0.02, 0.06), randf_range(2.0, 4.5), 1.8, 2.4, _tone(kind, light), ground)
 
 
-## Somebody was hit: most of it flies on with the bullet, a little comes back. lost: how much health it cost.
-func blood(at: Vector3, way: Vector3, lost: float) -> void:
-	var light := _light(at - way * 0.1)
-	var ground := _ground(at)
-	var amount := int(clampf(8.0 + lost * 0.45, 10.0, 80.0))
+## Damage determines both the droplet count and speed. Blasts spray away
+## from the charge, while shots throw a few drops back toward the entry side.
+func blood(at: Vector3, way: Vector3, damage: float, blast: bool) -> void:
+	var amount := clampi(int((damage - 5.0) * 0.55), 0, 96)
+	if amount == 0:
+		return
+	var light := _light(at)
+	var speed := clampf(1.2 + damage * 0.06, 1.2, 11.0)
 	for i in amount:
-		var on := i % 3 > 0
-		var speed := _spray(way if on else -way, 0.55) * randf_range(0.6, 5.5 if on else 2.4)
-		_add(DROP, at + way * (0.12 if on else -0.05), speed, randf_range(0.008, 0.022), randf_range(0.7, 1.5), 9.8, 0.8, _tone(Gore.FLESH, light), ground)
-	for i in clampi(int(lost / 14.0), 2, 9):
-		_add(MIST, at + way * randf_range(-0.05, 0.2), _spray(way, 0.5) * randf_range(0.3, 2.0), randf_range(0.10, 0.22) * (1.0 + minf(lost, 200.0) / 250.0), randf_range(0.18, 0.42), 1.0, 4.0, _tone(Gore.FLESH, light), ground)
+		var back := not blast and i % 4 == 0
+		var axis := -way if back else way
+		var travel := _spray(axis, 0.75 if blast else 0.48) * speed * randf_range(0.35, 0.65 if back else 1.1)
+		_drop(at, travel, randf_range(0.012, 0.027), light)
 
 
 ## A few drops out of an open wound.
 func drip(at: Vector3, speed: Vector3) -> void:
 	var light := _light(at)
-	var ground := _ground(at)
 	for i in 3:
-		_add(DROP, at, speed * randf_range(0.6, 1.1) + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3)), randf_range(0.010, 0.024), 1.2, 9.8, 0.6, _tone(Gore.FLESH, light), ground)
+		_drop(at, speed * randf_range(0.6, 1.1) + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3)), randf_range(0.010, 0.024), light)
+
+
+func _drop(at: Vector3, speed: Vector3, size: float, light: Color) -> void:
+	var slot := _next
+	var life := randf_range(0.8, 1.5)
+	_add(DROP, at, speed, size, life, DROP_GRAVITY, DROP_AIR, _tone(Gore.FLESH, light), -10000.0)
+	_drops[slot] = {"start": at, "last": at, "speed": speed, "size": size, "age": 0.0, "life": life}
+
+
+func _physics_process(delta: float) -> void:
+	if _drops.is_empty():
+		return
+	var ignore: Array[RID] = []
+	for person: CollisionObject3D in get_tree().get_nodes_in_group(&"players") + get_tree().get_nodes_in_group(&"avatars"):
+		ignore.append(person.get_rid())
+	var space := get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1, ignore)
+	for slot: int in _drops.keys():
+		var drop: Dictionary = _drops[slot]
+		var age := minf(drop.age + delta, drop.life)
+		# Match the shader trajectory and sweep the full distance moved this tick.
+		var slow := (1.0 - exp(-DROP_AIR * age)) / DROP_AIR
+		var at: Vector3 = drop.start + drop.speed * slow + Vector3.DOWN * DROP_GRAVITY * (age - slow) / DROP_AIR
+		ray.from = drop.last
+		ray.to = at
+		var hit := space.intersect_ray(ray)
+		if hit:
+			_drops.erase(slot)
+			multimesh.set_instance_custom_data(slot, Color(DROP, _now - drop.life - 1.0, 1.0, 0.0))
+			blood_landed.emit(hit, clampf(drop.size * 10.0, 0.12, 0.27))
+		elif age >= drop.life:
+			_drops.erase(slot)
+		else:
+			drop.last = at
+			drop.age = age
 
 
 ## A bullet strikes a helmet or a plate.
@@ -178,6 +219,7 @@ func _ground(at: Vector3) -> float:
 
 
 func _add(kind: int, at: Vector3, speed: Vector3, size: float, life: float, pull: float, air: float, tone: Color, ground: float, heat := 1.0, wait := 0.0) -> void:
+	_drops.erase(_next)
 	multimesh.set_instance_transform(_next, Transform3D(Basis(speed, Vector3(size, life, ground), Vector3(pull, air, randf())), at))
 	multimesh.set_instance_color(_next, tone)
 	multimesh.set_instance_custom_data(_next, Color(kind, _now + wait, heat, 0))

@@ -2,9 +2,11 @@ class_name Soldiers
 extends Node3D
 ## Soldiers for trying things out: they stand still, take hits with armor and all like players do, and fall. DevTools puts them there.
 
+const BlastEffects := preload("res://scripts/blast_effects.gd")
+
 signal told(text: String) ## something to read for a moment
 signal died(one: Avatar)
-signal body_struck(body: Node3D, zone: int, lost: float, at: Vector3, way: Vector3, armored: bool) ## for Gore
+signal body_struck(body: Node3D, zone: int, lost: float, at: Vector3, way: Vector3, armored: bool, gun: int, fatal: bool) ## for Gore
 signal body_fell(body: Node3D, gun: int, zone: int, at: Vector3, way: Vector3, force: float)
 
 const MOST := 8 ## the oldest leaves for a new one
@@ -129,8 +131,7 @@ func _on_exploded(_panel: BreakablePanel, at: Vector3, normal: Vector3, heavy: b
 	for one: Avatar in _all.duplicate():
 		var chest := one.global_position + Vector3.UP * 1.2
 		var far := chest.distance_to(at)
-		var from := at + normal * 0.3 * (1.0 if (chest - at).dot(normal) > 0 else -1.0)
-		if far < blast.y and world.is_clear(from, chest):
+		if far < blast.y and BlastEffects.exposed(world, at, normal, chest):
 			_hurt(one, -1, 1, blast.x * (1.0 - far / blast.y), chest, (chest - at).normalized())
 
 
@@ -140,13 +141,13 @@ func _hurt(one: Avatar, gun: int, zone: int, damage: float, at: Vector3, way: Ve
 	var vitals := vitals_of(one)
 	var armored := Match.is_armored(vitals, gun, zone, shot)
 	var lost := vitals.hurt(gun, zone, damage, far, shot)
-	body_struck.emit(one, zone, lost, at, way, armored)
+	body_struck.emit(one, zone, lost, at, way, armored, gun, vitals.is_dead())
 	var where := "Blast" if gun < 0 else ZONES[zone]
 	if not vitals.is_dead():
 		told.emit("%s: %d health left" % [where, ceili(vitals.health)])
 		return
 	told.emit("%s: dead" % where)
-	one.die(way, zone, gun, at)
+	one.die(way, zone, gun, at, damage)
 	body_fell.emit(one, gun, zone, at, way, damage)
 	died.emit(one)
 

@@ -67,7 +67,7 @@ func _ready() -> void:
 			_climb(at))
 	game.someone_died.connect(_on_death)
 	sounds.round_reports_hits = true
-	game.body_struck.connect(func(body: Node3D, zone: int, _lost: float, at: Vector3, _way: Vector3, armored: bool) -> void:
+	game.body_struck.connect(func(body: Node3D, zone: int, _lost: float, at: Vector3, _way: Vector3, armored: bool, _gun: int, _fatal: bool) -> void:
 		if body:
 			sounds.body_hit(body.number, zone, at, armored))
 	game.heals.connect(func(_seconds: float) -> void: sounds.at("medkit", _hands(game.session.me())))

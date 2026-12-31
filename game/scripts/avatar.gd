@@ -519,7 +519,7 @@ func _leave_core() -> void:
 # --- death ---
 
 ## World-space direction and location of the lethal hit.
-func die(way: Vector3, zone: int, gun: int, at: Vector3) -> void:
+func die(way: Vector3, zone: int, gun: int, at: Vector3, damage := 60.0) -> void:
 	if is_dead:
 		return
 	is_dead = true
@@ -543,4 +543,4 @@ func die(way: Vector3, zone: int, gun: int, at: Vector3) -> void:
 		equipment.update(0)
 		equipment.present("")
 	body.drop_gun(velocity * 0.4 + across * 2.0)
-	body.fall(velocity, way, zone, gun, at)
+	body.fall(velocity, way, zone, gun, at, damage)

@@ -324,6 +324,11 @@ static func _at_speed(table: Array, speed: float) -> float:
 	return table[-1].y
 
 
+func blast_push(kick: Vector3) -> void:
+	_vault.clear()
+	velocity += kick
+
+
 func _physics_process(delta: float) -> void:
 	if use_keyboard:
 		_read_keys()

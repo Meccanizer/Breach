@@ -2,10 +2,11 @@ extends Node3D
 ## Local physics for a dead avatar. The host sends the hit once. No simulated
 ## bones are player hitboxes, pickups, or part of the network state.
 
+const BlastEffects := preload("res://scripts/blast_effects.gd")
+
 ## Impulse in N·s, in the core's gun order. A shotgun gets one kick on the
 ## lethal pellet, even if more pellets cross the body in the same tick.
 const IMPULSE := {
-	-1: 260.0, # blast
 	0: 18.0, # pistol
 	1: 36.0, # SMG
 	2: 78.0, # rifle
@@ -27,7 +28,7 @@ var _parts: Dictionary[String, Part] = {}
 var _mass := 0.0
 
 
-func start(rig: Skeleton3D, masses: Dictionary, velocity: Vector3, way: Vector3, zone: int, gun: int, at: Vector3) -> void:
+func start(rig: Skeleton3D, masses: Dictionary, velocity: Vector3, way: Vector3, zone: int, gun: int, at: Vector3, damage := 60.0) -> void:
 	_skeleton = rig
 	# Make joints in the current pose, including the avatar's yaw, lean and stance.
 	# Parents precede children so each bone can be posed in its parent's frame.
@@ -57,7 +58,7 @@ func start(rig: Skeleton3D, masses: Dictionary, velocity: Vector3, way: Vector3,
 	var across := _parts["LeftUpperArm"].body.global_position.direction_to(_parts["RightUpperArm"].body.global_position)
 	_parts["LeftLowerArm"].body.apply_central_impulse(-across * 2.0)
 	_parts["RightLowerArm"].body.apply_central_impulse(across * 2.0)
-	var impulse := way.normalized() * float(IMPULSE.get(gun, MELEE))
+	var impulse := BlastEffects.velocity(way, damage) * _mass if gun < 0 else way.normalized() * float(IMPULSE.get(gun, MELEE))
 	var local_share := minf(0.40, struck.mass / 16.0)
 	for part: Part in _parts.values():
 		part.body.apply_central_impulse(impulse * (1.0 - local_share) * part.body.mass / _mass)
