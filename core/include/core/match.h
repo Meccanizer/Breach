@@ -28,7 +28,11 @@ public:
 
     bool is_alive(int id) const;
     bool may_move(int id) const;   // attackers scout outside while defenders loot
-    bool may_fight(int id) const;  // shoot, blow things up
+    bool may_fight(int id) const;  // competitive combat only
+    bool may_shoot(int id) const;
+    bool may_melee(int id) const;  // environment only during preparation
+    bool may_plant(int id) const;
+    bool may_detonate(int id) const;
     bool can_be_hurt(int id) const;
     int alive(Team team) const;
 

@@ -59,6 +59,8 @@ class Run:
 	var looks: Array[GeometryInstance3D] = []
 	var light: Light3D
 	var voice: AudioStreamPlayer3D
+	var path_db := 0.0
+	var voice_boost := 0.0
 	var waiting := [] ## for its sounds: [name, loops]
 	var strength := 0.0
 	var turn := 0.0 ## for what swings: where it is, and how far it goes
@@ -76,6 +78,7 @@ class Run:
 @export var props: Props
 @export var particles: Particles
 
+@onready var _sounds := get_node_or_null("../Sounds") as Sounds
 var _runs: Array[Run] = []
 var _paints := {} ## by shader
 var _shapes := {} ## by name
@@ -474,7 +477,7 @@ func _know_the_sinks() -> void:
 ## Only the nearest shine and are heard. Flames on one stove share a light.
 func _share() -> void:
 	var camera := get_viewport().get_camera_3d()
-	var eye := camera.global_position if camera else global_position
+	var eye := _sounds.ear() if _sounds else (camera.global_position if camera else global_position)
 	var near := _runs.duplicate()
 	near.sort_custom(func(a: Run, b: Run) -> bool: return a.stand.global_position.distance_squared_to(eye) < b.stand.global_position.distance_squared_to(eye))
 	var lit := 0
@@ -491,24 +494,43 @@ func _share() -> void:
 			var loud := heard < VOICES and away < HEARD
 			heard += int(loud)
 			run.voice.stream_paused = not loud
+			if loud and _sounds:
+				_sound_path(run)
+
+
+func _sound_path(run: Run) -> void:
+	var gain := _sound_gain(run)
+	_sounds.spatialize(run.voice, gain)
+	run.path_db = run.voice.volume_db - gain
+
+
+func _sound_gain(run: Run) -> float:
+	var gain: float = run.facts.get("loud", -18.0)
+	if run.voice.stream and run.voice.stream.loop_mode != AudioStreamWAV.LOOP_DISABLED:
+		return gain + linear_to_db(maxf(run.strength, 0.01))
+	return gain + run.voice_boost
 
 
 ## Plays what waits for it, one after the other. The first sounds may still be in the making.
 func _sound(run: Run) -> void:
 	if run.voice and run.voice.playing and run.voice.stream.loop_mode != AudioStreamWAV.LOOP_DISABLED:
-		run.voice.volume_db = run.facts.get("loud", -18.0) + linear_to_db(maxf(run.strength, 0.01))
-	if run.waiting.is_empty() or not run.on or not PropSounds.are_made() or run.voice and run.voice.playing and not run.voice.stream_paused:
+		run.voice.volume_db = _sound_gain(run) + run.path_db
+		run.voice.max_db = clampf(run.voice.volume_db, -24.0, 6.0)
+	if run.waiting.is_empty() or not run.on or not PropSounds.are_made() or run.voice and run.voice.playing:
 		return
 	if run.voice == null:
 		run.voice = AudioStreamPlayer3D.new()
 		run.voice.unit_size = 2.0
 		run.voice.max_distance = HEARD
 		run.voice.volume_db = run.facts.get("loud", -18.0)
+		Sounds.configure_voice(run.voice)
+		run.voice.bus = &"Effects"
 		run.stand.add_child(run.voice)
 	var next: Array = run.waiting.pop_front()
-	if not next[1]:
-		run.voice.volume_db = run.facts.get("loud", -18.0) + (8.0 if next[0] == "light" else 0.0)
 	run.voice.stream = PropSounds.wave(next[0])
+	run.voice_boost = 8.0 if next[0] == "light" else 0.0
+	_share()
+	run.voice.volume_db = _sound_gain(run) + run.path_db
 	run.voice.play()
 
 

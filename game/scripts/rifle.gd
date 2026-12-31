@@ -63,6 +63,7 @@ const SQUARE_UP := 0.5 ## seconds the barrel stays level after a shot, even agai
 
 var trigger := false
 var held_back := false ## the round doesn't allow shooting yet
+var host_validates := false ## Match spawns host bullets after checking the request.
 var owner_number := 0 ## of the person who holds it: their own bullets don't strike them
 var aiming := false ## wanted
 var aim := 0.0 ## 0 at the hip, 1 fully raised
@@ -284,6 +285,11 @@ func is_busy() -> bool:
 	return is_handled() or is_hand_away()
 
 
+## Raising the first gun still takes SWITCH_TIME, but doesn't delay the next pickup.
+func can_loot() -> bool:
+	return not holding and not reloading and _strike < 0.0 and not is_hand_away()
+
+
 ## Being reloaded or switched.
 func is_handled() -> bool:
 	return _armed and (reloading or _switching > 0.0) or _strike >= 0.0
@@ -324,6 +330,18 @@ func _struck_pose() -> Transform3D:
 	var turn: Vector3 = beats[i][2].lerp(beats[i + 1][2], share)
 	var grip := _hip.origin
 	return Transform3D(Basis(), grip + beats[i][1].lerp(beats[i + 1][1], share)) * Transform3D(Basis.from_euler(turn), Vector3.ZERO) * Transform3D(Basis(), -grip)
+
+
+## One wheel step picks the nearest occupied slot in that direction.
+func cycle(direction: int) -> void:
+	var current := guns.find(stats)
+	if current < 0 or not _armed or _strike >= 0.0:
+		return
+	for step in range(1, guns.size()):
+		var slot := posmod(current + direction * step, guns.size())
+		if guns[slot] != null:
+			switch_to(slot)
+			return
 
 
 ## Puts another of its guns in hand. Each keeps the rounds it had.
@@ -540,7 +558,8 @@ func _shoot() -> void:
 	_kick = 1.0
 	var way := (target - from).normalized()
 	var dice := randi_range(1, 0x7fffffff)
-	world.fire(stats.gun, from, way, stats.stray, dice, owner_number)
+	if not host_validates:
+		world.fire(stats.gun, from, way, stats.stray, dice, owner_number)
 	shot.emit(stats.gun, from, way, stats.stray, dice)
 	_add_recoil()
 	if model:

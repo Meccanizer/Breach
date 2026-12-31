@@ -1,9 +1,8 @@
 extends Node
 ## Playing together: hosts a game or joins one by its code, knows who is there, and starts the rounds.
-## The host's game is the server. Nothing here knows what happens within a round: that is Match, which sends its messages
-## through tell() so that they can't arrive before its map is there.
+## The host's game is the server. Match owns the current round and reports damage here so totals survive scene changes.
 
-signal changed ## who is here, or in which team
+signal changed ## who is here, in which team, and their scores
 signal code_made(code: String, reach: String) ## reach: how others get in, see `reach`
 signal answer_made(answer: String) ## for a guest: the host has to type this in
 signal joined
@@ -14,6 +13,7 @@ signal round_begins(round: Dictionary)
 const PORT := 24565
 const PORTS := 10 ## tries this many from there on
 const MOST := 32
+const PROTOCOL := "r2/" ## phase packets and detonation requests now carry a Fight token
 const TRY_TIME := 3.0 ## seconds for each address
 const PATIENCE := 600.0 ## seconds a guest waits for the host to type in the answer
 const CALL_TIME := 90.0 ## seconds the host calls out to a guest
@@ -29,6 +29,9 @@ const DEFENDERS := 1
 var players := {} ## by number: {name, team}
 var round := {} ## {number, dice, teams: {player: team}, practice, score}; empty while no round is on
 var score := [0, 0] ## rounds won by those who attack now, and by those who defend
+var stats := {} ## by player id: kills, deaths and assists across rounds
+var _damaged_by := {} ## host only: set of enemy contributors for each remaining life
+const NO_SCORE := {"kills": 0, "deaths": 0, "assists": 0}
 var my_name := "Player"
 var build := _read_build() ## a name for exactly this state of the game, made by tools/stamp.py; everyone needs the same
 var code := ""
@@ -41,6 +44,9 @@ var only_here := false ## for tests: nobody from outside, and the router is left
 var changes_scene := true ## tests don't
 var helpers: Array = Outside.HELPERS ## tests have their own
 var first_port := PORT ## tests take others, so that several can run at once
+var trace_controls := "--trace-controls" in OS.get_cmdline_user_args()
+var _traced_loads := {}
+var _traced_phase := -1
 
 var steam: Object
 var steam_ready := false
@@ -144,7 +150,7 @@ func _steam_created(result: int, lobby_id: int) -> void:
 		return
 	steam_lobby = lobby_id
 	steam.setLobbyData(lobby_id, "game", "breach-prototype")
-	steam.setLobbyData(lobby_id, "build", build)
+	steam.setLobbyData(lobby_id, "build", PROTOCOL + build)
 	steam.setLobbyData(lobby_id, "host", _clean(my_name))
 	var peer: MultiplayerPeer = ClassDB.instantiate("SteamMultiplayerPeer")
 	if peer.call("create_host", 0) != OK:
@@ -165,7 +171,7 @@ func find_steam_servers() -> bool:
 	_steam_list_pending = true
 	_steam_list_wait = 20.0
 	steam.addRequestLobbyListStringFilter("game", "breach-prototype", 0)
-	steam.addRequestLobbyListStringFilter("build", build, 0)
+	steam.addRequestLobbyListStringFilter("build", PROTOCOL + build, 0)
 	steam.addRequestLobbyListDistanceFilter(3) # worldwide
 	steam.requestLobbyList()
 	return true
@@ -177,7 +183,7 @@ func _steam_server_list(lobbies: Array) -> void:
 	_steam_list_pending = false
 	var servers := []
 	for lobby_id in lobbies:
-		if steam.getLobbyData(lobby_id, "game") == "breach-prototype" and steam.getLobbyData(lobby_id, "build") == build:
+		if steam.getLobbyData(lobby_id, "game") == "breach-prototype" and steam.getLobbyData(lobby_id, "build") == PROTOCOL + build:
 			servers.append({"id": lobby_id, "host": _clean(steam.getLobbyData(lobby_id, "host")), "players": steam.getNumLobbyMembers(lobby_id), "limit": steam.getLobbyMemberLimit(lobby_id)})
 	steam_servers_found.emit(servers)
 
@@ -213,7 +219,7 @@ func _steam_joined(lobby_id: int, _permissions: int, _locked: bool, response: in
 		leave("Couldn't join the Steam lobby. Ask for another invite or use a code.")
 		return
 	steam_lobby = lobby_id
-	if steam.getLobbyData(lobby_id, "game") != "breach-prototype" or steam.getLobbyData(lobby_id, "build") != build:
+	if steam.getLobbyData(lobby_id, "game") != "breach-prototype" or steam.getLobbyData(lobby_id, "build") != PROTOCOL + build:
 		leave("This Steam lobby is for another game or build of Breach.")
 		return
 	var owner: int = steam.getLobbyOwner(lobby_id)
@@ -502,7 +508,7 @@ func _process(delta: float) -> void:
 ## Before anyone is let in they have to show the secret from the code, and speak the same version.
 func _on_authenticating(id: int) -> void:
 	if not multiplayer.is_server():
-		(multiplayer as SceneMultiplayer).send_auth(id, var_to_bytes([build, _secret, my_name]))
+		(multiplayer as SceneMultiplayer).send_auth(id, var_to_bytes([PROTOCOL + build, _secret, my_name]))
 
 
 func _on_auth(id: int, data: PackedByteArray) -> void:
@@ -516,8 +522,8 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 		return
 	var why := "That is not a game of the same kind."
 	if said is Array and said.size() == 3 and (said[0] is String or said[0] is int) and said[1] is int and said[2] is String:
-		if said[0] is int or said[0] != build:
-			why = "You have another version of the game (%s) than the host (%s). Both of you need the newest one." % [str(said[0]).left(12), build]
+		if said[0] is int or said[0] != PROTOCOL + build:
+			why = "You have another version of the game (%s) than the host (%s). Both of you need the newest one." % [str(said[0]).left(24), PROTOCOL + build]
 		elif said[1] != _secret:
 			why = "This code is no longer right. Ask the host for the new one."
 		elif _steam_active and not _steam_member(id):
@@ -578,6 +584,8 @@ func _on_connected(id: int) -> void:
 		peer.get_peer(id).throttle_configure(5000, 32, 0) # else ENet throws away most of what may get lost as soon as answers take a little longer
 	if multiplayer.is_server():
 		players[id].erase("here")
+		if round:
+			stats[id] = NO_SCORE.duplicate() # waiting for the next round
 		_share()
 
 
@@ -592,6 +600,10 @@ func _on_left(id: int) -> void:
 		return
 	print("%s has left" % players[id].name)
 	players.erase(id)
+	stats.erase(id)
+	_damaged_by.erase(id)
+	for contributors: Dictionary in _damaged_by.values():
+		contributors.erase(id)
 	if match_node:
 		match_node.player_left(id)
 	_share()
@@ -620,6 +632,8 @@ func leave(why := "") -> void:
 	players = {}
 	round = {}
 	score = [0, 0]
+	stats.clear()
+	_damaged_by.clear()
 	code = ""
 	reach = ""
 	match_node = null
@@ -636,12 +650,23 @@ func leave(why := "") -> void:
 func _share() -> void:
 	changed.emit()
 	if is_online():
-		_know.rpc(players)
+		# ENet can close two peers before SceneMultiplayer reports either departure.
+		for id in multiplayer.get_peers():
+			if _connected(id):
+				_know.rpc_id(id, players, stats)
+
+
+func _connected(id: int) -> bool:
+	if _steam_active:
+		return id in multiplayer.get_peers()
+	var peer: ENetPacketPeer = multiplayer.multiplayer_peer.get_peer(id)
+	return peer != null and peer.get_state() == ENetPacketPeer.STATE_CONNECTED
 
 
 @rpc("authority", "reliable")
-func _know(all: Dictionary) -> void:
+func _know(all: Dictionary, totals: Dictionary) -> void:
 	players = all
+	stats = totals
 	changed.emit()
 
 
@@ -669,14 +694,39 @@ var _serial := 0 ## Keep packets from an abandoned match out of the next one.
 
 # --- rounds ---
 
+## Only Match on the host reports actual health loss. Team changes apply at the next spawn.
+func record_damage(id: int, by: int, lost: float, lethal: bool, phase: int) -> void:
+	if not is_host() or phase != ClassDB.class_get_integer_constant("MatchRules", "FIGHT") or lost <= 0 or not _damaged_by.has(id):
+		return
+	var contributors: Dictionary = _damaged_by[id]
+	var teams: Dictionary = round.teams
+	var enemy: bool = stats.has(by) and teams.has(by) and teams[by] != teams[id]
+	if not lethal:
+		if enemy:
+			contributors[by] = true
+		return
+	_damaged_by.erase(id) # a duplicate hit or death cannot count this life twice
+	stats[id].deaths += 1
+	if enemy:
+		stats[by].kills += 1
+		for other: int in contributors:
+			if other != by and teams[other] == teams[by]:
+				stats[other].assists += 1
+	_share()
+
+
 ## Only the host starts one. swap: the teams change sides.
 func begin_round(alone := false, swap := false) -> void:
 	var teams := {}
+	_damaged_by.clear()
 	for id: int in players:
 		if swap:
 			players[id].team = 1 - players[id].team
 		if players[id].get("here", true): # the others are still connecting and would miss it
 			teams[id] = players[id].team
+			_damaged_by[id] = {}
+			if not stats.has(id):
+				stats[id] = NO_SCORE.duplicate()
 	if swap:
 		score.reverse()
 	_share()
@@ -692,6 +742,10 @@ func _begin(next: Dictionary) -> void:
 	round = next
 	score = next.score.duplicate()
 	match_node = null
+	if trace_controls:
+		_traced_loads.clear()
+		_traced_phase = -1
+		print("Round start peer=%d serial=%d round=%d teams=%s" % [me(), round.serial, round.number, round.teams])
 	round_begins.emit(round)
 	if changes_scene:
 		get_tree().change_scene_to_file(PLAY)
@@ -728,6 +782,8 @@ func to_lobby() -> void:
 
 @rpc("authority", "reliable")
 func _gather() -> void:
+	stats.clear()
+	_damaged_by.clear()
 	if round.is_empty():
 		return # guests waiting for the next round are already in the lobby
 	round = {}
@@ -745,6 +801,8 @@ func tell(to: int, what: StringName, about: Array, surely := true) -> void:
 	if not is_online() or round.is_empty():
 		return
 	for id in multiplayer.get_peers() if to == 0 else PackedInt32Array([to]):
+		if not _connected(id):
+			continue
 		if surely:
 			_hear.rpc_id(id, round.serial, what, about)
 		else:
@@ -763,5 +821,14 @@ func _hear_maybe(number: int, what: StringName, about: Array) -> void:
 
 func _pass_on(from: int, number: int, what: StringName, about: Array) -> void:
 	if match_node == null or number != round.get("serial", 0) or not match_node.hears.has(what):
+		if trace_controls and what in [&"loaded", &"phase"]:
+			print("Round dropped peer=%d serial=%d map=%s message=%s from=%d packet_serial=%d" % [me(), round.get("serial", 0), match_node != null, what, from, number])
 		return
+	if trace_controls:
+		if what == &"loaded" and is_host() and not _traced_loads.has(from):
+			_traced_loads[from] = true
+			print("Round loaded peer=%d serial=%d from=%d" % [me(), number, from])
+		elif what == &"phase" and from == 1 and about and about[0] != _traced_phase:
+			_traced_phase = about[0]
+			print("Round phase peer=%d serial=%d phase=%d" % [me(), number, _traced_phase])
 	match_node.hears[what].call(from, about)

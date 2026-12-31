@@ -9,7 +9,8 @@ class Vitals : public godot::RefCounted {
     GDCLASS(Vitals, godot::RefCounted)
 
 public:
-    float hurt(int gun, int zone, float damage, float far); // returns the health it cost; gun -1 is a blast; far: meters the bullet flew
+    bool helmet_protects(int64_t shot) const { return state.helmet_protects(uint32_t(shot)); }
+    float hurt(int gun, int zone, float damage, float far, int64_t shot); // returns the health it cost; gun -1 is a blast; far: meters the bullet flew
     void heal(float amount);
     void wear_helmet() { state.wear_helmet(); }
     void wear_vest(int kind); // 0 none, 1 light, 2 heavy
@@ -54,6 +55,10 @@ public:
     bool is_alive(int id) const { return match.is_alive(id); }
     bool may_move(int id) const { return match.may_move(id); }
     bool may_fight(int id) const { return match.may_fight(id); }
+    bool may_shoot(int id) const { return match.may_shoot(id); }
+    bool may_melee(int id) const { return match.may_melee(id); }
+    bool may_plant(int id) const { return match.may_plant(id); }
+    bool may_detonate(int id) const { return match.may_detonate(id); }
     bool can_be_hurt(int id) const { return match.can_be_hurt(id); }
     int alive(int team) const { return match.alive(core::Team(team ? 1 : 0)); }
 

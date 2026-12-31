@@ -119,9 +119,9 @@ func _place(eye: Vector3, ahead: Vector3) -> Vector3:
 	return Vector3.INF
 
 
-func _on_body_hit(id: int, zone: int, gun: int, damage: float, at: Vector3, way: Vector3, _by: int, far: float) -> void:
+func _on_body_hit(id: int, zone: int, gun: int, damage: float, at: Vector3, way: Vector3, _by: int, far: float, shot: int) -> void:
 	if _about.has(id):
-		_hurt(_body_of(id), gun, zone, damage, at, way, far)
+		_hurt(_body_of(id), gun, zone, damage, at, way, far, shot)
 
 
 func _on_exploded(_panel: BreakablePanel, at: Vector3, normal: Vector3, heavy: bool) -> void:
@@ -134,12 +134,12 @@ func _on_exploded(_panel: BreakablePanel, at: Vector3, normal: Vector3, heavy: b
 			_hurt(one, -1, 1, blast.x * (1.0 - far / blast.y), chest, (chest - at).normalized())
 
 
-func _hurt(one: Avatar, gun: int, zone: int, damage: float, at: Vector3, way: Vector3, far := 10.0) -> void:
+func _hurt(one: Avatar, gun: int, zone: int, damage: float, at: Vector3, way: Vector3, far := 10.0, shot := 0) -> void:
 	if one == null or one.is_dead:
 		return
 	var vitals := vitals_of(one)
-	var armored := Match.is_armored(vitals, gun, zone)
-	var lost := vitals.hurt(gun, zone, damage, far)
+	var armored := Match.is_armored(vitals, gun, zone, shot)
+	var lost := vitals.hurt(gun, zone, damage, far, shot)
 	body_struck.emit(one, zone, lost, at, way, armored)
 	var where := "Blast" if gun < 0 else ZONES[zone]
 	if not vitals.is_dead():

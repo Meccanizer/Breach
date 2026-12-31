@@ -1,0 +1,56 @@
+extends RefCounted
+## Up to 32 players fit at once. The active round owns team assignments
+## until the next spawn, including after someone requests a side change.
+const WIDTH := 570.0
+const COLUMNS := [365, 439, 520]
+const HEADERS := ["Kills", "Deaths", "Assists"]
+var rect := Rect2()
+
+
+func draw(view: Control, game: Match, bounds: Vector2) -> void:
+	var session := game.session
+	var sides := [[], []]
+	var count := 0
+	for id: int in session.players:
+		var person: Dictionary = session.players[id]
+		if person.get("here", true):
+			sides[game.teams.get(id, person.team)].append(id)
+			count += 1
+	var row := minf(39, floorf((bounds.y - 296) / maxi(1, count)))
+	var x := (bounds.x - WIDTH) / 2 if game.is_dead() else bounds.x - WIDTH - 28
+	rect = Rect2(x, 150, WIDTH, 130 + row * count)
+	HudLook.plate(view, rect, Vector2.ZERO, 0.91)
+	HudLook.bar(view, Rect2(x, 150, 8, 46), HudLook.BRASS)
+	HudLook.write(view, Vector2(x + 22, 183), "Scoreboard", 28)
+	HudLook.write(view, Vector2(x + WIDTH - 18, 181), "Round %d    ·    %s" % [session.round.number, Settings.label_for("Tab")], 18, HudLook.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+	var y := 196.0
+	for team in 2:
+		var ids: Array = sides[team]
+		ids.sort()
+		view.draw_rect(Rect2(x, y, WIDTH, 36), Color(HudLook.PAPER, 0.12))
+		HudLook.bar(view, Rect2(x, y, 8, 36), HudLook.RED if team == 0 else HudLook.PAPER)
+		HudLook.write(view, Vector2(x + 22, y + 25), "%s   ·   %d" % [RoundHud.SIDES[team], session.score[team]], 21)
+		for col in 3:
+			HudLook.write(view, Vector2(x + COLUMNS[col], y + 24), HEADERS[col], 17, HudLook.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+		y += 36
+		for id: int in ids:
+			var mine: bool = id == session.me()
+			var status := "Waiting" if not game.teams.has(id) else "Dead" if game.is_dead(id) else ""
+			var color := HudLook.BRASS if mine else Color(HudLook.PAPER, 0.73 if status else 1.0)
+			if mine:
+				view.draw_rect(Rect2(x, y, WIDTH, row), Color(HudLook.BRASS, 0.13))
+			var line := y + floorf(row / 2) + 6
+			var player_name: String = session.players[id].name
+			var suffix := " (you)" if mine else ""
+			var font_size := mini(21, int(row) - 5)
+			var width := 210 if status else 290
+			var end := suffix
+			while player_name and HudLook.font().get_string_size(player_name + end, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
+				player_name = player_name.left(-1)
+				end = "…" + suffix
+			HudLook.write(view, Vector2(x + 22, line), player_name + end, font_size, color)
+			HudLook.write(view, Vector2(x + 318, line), status, 16, HudLook.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+			var stats: Dictionary = session.stats.get(id, session.NO_SCORE)
+			for col in 3:
+				HudLook.write(view, Vector2(x + COLUMNS[col], line), str(stats[HEADERS[col].to_lower()]), font_size, color, HORIZONTAL_ALIGNMENT_CENTER)
+			y += row

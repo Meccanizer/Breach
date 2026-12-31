@@ -1,4 +1,5 @@
 #include "core/damage.h"
+#include "core/tuning.h"
 
 #include <algorithm>
 
@@ -11,14 +12,24 @@ static float share_of(Zone zone, float far) {
     return HEAD_CLOSE + (share - HEAD_CLOSE) * away;
 }
 
-float Vitals::hurt(int gun, Zone zone, float damage, float far) {
+float Vitals::hurt(int gun, Zone zone, float damage, float far, uint32_t shot) {
     if (dead() || damage <= 0) return 0;
     float left = damage * (gun < 0 ? 1.0f : share_of(zone, far));
     const float pierces = gun < 0 ? BLAST_PIERCES : PIERCES[gun];
     float *armor = nullptr;
     float stops = 0;
     if (gun >= 0 && zone == Zone::Head) {
-        armor = &helmet;
+        if (gun < GUN_COUNT && helmet > 0) {
+            // A firearm consumes the helmet on first protection, even on a lethal hit.
+            shell_budget = helmet;
+            protected_shot = shot;
+            helmet = 0;
+            armor = &shell_budget;
+        } else if (gun < GUN_COUNT && shot && shot == protected_shot) {
+            armor = &shell_budget;
+        } else {
+            armor = &helmet; // melee retains ordinary wear
+        }
         stops = HELMET.stops;
     } else if (gun < 0 || zone == Zone::Chest || zone == Zone::Belly) {
         armor = &vest;

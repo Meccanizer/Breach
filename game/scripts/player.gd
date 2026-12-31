@@ -87,6 +87,7 @@ var _vault := {} ## what I climb over right now, see Vault.find
 var _vault_time := 0.0
 var _lean := 0.0 ## radians
 var _vault_from := Vector3.ZERO
+var _wants_mouse := false ## the game or spectator camera owns the pointer, not a menu
 
 ## How the hands' work turns the head, in radians: a reload draws the eyes along a little.
 var nod := Vector3.ZERO
@@ -99,7 +100,9 @@ func _ready() -> void:
 	add_to_group(&"players")
 	floor_snap_length = 0.2
 	platform_floor_layers = 0 # whatever rolls underfoot carries or throws nobody
-	if use_keyboard and DisplayServer.get_name() != "headless":
+	if use_keyboard:
+		get_window().focus_exited.connect(_lose_focus)
+		get_window().focus_entered.connect(_restore_mouse)
 		hold_mouse()
 
 
@@ -223,21 +226,48 @@ func look(turn: float, tilt: float) -> void:
 	camera.rotation.x = _pitch
 
 
+func _mouse_look(event: InputEventMouseMotion) -> void:
+	# screen_relative is raw displacement, independent of HUD stretch and frame time.
+	var speed := MOUSE_TURN * Settings.sensitivity * lerpf(1.0, Settings.ads_multiplier, steady)
+	var motion := event.screen_relative * speed
+	look(-motion.x, motion.y if Settings.invert_y else -motion.y)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not use_keyboard or Settings.visible:
 		return
+	if event is InputEventMouse and not _wants_mouse:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		look(-event.relative.x * MOUSE_TURN, -event.relative.y * MOUSE_TURN)
+		_mouse_look(event)
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
+			return
 		hold_mouse()
 		get_viewport().set_input_as_handled() # this click only takes the mouse back
 	elif (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed() and not event.is_echo() and Settings.action_for(event) == KEY_SPACE:
 		leap()
 
 
-## Test runs on the hidden desktop would lock the mouse of whoever is working at the computer.
 func hold_mouse() -> void:
-	if not OS.has_environment("BREACH_QUIET"):
+	_wants_mouse = true
+	_restore_mouse()
+
+
+func release_mouse() -> void:
+	_wants_mouse = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _lose_focus() -> void:
+	if _wants_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Focus can return during a different round, while loading, or with Esc still open.
+## This only restores camera input. Match and WarmUp own the keyboard and phase locks.
+func _restore_mouse() -> void:
+	if _wants_mouse and is_inside_tree() and get_window().has_focus() and not OS.has_environment("BREACH_QUIET"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

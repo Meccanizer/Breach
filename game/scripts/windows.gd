@@ -52,6 +52,7 @@ var _doomed: Array[Opening] = [] ## fall out in the next step
 var _wood: Material
 var _slats: Material
 var _voice: AudioStreamPlayer3D
+var _stripes: MeshInstance3D
 
 
 func _ready() -> void:
@@ -65,6 +66,12 @@ func _ready() -> void:
 	for pane: BreakablePanel in world.find_children("*", "BreakablePanel", true, false):
 		if pane.panel_material == Kit.GLASS and pane.hinge == 0 and absf(pane.global_basis.y.y) > 0.9: # not a glass roof
 			_add(pane, frames, linings)
+	if _all:
+		_cover_windows()
+		var game := get_node_or_null("../Match") as Match
+		if game:
+			game.phase_began.connect(show_preparation)
+			show_preparation(game.phase)
 	world.pieces_broken.connect(_on_pieces_broken)
 	world.exploded.connect(_on_exploded)
 	if _all and with_blinds:
@@ -78,6 +85,37 @@ func _ready() -> void:
 
 func all() -> Array[Opening]:
 	return _all
+
+
+## One visual mesh for the original openings. It survives broken panes and has no physics.
+func _cover_windows() -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for one in _all:
+		var at := global_transform.affine_inverse() * one.pane.global_transform
+		var corners := [Vector2.ZERO, Vector2(0, one.size.y), one.size, Vector2(one.size.x, 0)]
+		for i: int in [0, 1, 2, 0, 2, 3]:
+			var uv: Vector2 = corners[i]
+			tool.set_uv(uv)
+			tool.add_vertex(at * Vector3(uv.x, uv.y, -one.pane.thickness * 0.5))
+	var look := ShaderMaterial.new()
+	look.shader = load("res://shaders/barrier.gdshader")
+	look.set_shader_parameter("fade_with_distance", false)
+	look.render_priority = 1 # over the tinted glass from either side
+	_stripes = MeshInstance3D.new()
+	_stripes.name = "PreparationStripes"
+	_stripes.mesh = tool.commit()
+	_stripes.material_override = look
+	_stripes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_stripes.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	_stripes.hide()
+	add_child(_stripes)
+	WarmUp.prepare(_stripes.mesh, look)
+
+
+func show_preparation(phase: int) -> void:
+	if _stripes:
+		_stripes.visible = phase in [MatchRules.COUNTDOWN, MatchRules.LOOTING]
 
 
 func _add(pane: BreakablePanel, frames: Array[Node], linings: Array[Node]) -> void:

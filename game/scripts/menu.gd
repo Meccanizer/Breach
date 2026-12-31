@@ -73,12 +73,14 @@ func _ready() -> void:
 	# The lobby runs entirely in GDScript. A missing extension would otherwise
 	# let us connect, then fail to load Play and leave everyone waiting.
 	for required in ["GameWorld", "BreakablePanel", "MatchRules", "Vitals"]:
-		if not ClassDB.class_exists(required):
+		var present := ClassDB.class_exists(required)
+		if not present or required == "MatchRules" and not ClassDB.class_has_method(required, "may_shoot"):
 			var platform := "windows" if OS.get_name() == "Windows" else "linux"
 			var target := "debug" if OS.is_debug_build() else "release"
 			var suffix := "dll" if platform == "windows" else "so"
 			var library := "core.%s.template_%s.x86_64.%s" % [platform, target, suffix]
-			var reason := "Breach couldn't load %s.\nExtract the entire game ZIP into a new folder and launch it there." % library
+			var problem := "Breach couldn't load %s." if not present else "Breach found an outdated %s."
+			var reason := problem % library + "\nExtract the entire matching game ZIP into a new folder and launch it there."
 			push_error(reason)
 			var panel := _panel([UseHint.words(reason, 1.0, 22), _button("Quit", func() -> void: get_tree().quit())])
 			add_child(panel)

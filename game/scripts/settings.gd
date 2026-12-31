@@ -8,13 +8,21 @@ const ACTIONS := {
 	KEY_W: "Forward", KEY_S: "Back", KEY_A: "Left", KEY_D: "Right",
 	KEY_SHIFT: "Sprint", KEY_ALT: "Walk quietly", KEY_SPACE: "Jump / climb",
 	KEY_C: "Crouch", KEY_CTRL: "Crouch (alternate)", KEY_Z: "Prone",
-	KEY_Q: "Lean left", KEY_E: "Use / lean right", KEY_TAB: "Inventory",
-	-MOUSE_BUTTON_LEFT: "Fire / place", -MOUSE_BUTTON_RIGHT: "Aim / detonate",
+	KEY_Q: "Lean left", KEY_E: "Use / lean right", KEY_TAB: "Inventory / scoreboard",
+	-MOUSE_BUTTON_LEFT: "Fire / place / treat", -MOUSE_BUTTON_RIGHT: "Aim / detonate",
+	-MOUSE_BUTTON_WHEEL_UP: "Previous weapon", -MOUSE_BUTTON_WHEEL_DOWN: "Next weapon",
 	KEY_R: "Reload", KEY_V: "Melee", KEY_F: "Flashlight", KEY_T: "Smoke",
-	KEY_G: "Next charge", KEY_H: "Medkit", KEY_X: "Drop",
+	KEY_G: "Next charge", KEY_H: "Draw medkit", KEY_X: "Drop",
 	KEY_1: "Weapon 1", KEY_2: "Weapon 2", KEY_3: "Weapon 3", KEY_4: "Weapon 4",
 	KEY_5: "Small charge", KEY_6: "Heavy charge"
 }
+# The wheel emits a pulse. Actions polled while held need a button or key.
+const WHEEL := [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN]
+const PULSES := [KEY_SPACE, KEY_Z, KEY_R, KEY_V, KEY_F, KEY_T, KEY_G, KEY_H, KEY_X,
+	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
+var sensitivity := 1.0
+var ads_multiplier := 1.0
+var invert_y := false
 var bindings := {}
 var _buttons := {}
 var _waiting := 0
@@ -26,6 +34,9 @@ func _ready() -> void:
 	layer = 100
 	hide()
 	_config.load(FILE)
+	if _config.has_section_key("video", "Rendering"):
+		_config.erase_section_key("video", "Rendering")
+		_config.save(FILE)
 	if _config.get_value("video", "fullscreen", false):
 		get_window().mode = Window.MODE_FULLSCREEN
 	for action: int in ACTIONS:
@@ -46,11 +57,14 @@ func action_for(event: InputEvent) -> int:
 
 
 func label_for(original: String) -> String:
-	var action := int({"Left click": -1, "Click": -1, "Right click": -2}.get(original, OS.find_keycode_from_string(original)))
+	var action := int({"Left click": -1, "Click": -1, "Right click": -2,
+		"Wheel up": -MOUSE_BUTTON_WHEEL_UP, "Wheel down": -MOUSE_BUTTON_WHEEL_DOWN}.get(original, OS.find_keycode_from_string(original)))
 	return _name(bindings[action]) if bindings.has(action) else original
 
 
 func _name(code: int) -> String:
+	if code in WHEEL:
+		return "Wheel up" if code == -MOUSE_BUTTON_WHEEL_UP else "Wheel down"
 	return "Mouse %d" % -code if code < 0 else OS.get_keycode_string(code)
 
 
@@ -80,10 +94,14 @@ func _input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	var code: int = -event.button_index if event is InputEventMouseButton else event.physical_keycode
-	if code in [0, KEY_F1, KEY_F11, -4, -5, -6, -7]:
+	if code in [0, KEY_F1, KEY_F11, -MOUSE_BUTTON_WHEEL_LEFT, -MOUSE_BUTTON_WHEEL_RIGHT]:
 		_status.text = "Reserved control. Choose another or press Esc."
 		return
 	var other: Variant = bindings.find_key(code)
+	if (code in WHEEL and _waiting not in WHEEL and _waiting not in PULSES
+			or other != null and bindings[_waiting] in WHEEL and other not in WHEEL and other not in PULSES):
+		_status.text = "The wheel needs a single-press action. Choose another or press Esc."
+		return
 	if other != null:
 		bindings[other] = bindings[_waiting]
 	bindings[_waiting] = code
@@ -105,8 +123,30 @@ func set_fullscreen(on: bool) -> void:
 
 
 func _apply_video() -> void:
-	RetroView.configure(_config.get_value("video", "Rendering", 0), _config.get_value("video", "Anti-aliasing", 1))
+	RetroView.configure(_config.get_value("video", "Anti-aliasing", 1))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if _config.get_value("video", "VSync", 1) else DisplayServer.VSYNC_DISABLED)
+
+
+func _mouse_slider(row: HBoxContainer, title: String, key: String, upper: float) -> HSlider:
+	row.add_child(UseHint.words(title, 0.85, 21))
+	var slider := HSlider.new()
+	slider.name = key
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.min_value = 0.1
+	slider.max_value = upper
+	slider.step = 0.01
+	slider.value = _config.get_value("mouse", key, 1.0)
+	row.add_child(slider)
+	var value_label := UseHint.words("%.2fx" % slider.value, 0.9, 21)
+	value_label.custom_minimum_size.x = 64
+	row.add_child(value_label)
+	set(key, slider.value)
+	slider.value_changed.connect(func(value: float) -> void:
+		set(key, value)
+		value_label.text = "%.2fx" % value
+		_config.set_value("mouse", key, value)
+		_config.save(FILE))
+	return slider
 
 
 func _build() -> void:
@@ -128,14 +168,15 @@ func _build() -> void:
 	var video := HBoxContainer.new()
 	video.add_theme_constant_override("separation", 24)
 	rows.add_child(video)
-	var options := {"Rendering": ["Native", "Native + retro colors", "Classic pixels"], "Anti-aliasing": ["Off", "FXAA"], "VSync": ["Off", "On"]}
+	video.add_child(UseHint.words("Native + retro colors", 0.85, 21))
+	var options := {"Anti-aliasing": ["Off", "FXAA"], "VSync": ["Off", "On"]}
 	for title: String in options:
 		video.add_child(UseHint.words(title, 0.85, 21))
 		var choice := OptionButton.new()
 		choice.add_theme_font_size_override("font_size", 20)
 		for value: String in options[title]:
 			choice.add_item(value)
-		choice.select(_config.get_value("video", title, 0 if title == "Rendering" else 1))
+		choice.select(_config.get_value("video", title, 1))
 		choice.item_selected.connect(func(index: int) -> void:
 			_config.set_value("video", title, index)
 			_config.save(FILE)
@@ -170,10 +211,25 @@ func _build() -> void:
 		apply_volume.call(value)
 		_config.set_value("audio", "volume", int(value))
 		_config.save(FILE))
+	var mouse := HBoxContainer.new()
+	mouse.add_theme_constant_override("separation", 12)
+	rows.add_child(mouse)
+	var look := _mouse_slider(mouse, "Mouse sensitivity", "sensitivity", 4.0)
+	var ads := _mouse_slider(mouse, "ADS multiplier", "ads_multiplier", 2.0)
+	var invert := CheckButton.new()
+	invert.text = "Invert Y"
+	invert.add_theme_font_size_override("font_size", 20)
+	invert_y = _config.get_value("mouse", "invert_y", false)
+	invert.button_pressed = invert_y
+	invert.toggled.connect(func(on: bool) -> void:
+		invert_y = on
+		_config.set_value("mouse", "invert_y", on)
+		_config.save(FILE))
+	mouse.add_child(invert)
 	_status = UseHint.words("", 0.8, 19)
 	rows.add_child(_status)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(890, 530)
+	scroll.custom_minimum_size = Vector2(890, 480)
 	rows.add_child(scroll)
 	var keys := GridContainer.new()
 	keys.columns = 4
@@ -195,7 +251,7 @@ func _build() -> void:
 		_buttons[action] = button
 	var footer := HBoxContainer.new()
 	rows.add_child(footer)
-	for title: String in ["Back", "Reset controls"]:
+	for title: String in ["Back", "Reset mouse", "Reset controls"]:
 		var button := Button.new()
 		button.text = title
 		button.custom_minimum_size = Vector2(190, 46)
@@ -203,8 +259,14 @@ func _build() -> void:
 		button.pressed.connect(func() -> void:
 			if title == "Back":
 				hide()
-			else:
+				return
+			look.value = 1.0
+			ads.value = 1.0
+			invert.button_pressed = false
+			if title == "Reset controls":
 				for action: int in ACTIONS:
 					bindings[action] = action
-				_save_keys())
+				_save_keys()
+			else:
+				_refresh())
 		footer.add_child(button)

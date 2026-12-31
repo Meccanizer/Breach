@@ -16,8 +16,17 @@ var live_sun := false:
 		var bake := sun_live if value else all_baked
 		if ResourceLoader.exists(bake): # a new map has none yet
 			$LightmapGI.use(load(bake))
-		$Sun.visible = value # use() hides every baked light
+		$Sun.light_bake_mode = Light3D.BAKE_DYNAMIC if value else Light3D.BAKE_STATIC
+		$Sun.visible = value
 		$MovingLights.sun_is_live = value
+
+
+## Bind one bake per room, before props sample probes or WarmUp draws the map.
+func start_lighting() -> void:
+	if ResourceLoader.exists(sun_live):
+		live_sun = true
+	else:
+		$LightmapGI.use($LightmapGI.light_data)
 
 
 ## The light around a place in the open: [color, where most of it comes from, as a lean].

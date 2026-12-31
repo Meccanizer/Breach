@@ -93,6 +93,22 @@ bool Match::may_move(int id) const {
 
 bool Match::may_fight(int id) const { return phase_ == Phase::Fight && is_alive(id); }
 
-bool Match::can_be_hurt(int id) const { return phase_ == Phase::Fight && is_alive(id); }
+bool Match::may_shoot(int id) const {
+    return (phase_ == Phase::Fight || phase_ == Phase::Over) && is_alive(id);
+}
+
+bool Match::may_melee(int id) const {
+    const Player *one = find(id);
+    return one && one->alive && (phase_ == Phase::Fight ||
+                                (phase_ == Phase::Looting && one->team == Team::Defenders));
+}
+
+bool Match::may_plant(int id) const {
+    return (phase_ == Phase::Looting || phase_ == Phase::Fight) && is_alive(id);
+}
+
+bool Match::may_detonate(int id) const { return may_fight(id); }
+
+bool Match::can_be_hurt(int id) const { return may_shoot(id); }
 
 } // namespace core

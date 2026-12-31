@@ -38,7 +38,7 @@ func _process(delta: float) -> void:
 	_count(delta)
 	_notice_left -= delta
 	_notice.visible = _notice_left > 0
-	_dot.visible = rifle.aim < 0.5 and rifle.is_armed() # the sights take over
+	_dot.visible = rifle.aim < 0.5 and rifle.is_armed() and not rifle.stowed # the sights take over
 	_place_dot()
 
 

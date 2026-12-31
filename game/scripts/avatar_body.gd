@@ -87,6 +87,10 @@ var crouch := 0.0 ## 0 standing, 1 crouched
 var lie := 0.0 ## 1 flat on the ground, face down
 var lean := 0.0 ## -1 to the left, 1 to the right
 var twist := 0.0 ## radians the legs of somebody lying point to the left of where they look
+var utility := false
+var medkit := false
+var healing := false
+var _kit: MeshInstance3D
 var gun := -2 ## the core's number, -1 for none
 var skeleton: Skeleton3D
 var flash: GunFlash
@@ -315,6 +319,8 @@ func muzzle() -> Transform3D:
 ## Moves everything on by this many seconds. delta 0 only shows the pose for the values set.
 func advance(delta: float) -> void:
 	_change_guns(delta)
+	if medkit or _kit:
+		_show_medkit()
 	_shot += delta
 	_jump += delta
 	_land += delta
@@ -511,7 +517,7 @@ func _move_arms() -> void:
 		_turn_bone("RightUpperArm", shoulder.basis, turn * right)
 		var hand := skeleton.get_bone_global_pose(_bones["RightHand"])
 		var goal := hand * _left_hand()
-		goal.origin += hand.basis * _hold.basis * _reach
+		goal.origin += hand.basis * _hold.basis * (Vector3(0, 0, 0.125) if medkit or utility else _reach)
 		if lie > 0.0: # elbows out to the sides, on the ground, and the gun up in front of the face
 			var flat := _tipped(lie)
 			hand.origin += LYING_GUN * flat
@@ -521,7 +527,7 @@ func _move_arms() -> void:
 			_turn_bone("RightHand", bones[1], hand.basis)
 			hand = skeleton.get_bone_global_pose(_bones["RightHand"])
 			goal = hand * _left_hand()
-			goal.origin += hand.basis * _hold.basis * _reach
+			goal.origin += hand.basis * _hold.basis * (Vector3(0, 0, 0.125) if medkit or utility else _reach)
 		# two bones reach for it, with the elbow on the side where it was
 		var to := goal.origin - arm.origin
 		var l1 := elbow.origin.distance_to(arm.origin)
@@ -602,6 +608,20 @@ func _measure_arms() -> void:
 
 # --- gun ---
 
+func _show_medkit() -> void:
+	if not _kit:
+		_kit = ChargeHands.make_medkit()
+		_hold_node.add_child(_kit)
+		_draw_as_moving(_kit)
+		meshes.append(_kit)
+	_kit.visible = medkit
+	if _gun_node:
+		_gun_node.visible = not medkit
+	if medkit:
+		_kit.position = Vector3(0.0, -0.055, -0.025)
+		_kit.rotation = Vector3(0.45 if healing else 0.0, PI / 2, 0.0)
+
+
 func _change_guns(delta: float) -> void:
 	if _wanted_gun != gun and gun != -2:
 		_dip = 1.0 if gun < 0 else move_toward(_dip, 1.0, delta / LOWER_TIME)
@@ -609,7 +629,7 @@ func _change_guns(delta: float) -> void:
 			_change_gun()
 	else:
 		_dip = move_toward(_dip, 0.0, delta / LOWER_TIME)
-	_unarmed = move_toward(_unarmed, 0.0 if gun >= 0 else 1.0, delta / LOWER_TIME)
+	_unarmed = move_toward(_unarmed, 0.0 if medkit or utility or gun >= 0 else 1.0, delta / LOWER_TIME)
 	_reload_share = move_toward(_reload_share, 1.0 if _reload < _length["reload"] - 0.2 else 0.0, delta / 0.15)
 
 
@@ -689,6 +709,10 @@ func _move_magazine() -> void:
 
 ## The gun leaves the hand and drops. It is left to physics; people don't bump into it.
 func drop_gun(velocity: Vector3) -> void:
+	medkit = false
+	healing = false
+	if _kit:
+		_show_medkit()
 	torch.hide()
 	if _gun_node == null:
 		return
@@ -975,7 +999,7 @@ func take_apart(cuts: Array[String]) -> Array[Dictionary]:
 			ragdoll.remove_piece(piece)
 		if piece == "Head":
 			for gear: String in HEADGEAR:
-				if _pieces.has(gear):
+				if _pieces.has(gear) and _pieces[gear].visible:
 					var all := [_pieces[gear]]
 					if gear == "Helmet" and _pieces.has("Visor"):
 						all.append(_pieces["Visor"])

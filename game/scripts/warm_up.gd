@@ -62,7 +62,7 @@ func _run() -> void:
 	_set_stage()
 	await _until_calm()
 	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
-	if sun: # everything again in live sunlight
+	if sun and not sun.visible: # only the fully baked variant needs a temporary sun
 		var copy: DirectionalLight3D = sun.duplicate()
 		_stage.add_child(copy)
 		copy.global_basis = sun.global_basis

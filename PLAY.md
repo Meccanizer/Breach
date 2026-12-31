@@ -10,15 +10,37 @@ Keep using the same shortcut. Updated versions are stored in `breach-updates` un
 
 ## Controls
 
-- Settings is available in the main menu, lobby and Esc menu. Master volume saves automatically, including mute at zero. Native resolution and FXAA are the defaults. Classic pixels restores the old rendering. Select a binding and press a key or mouse button. Assigning an occupied input swaps the two controls. Esc cancels capture. F1 shows the current controls and F11 toggles fullscreen.
-- Defenders have 35 seconds to search. Attackers can move outside to choose an entrance. Striped barriers block movement until combat starts. They appear as you approach and fade out beyond 7 meters. Map weapons come with one to three full spare magazines or shell cartons.
-- Attackers start with one loaded magazine, five spares and a medkit. Breachers bring five small and two heavy charges. Use H to heal with default bindings.
+- During Looting, defenders can strike windows, doors and other surfaces with **V**. Players cannot hurt each other yet. Attackers can scout outside and plant charges while the barriers are up.
+- With charges in your pack, press **5** for small or **6** for heavy, then left-click a breakable surface within 2.4 meters. **G** cycles charge types. Planted charges stay in place when Fight begins. Press right-click during Fight to detonate your charges of the selected type. Holding it before Fight won't trigger them.
+- Once the winner appears, survivors can still shoot anyone, including teammates, until reset. These deaths don't affect the result or competitive stats.
+
+- **Mouse** settings save and apply immediately in the main menu, lobby and Esc menu. Sensitivity ranges from 0.10× to 4.00×. The aim-down-sights multiplier ranges from 0.10× to 2.00× and blends in as you raise the sights. Both default to 1.00× with Invert Y off. **Reset mouse** keeps your bindings. **Reset controls** also restores all default bindings.
+- **Wheel up / down** selects the previous / next occupied weapon slot and wraps at either end. The number keys still select a slot directly. You can rebind the wheel to single-press actions. It leaves menus, inventory, spectating and occupied hands alone. In debug free play, Page Up / Page Down adjust bullet speed.
+- **Tab** toggles inventory and the team scoreboard together. While dead or spectating, the same binding toggles the scoreboard alone. Rebinding inventory moves both to the new control.
+- **E** opens cupboards or picks up the item in reach. Cupboard doors take about 0.14 seconds to swing open. You can grab the next item while your first gun comes up. If your hands are busy, press again when they’re free. The host decides contested pickups.
+- **H** or selecting a medkit in inventory draws it. Press **Fire** (left click by default) to treat. The host spends one kit on acceptance. Full health and rejected requests cost nothing. The bar tracks up to 40 HP over four seconds at 45% movement speed before other modifiers.
+- **H** or **X** puts the kit away. Selecting a valid weapon slot or charge also cancels treatment. You keep the HP already restored. An accepted kit is spent even if you cancel. Death and round end stop treatment. Tab and Esc alone leave it running. Treatment is available to defenders during search and both teams during combat.
+
+- Settings is available in the main menu, lobby and Esc menu. Master volume saves automatically, including mute at zero. **Native + retro colors** is always on, including with older settings. The game draws 3D at full window resolution and applies the color effect before drawing menus and the HUD. FXAA defaults to on. Anti-aliasing and VSync remain adjustable. Select a binding and press a key or mouse button. Assigning an occupied input swaps the two controls. Esc cancels capture. F1 shows the current controls and F11 toggles fullscreen.
+- Defenders have 35 seconds to search. Attackers can move outside to choose an entrance. The movement barrier stays up until Fight and its stripes fade beyond 7 meters. Map weapons come with one to three full spare magazines or shell cartons.
+- Windows keep their translucent stripes at any distance during preparation. One fist or weapon-butt hit on the glass shatters the pane. Boards and frames take damage separately. At Fight the stripes disappear and broken panes stay open until the next round.
+- Plant either charge on the floor or the ceiling below it to open a path between rooms. Aim clear of walls and stairs. A heavy charge makes a wider opening for dropping through.
+- Attackers start with one loaded magazine, five spares and a medkit. Breachers bring five small and two heavy charges.
 - Empty packs give a 10% speed boost. Guns, armor, ammunition and supplies reduce speed down to a minimum of 80% before aiming, healing and other movement modifiers.
 - All guns fire at 456 m/s. Wooden doors shatter at 35% damage.
+- A helmet breaks on the first headshot it protects against. You still lose health, and a powerful shot can kill. Pellets from one shell share the protection. Pick up another helmet to cover your head again.
 - On death, the body falls under physics in the direction of the hit. A pistol gives a small push. Sniper rifles and shotguns hit hardest. Each computer simulates the fall locally, so the final pose can vary.
 - Duplicate weapons supply their remaining ammunition if you have a spare magazine slot. An empty weapon or full pack leaves the item in place.
 
 ## Multiplayer
+
+The host counts each death once during Fight. An enemy kill gives the final shooter one kill and every other connected teammate who took health from that enemy during the same life one assist. Friendly fire and self-damage give no kill or assist credit. Totals carry across rounds and side swaps. Returning to the lobby clears them.
+
+Blue names mark living teammates and fade near your crosshair. During Fight, attackers see an orange **OUTSIDE** marker over each defender who spends three continuous seconds outside. Stepping back inside clears the marker and resets the timer. The balcony counts as outside and the enclosed veranda counts as inside.
+
+Other players can see your drawn weapon, stowed guns, armor, spare magazines and supplies. A single model represents each kind of stacked supply.
+
+If a round has started but movement or aiming stops, run each copy with `-- --trace-controls` and compare the `Round` entries in the Godot logs for the same serial number. The logs show readiness, phase delivery, input locks, scouting, spectator state, window focus, menus and mouse mode. Movement stays locked during countdown and after death. The rifle stays locked during Looting. Returning focus should recapture the mouse unless a menu or inventory is open.
 
 If the guest sees a frozen view outside and the host waits for everyone to load, check the files on both computers. The prep5 debug export needs `core.windows.template_debug.x86_64.dll` beside `Breach.exe` and `Breach.pck`, including under Proton or Wine. Release exports use `core.windows.template_release.x86_64.dll`. Extract the complete matching ZIP and restart the game.
 
@@ -40,8 +62,18 @@ The workflow stamps `game/build.cfg` and `version.txt` from the GitHub run ID. K
 
 ## Development
 
+See [breaching and window checks](tests/breaching.md) for protected surfaces, opening sizes, scene generation and the two-player test.
+
+Run `godot --headless --path game --script ../tests/player_info_checks.gd` for scoring and house boundaries. Use `../tests/player_view_checks.gd` for the HUD and equipment checks. To save screenshots, omit `--headless` and append `-- /path/to/existing/directory`. On Linux, `bash tests/assisted_kill.sh` runs a host and two guests over loopback and checks their scores, equipment, reveals and resets.
+
+Run `godot --headless --path game --script ../tests/phase_checks.gd` for the action rules. On Linux, run `tests/repeated_rounds.sh` for a host and two local guests across 12 accelerated rounds. Add `--windowed-guest` to test mouse capture on a desktop where the test can take focus. The script prints its temporary log directory. All peers need the same round protocol and a rebuilt native extension.
+
 For the source project, import `game/project.godot` in Godot 4.8 Standard, wait for asset import, then press F5. The editor always opens the development project. The player builds follow the active update. The project ZIP includes the debug extension for Windows.
 
 For a native rebuild, populate `extension/godot-cpp` from https://github.com/godotengine/godot-cpp at revision `7d69bf2` and run `scons` from the project root with a C++17 compiler. The build also produces `build/core_tests` (`.exe` on Windows). After import, run the gameplay checks from the project root with `godot --headless --path game --script ../tests/round_checks.gd`.
 
+Run `godot --headless --path game --script ../tests/interaction_checks.gd` for mouse input, wheel cycling, looting and treatment checks. Append `-- --test-profile` in a disposable user profile to also test saving and resetting settings. For a two-peer check, run `godot --headless --path game --script ../tests/interaction_peers.gd -- host breach-test-invite.txt`, then run the same command with `guest` in a second terminal in the same directory. Use a fresh invite filename for each run.
+
 For a local Windows debug export, package with `python3 tools/player_zip.py --debug build/Breach-prep5.zip 3 build/prep5/Breach.pck build/prep5/Breach.exe game/bin/core.windows.template_debug.x86_64.dll`. Use the matching debug executable. Published updates require release exports and the default release packaging mode.
+
+See [combat measurements and multiplayer checks](tests/combat.md) for the weapon comparison and repeatable test commands.
