@@ -70,6 +70,19 @@ TEST_CASE("one doesn't have to aim exactly") {
     CHECK(w.blow(EYE, AHEAD, FIST, 1).landed);
 }
 
+TEST_CASE("preparation melee breaks glass but cannot queue a hit on a player") {
+    World w;
+    const auto glass = wall(w, Material::Glass);
+    const int whole = w.panel(glass).solid_count();
+    w.set_body(7, {{{0, 0.5f, 1}, {0, 1.0f, 1}, 0.2f, Zone::Chest}});
+    CHECK_FALSE(w.blow(EYE, AHEAD, FIST, 1, false).landed);
+    CHECK(w.take_events().empty());
+    CHECK(w.panel(glass).solid_count() == whole);
+    w.set_body(7, {});
+    CHECK(w.blow(EYE, AHEAD, FIST, 1, false).panel == glass);
+    CHECK(w.panel(glass).solid_count() < whole);
+}
+
 TEST_CASE("a blow to the head kills only who is hurt already") {
     Vitals v;
     v.hurt(BUTT.kind, Zone::Head, BUTT.damage, CLOSE_UNTIL);

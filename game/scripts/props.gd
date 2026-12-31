@@ -27,7 +27,11 @@ const SHOVE := 420.0 ## newtons a person can push with
 const REACH := 2.7 ## meters from the eye, for everything a hand can do
 const ASIDE := 0.32 ## a drawer or door whose edge is this far beside where one looks is still meant
 const SAME_FURNITURE := 1.6 ## and this far, when one looks at the very furniture it belongs to
-const OPEN_TIME := 0.42 ## seconds for a door or a drawer
+const OPEN_TIME := 0.42 ## seconds for drawers, appliances and other moving parts
+const CUPBOARD_TIME := 0.14
+## Includes cupboards built into counters and benches in the house maps.
+const CUPBOARDS: Array[String] = ["kitchen_cabinet", "wall_cabinet", "sink_unit", "wall_unit", "wardrobe", "nightstand",
+	"bar_counter", "reception_desk", "plant_bench", "workbench", "tool_bench", "radio_table", "tv_and_console", "wine_rack"]
 const DIMMEST := 0.17 ## how dark the light on things may get, so one can still see what lies in an open drawer
 const PAST_GLASS := 0.6 ## of its speed is left after breaking a pane
 const FALL_HURTS := 5.0 ## m/s: faster than this a brittle thing breaks when it hits something
@@ -66,6 +70,7 @@ var _moving: Array[State] = [] ## with a door or drawer on its way
 var _pieces: Array[State] = []
 var _tick := 0
 var _shadows: GroundShadows
+var _requested: Array[String] = []
 
 
 func _ready() -> void:
@@ -85,8 +90,16 @@ func _ready() -> void:
 			continue
 		for part: String in Furniture.parts(kind):
 			var path := Furniture.part_path(kind, part)
-			if path != "":
-				ResourceLoader.load_threaded_request(path)
+			if path != "" and ResourceLoader.load_threaded_request(path) == OK:
+				_requested.append(path)
+
+
+## Each threaded request holds a loader token even after a synchronous
+## load of the same mesh. Release the round's prefetches on teardown.
+func _exit_tree() -> void:
+	for path in _requested:
+		ResourceLoader.load_threaded_get(path)
+	_requested.clear()
 
 
 ## Takes care of this thing from now on. Things that come into the world later have no baked light.
@@ -104,7 +117,12 @@ func adopt(thing: RigidBody3D) -> void:
 			state.meshes[part] = node
 	_watch(state)
 	if thing.freeze:
-		_light(state) # for its doors; the rest shows its baked light
+		# A fixed cabinet may have unbaked drawers or doors. Keep the
+		# cabinet's baked mesh on the world layer.
+		for mesh: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
+			if mesh.gi_mode == GeometryInstance3D.GI_MODE_DISABLED:
+				_live_mesh(mesh)
+		_light(state)
 	else:
 		_leave_baked_light(state)
 	if shared:
@@ -615,17 +633,21 @@ func _middle(state: State, part := "") -> Vector3:
 func _leave_baked_light(state: State) -> void:
 	state.moved = true
 	for mesh: Node in state.thing.find_children("*", "MeshInstance3D", true, false):
-		if mesh.gi_mode != GeometryInstance3D.GI_MODE_DISABLED:
-			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		mesh.set_instance_shader_parameter("baked_slice", -1.0)
+		_live_mesh(mesh)
 	_light(state)
+
+
+static func _live_mesh(mesh: MeshInstance3D) -> void:
+	mesh.layers |= MovingLights.LAYER
+	mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mesh.set_instance_shader_parameter("baked_slice", -1.0)
 
 
 func _light(state: State) -> void:
 	var light := light_around(_middle(state) + Vector3.UP * 0.15)
 	var bright := (light[0] as Color).get_luminance()
-	if bright > 0.0 and bright < DIMMEST:
-		light[0] *= DIMMEST / bright
+	if bright < DIMMEST:
+		light[0] = light[0] * (DIMMEST / bright) if bright > 0.0 else Color.WHITE * DIMMEST
 	_shadows.place(state.thing, _bounds(state))
 	for mesh: Node in state.thing.find_children("*", "MeshInstance3D", true, false):
 		mesh.set_instance_shader_parameter("around", Vector3(light[0].r, light[0].g, light[0].b))
@@ -860,11 +882,17 @@ func _usable_aside(eye: Vector3, ahead: Vector3) -> Dictionary:
 	return _usable(best, best_part).merged({"aside": true})
 
 
+## The same rule controls the initial reach and the speed of both local and replicated motion.
+static func _cupboard_door(state: State, part: String) -> bool:
+	return (part.begins_with("door") or part == "flap") and state.kind in CUPBOARDS
+
+
 func _usable(state: State, best: String) -> Dictionary:
 	var words: Array = state.parts[best].use
 	var node: Node3D = state.meshes.get(best, state.thing)
 	var on: bool = state.goal.get(best, 1.0 if state.thing.get_meta("on_" + best, false) else 0.0) > 0.5
-	return {"thing": state.thing, "part": best, "node": node, "spot": node.to_local(_middle(state, best)), "on": on, "text": words[1] if words.size() > 1 and on else words[0]}
+	return {"thing": state.thing, "part": best, "node": node, "spot": node.to_local(_middle(state, best)), "on": on,
+		"quick": _cupboard_door(state, best), "text": words[1] if words.size() > 1 and on else words[0]}
 
 
 ## Opens or shuts a door or drawer, turns a tap, flushes. Things with an effect are switched on and off.
@@ -896,7 +924,8 @@ func _open_further(state: State, delta: float) -> void:
 	for part: String in state.goal:
 		if state.turned[part] == state.goal[part]:
 			continue
-		state.turned[part] = move_toward(state.turned[part], state.goal[part], delta / OPEN_TIME)
+		var duration := CUPBOARD_TIME if _cupboard_door(state, part) else OPEN_TIME
+		state.turned[part] = move_toward(state.turned[part], state.goal[part], delta / duration)
 		busy = busy or state.turned[part] != state.goal[part]
 		var way := moved_by(state.parts[part].moves, smoothstep(0.0, 1.0, state.turned[part]))
 		for node: Node3D in state.rest[part]:

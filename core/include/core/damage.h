@@ -33,7 +33,17 @@ struct Vitals {
     float vest = 0;
     Vest kind = Vest::None;
 
-    void wear_helmet() { helmet = HELMET.lasts; }
+    // The remaining absorption belongs only to pellets of the shell that broke it.
+    uint32_t protected_shot = 0;
+    float shell_budget = 0;
+    void wear_helmet() {
+        helmet = HELMET.lasts;
+        protected_shot = 0;
+        shell_budget = 0;
+    }
+    bool helmet_protects(uint32_t shot) const {
+        return helmet > 0 || (shot && shot == protected_shot && shell_budget > 0);
+    }
     void wear(Vest v) {
         kind = v;
         vest = VESTS[int(v)].lasts;
@@ -42,7 +52,7 @@ struct Vitals {
 
     // damage: what the bullet still had when it struck. gun: place in GUNS, below 0 for a blast, which strikes everywhere.
     // far: meters it had flown. Returns the health it cost.
-    float hurt(int gun, Zone zone, float damage, float far);
+    float hurt(int gun, Zone zone, float damage, float far, uint32_t shot = 0);
 };
 
 // A piece of a person bullets can strike: everything within `radius` of the line from a to b.

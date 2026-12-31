@@ -99,5 +99,7 @@ func run() -> void:
 		scene.queue_free()
 		await process_frame
 		await process_frame
+	# Give the audio mixer time to release the last round's ambience and countdown.
+	await create_timer(0.1).timeout
 	print("Round checks ", "failed" if failed else "passed")
 	quit(int(failed))

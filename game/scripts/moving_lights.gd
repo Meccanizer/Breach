@@ -1,6 +1,6 @@
 class_name MovingLights
 extends Node3D
-## The room's lamps, windows and sun as live lights for guns and people only.
+## The room's lamps, windows and sun as live lights for held items, loose props and moving parts.
 ## On walls that light is baked. Without this, whatever moves would get nothing but a flat average.
 
 const LAYER := 1 << 9 ## the drawing layer of things that move
@@ -63,6 +63,7 @@ func _add(light: Light3D, energy: float, is_sun: bool) -> void:
 	light.shadow_enabled = false
 	light.light_bake_mode = Light3D.BAKE_DISABLED
 	light.light_energy = 0
+	light.hide()
 	add_child(light)
 	_lights.append({"light": light, "full": energy, "now": 0.0, "sun": is_sun, "seen": false})
 

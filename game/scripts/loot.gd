@@ -780,6 +780,7 @@ func _make(item: String, rounds: int, number := -1) -> Item:
 	it.node.mesh = model.mesh
 	it.node.material_override = model.look
 	it.node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	it.node.layers |= MovingLights.LAYER
 	it.node.visible = false
 	it.node.visibility_range_end = 35.0
 	it.node.set_instance_shader_parameter(UseHint.GLOW, GLINT)

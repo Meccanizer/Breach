@@ -32,6 +32,8 @@ var team := 0 ## 0 attacker, 1 defender: which model
 var is_host_side := false ## only then it tells the core where its body is
 var is_dead := false
 var body: AvatarBody
+const Equipment := preload("res://scripts/body_equipment.gd")
+var equipment: Equipment
 
 var _states: Array[Pose] = [] ## oldest first
 var _lags: Array[float] = []
@@ -63,6 +65,9 @@ class Pose:
 	var height := STAND
 	var in_air := false
 	var gun := -1
+	var hand_item := ""
+	var medkit := false
+	var healing := false
 	var torch := false
 	var lean := 0.0 ## -1 to the left, 1 to the right
 	var twist := 0.0 ## the legs of somebody lying point this much further to the left than they look
@@ -124,6 +129,14 @@ func _exit_tree() -> void:
 
 # --- what the network says ---
 
+func show_equipment(bits: int) -> void:
+	if not equipment:
+		equipment = Equipment.new(body)
+	equipment.update(bits)
+	if body.gun >= 0 and not equipment.guns.has(body.gun):
+		body.take_gun(-1, true)
+
+
 func take_state(state: Dictionary, at: float) -> void:
 	if is_dead:
 		return
@@ -136,6 +149,9 @@ func take_state(state: Dictionary, at: float) -> void:
 	new.height = state.height
 	new.in_air = state.in_air
 	new.gun = state.gun
+	new.hand_item = state.get("hand_item", "")
+	new.medkit = state.get("medkit", false)
+	new.healing = state.get("healing", false)
 	new.torch = state.torch
 	new.lean = state.get("lean", 0.0)
 	new.twist = state.get("twist", 0.0)
@@ -262,6 +278,9 @@ func _sample(at: float) -> Pose:
 	pose.at = at
 	pose.in_air = a.in_air
 	pose.gun = a.gun
+	pose.hand_item = a.hand_item
+	pose.medkit = a.medkit
+	pose.healing = a.healing
 	pose.torch = a.torch
 	pose.pos = a.pos
 	pose.yaw = a.yaw
@@ -308,11 +327,19 @@ func _place_body(delta: float) -> void:
 	body.pitch = _shown.pitch
 	body.lean = _shown.lean
 	body.twist = _shown.twist
-	if _shown.gun != body._wanted_gun:
-		body.take_gun(_shown.gun)
-	body.torch.visible = _shown.torch and body.gun >= 0
+	var held := _shown.gun if not equipment or equipment.guns.has(_shown.gun) else -1
+	if held != body._wanted_gun:
+		body.take_gun(held)
+	body.utility = _shown.hand_item != ""
+	body.medkit = _shown.medkit
+	body.healing = _shown.healing
+	body.torch.visible = _shown.torch and body.gun >= 0 and not body.medkit
 	body.gait.advance(delta, velocity.rotated(Vector3.UP, -_shown.yaw), body.crouch, _shown.in_air, body.lie)
 	body.advance(delta)
+	if equipment:
+		equipment.present(_shown.hand_item)
+		if body.utility:
+			body.torch.hide()
 
 
 ## 1 crouched; standing and lying the body is straight.
@@ -322,6 +349,14 @@ func _low(height: float) -> float:
 
 func _flat(height: float) -> float:
 	return clampf(inverse_lerp(CROUCH - 0.005, PRONE, height), 0.0, 1.0)
+
+
+func is_in_air() -> bool:
+	return _shown.in_air
+
+
+func is_crouched() -> bool:
+	return _shown.height < STAND - 0.01
 
 
 func is_lying() -> bool:
@@ -456,7 +491,7 @@ func hit_parts() -> PackedFloat32Array:
 		return found
 	var newest := _states[-1]
 	var place := Transform3D(Basis(Vector3.UP, newest.yaw), newest.pos)
-	var joints := place * body.joints(_ahead, newest.pitch, _low(newest.height), newest.gun >= 0, _flat(newest.height), newest.lean, newest.twist)
+	var joints := place * body.joints(_ahead, newest.pitch, _low(newest.height), newest.gun >= 0 or newest.medkit, _flat(newest.height), newest.lean, newest.twist)
 	found.resize(PARTS.size() * 8)
 	var i := 0
 	for part: Array in PARTS:
@@ -503,5 +538,9 @@ func die(way: Vector3, zone: int, gun: int, at: Vector3) -> void:
 	var left := _ray(chest, chest - across * 1.5)
 	if right and (left.is_empty() or chest.distance_to(left.position) > chest.distance_to(right.position)):
 		across = -across
+	if equipment: # Match already drops the complete loadout as real loot.
+		body.take_gun(-1, true)
+		equipment.update(0)
+		equipment.present("")
 	body.drop_gun(velocity * 0.4 + across * 2.0)
 	body.fall(velocity, way, zone, gun, at)

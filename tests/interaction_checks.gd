@@ -1,0 +1,339 @@
+extends SceneTree
+## Run in a clean, temporary Godot profile (the optional mouse persistence test writes settings).
+## XDG_DATA_HOME=$(mktemp -d) BREACH_QUIET=1 godot --headless --path game --script ../tests/interaction_checks.gd -- --test-profile
+
+var failures := 0
+var checks := 0
+var scene
+var game
+var settings
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(what)
+
+
+func button(on: Node, title: String) -> BaseButton:
+	for child in on.find_children("*", "BaseButton", true, false):
+		if child.text == title:
+			return child
+	return null
+
+
+func press(code: int, down := true) -> void:
+	if code < 0:
+		var click := InputEventMouseButton.new()
+		click.button_index = -code
+		click.pressed = down
+		scene._command(click)
+	else:
+		var key := InputEventKey.new()
+		key.physical_keycode = code
+		key.pressed = down
+		scene._unhandled_key_input(key)
+
+
+func mouse() -> void:
+	var player = scene.player
+	for resolution in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(3840, 2160)]:
+		root.size = resolution
+		for steps in [30, 60, 144]:
+			for aiming in [0.0, 0.5, 1.0]:
+				player.steady = aiming
+				var start: Vector2 = Vector2(player.rotation.y, player.tilt())
+				var event := InputEventMouseMotion.new()
+				event.screen_relative = Vector2(180, 90) / steps
+				event.relative = event.screen_relative / root.content_scale_factor
+				for frame in steps:
+					player._mouse_look(event)
+				var turned := Vector2(angle_difference(start.x, player.rotation.y), player.tilt() - start.y)
+				var expected: Vector2 = Vector2(-180, 90 if settings.invert_y else -90) * 0.0022 * settings.sensitivity * lerpf(1.0, settings.ads_multiplier, aiming)
+				check(turned.distance_to(expected) < 0.0001, "Mouse %s at %d Hz, ADS %.1f" % [resolution, steps, aiming])
+				player.look(-turned.x, -turned.y)
+	player.steady = 0
+	root.size = Vector2i(1920, 1080)
+
+
+func preferences() -> void:
+	scene._pause(true)
+	scene.round_hud.button("settings").pressed.emit()
+	check(settings.visible, "Esc settings")
+	settings.find_child("sensitivity", true, false).value = 1.5
+	settings.find_child("ads_multiplier", true, false).value = 0.4
+	button(settings, "Invert Y").button_pressed = true
+	var other = load("res://scripts/settings.gd").new()
+	root.add_child(other)
+	check(other.sensitivity == 1.5 and is_equal_approx(other.ads_multiplier, 0.4) and other.invert_y, "Mouse settings reloaded")
+	other.free()
+	mouse()
+	settings._buttons[-MOUSE_BUTTON_WHEEL_UP].pressed.emit()
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.physical_keycode = KEY_J
+	settings._input(key)
+	button(settings, "Reset mouse").pressed.emit()
+	check(settings.bindings[-MOUSE_BUTTON_WHEEL_UP] == KEY_J and settings.sensitivity == 1 and settings.ads_multiplier == 1 and not settings.invert_y, "Mouse reset preserves bindings")
+	button(settings, "Reset controls").pressed.emit()
+	check(settings.bindings[-MOUSE_BUTTON_WHEEL_UP] == -MOUSE_BUTTON_WHEEL_UP, "Full reset")
+	settings.hide()
+	scene._pause(false)
+
+
+func target(item: String, rounds := -1) -> int:
+	var point: Vector3 = scene.player.camera.global_position + scene.player.aim_dir() * 0.55
+	var number: int = scene.loot.drop(item, rounds, point)
+	scene.loot.lay(number, Transform3D(Basis(), point))
+	return number
+
+
+func looting() -> void:
+	var gun = scene.rifle
+	var kit := target("medkit")
+	press(KEY_E)
+	press(KEY_H)
+	check(not scene.loot.item_of(kit) and game.medkit_equipped and not gun.is_armed(), "Unarmed kit pickup and draw")
+	press(KEY_H)
+	scene._physics_process(0.016)
+	check(not game.medkit_equipped and not gun.holding and not gun.is_armed(), "Unarmed restoration")
+	for item in ["pistol", "medkit", "smg", "pistol"]:
+		var number := target(item, 9)
+		press(KEY_E)
+		check(not scene.loot.item_of(number) and not gun.is_hand_away(), "Same-press pickup " + item)
+	check(game.pack.magazines.pistol == [9] and game.pack.guns.size() == 2, "Rapid armed and unarmed grabs plus ammo")
+	gun._process(0.36)
+	var empty := target("pistol", 0)
+	press(KEY_E)
+	check(scene.loot.item_of(empty) == "pistol", "Empty duplicate stays")
+	scene.loot.take(empty)
+	var swap := target("rifle", 8)
+	press(KEY_E)
+	check(not scene.loot.item_of(swap) and game.pack.guns == ["smg", "rifle"] and game.pack.rounds.rifle == 8, "Swap gun in hand")
+	check(game.pack.to_data() == game._packs[1].to_data(), "Authoritative pack")
+	var stale := target("sniper", 3)
+	game._on_asked(1, [stale, Gear.stats_of("pistol").gun], &"take")
+	check(scene.loot.item_of(stale) == "sniper" and game.pack.guns == ["smg", "rifle"], "Stale gun swap cannot discard another gun")
+	scene.loot.take(stale)
+	gun._process(0.36)
+	var full := target("ammo_smg", 5)
+	press(KEY_E)
+	var extra := target("ammo_smg", 3)
+	press(KEY_E)
+	check(not scene.loot.item_of(full) and scene.loot.item_of(extra) and game.pack.count_magazines() == 2, "Capacity enforced")
+	scene.loot.take(extra)
+	gun.strike(0.5)
+	var missed := target("medkit")
+	press(KEY_E)
+	gun._process(0.55)
+	scene._physics_process(0.016)
+	check(scene.loot.item_of(missed) == "medkit", "Occupied hand does not replay E")
+	scene.loot.take(missed)
+	check(not gun.is_busy(), "Ready before timed pickup")
+	var ready := target("medkit")
+	press(KEY_E)
+	check(not scene.loot.item_of(ready) and not gun.is_busy(), "Armed pickup, no recovery")
+	var race := target("smoke")
+	game._places[2] = scene.player.global_position
+	for id in [2, 1, 2]:
+		game._on_asked(id, [race, -1], &"take")
+	check(game._packs[2].items.get("smoke") == 1 and not game.has_item("smoke") and not scene.loot.item_of(race), "First player wins, repeat denied")
+	var far: int = scene.loot.drop("medkit", -1, scene.player.global_position + Vector3.RIGHT * 20)
+	game._on_asked(2, [far, -1], &"take")
+	check(scene.loot.item_of(far) == "medkit", "Host rejects out of reach")
+
+
+func cabinet_keypress() -> void:
+	# Real use ray into the left door, clear of other objects.
+	var thing = load("res://scripts/furniture.gd").make("wall_cabinet")
+	scene.world.add_child(thing)
+	scene.player.set_physics_process(false)
+	scene.player.global_position = Vector3(60, 5, 60)
+	scene.player.rotation = Vector3.ZERO
+	thing.global_position = scene.player.camera.global_position + Vector3(0.195, 0, -1.3)
+	scene.props.adopt(thing)
+	var state = scene.props.state_of(thing)
+	await physics_frame
+	press(KEY_E)
+	check(state.goal.door_l == 1.0 and not scene.rifle.is_hand_away(), "Armed E starts cabinet immediately")
+	scene.props._open_further(state, 1.0 / 60.0)
+	check(state.turned.door_l > 0, "Motion on first tick")
+	scene.props._open_further(state, 0.124)
+	check(state.turned.door_l == 1.0, "Open by 141 ms")
+
+
+func cupboards() -> void:
+	var count := 0
+	for kind in Array(scene.props.CUPBOARDS) + ["fridge"]:
+		var thing = load("res://scripts/furniture.gd").make(kind)
+		scene.world.add_child(thing)
+		thing.global_position = Vector3(40, 5, 40)
+		scene.props.adopt(thing)
+		var state = scene.props.state_of(thing)
+		for part in state.goal:
+			var fast: bool = kind != "fridge" and (part.begins_with("door") or part == "flap")
+			check(scene.props._usable(state, part).quick == fast, kind + " " + part)
+			scene.props.use(thing, part)
+			for frame in 9:
+				scene.props._open_further(state, 1.0 / 60)
+			check(is_equal_approx(state.turned[part], 1.0 if fast else 0.15 / 0.42), "Motion " + kind + " " + part)
+			if fast:
+				count += 1
+			scene.props._open_further(state, 0.5)
+	print("Cupboard doors checked: ", count)
+	check(count >= 20, "Includes built-ins")
+
+
+func wheel() -> void:
+	var gun = scene.rifle
+	var first = gun.stats
+	press(-MOUSE_BUTTON_WHEEL_DOWN)
+	press(-MOUSE_BUTTON_WHEEL_DOWN, false)
+	check(gun.stats != first and gun.ammo == 8, "Wheel press and release switch once")
+	press(-MOUSE_BUTTON_WHEEL_UP)
+	check(gun.stats == first and gun.ammo == 9, "Reverse and restore")
+	scene.watcher.on = true
+	press(-MOUSE_BUTTON_WHEEL_DOWN)
+	check(gun.stats == first, "Spectator ignores wheel")
+	scene.watcher.on = false
+	gun.holding = true
+	press(-MOUSE_BUTTON_WHEEL_DOWN)
+	check(gun.stats == first, "Occupied hands ignore wheel")
+	gun.holding = false
+	settings.open()
+	press(-MOUSE_BUTTON_WHEEL_DOWN)
+	check(gun.stats == first, "Settings shield wheel")
+	settings.hide()
+	press(KEY_TAB)
+	press(-MOUSE_BUTTON_WHEEL_DOWN)
+	check(scene.inventory.visible and gun.stats == first, "Tab inventory shields wheel")
+	press(KEY_TAB)
+	scene._pause(true)
+	press(-MOUSE_BUTTON_WHEEL_DOWN)
+	check(gun.stats == first, "Pause shields wheel")
+	scene._pause(false)
+	settings.bindings[-MOUSE_BUTTON_WHEEL_UP] = KEY_J
+	press(-MOUSE_BUTTON_WHEEL_UP)
+	check(gun.stats == first, "Old wheel binding inactive")
+	press(KEY_J)
+	check(gun.stats != first, "Remapped cycle")
+	settings.bindings[-MOUSE_BUTTON_WHEEL_UP] = -MOUSE_BUTTON_WHEEL_UP
+	gun.guns.insert(1, null)
+	gun.guns.append(Gear.stats_of("shotgun"))
+	press(-MOUSE_BUTTON_WHEEL_UP)
+	check(gun.stats == first, "Skip vacant slot")
+	press(-MOUSE_BUTTON_WHEEL_UP)
+	check(gun.stats == gun.guns[3], "Wrap backwards")
+	press(-MOUSE_BUTTON_WHEEL_DOWN)
+	check(gun.stats == first, "Wrap forwards")
+	gun.guns.pop_back()
+	gun.guns.remove_at(1)
+	gun._process(0.4)
+
+
+func treatment() -> void:
+	var gun = scene.rifle
+	var first = gun.stats
+	var kits: int = game.pack.items.medkit
+	press(KEY_H)
+	press(-MOUSE_BUTTON_LEFT)
+	check(game.medkit_equipped and game.healing_left == 0 and game.pack.items.medkit == kits, "Full health spends nothing")
+	press(-MOUSE_BUTTON_WHEEL_DOWN)
+	check(gun.stats == first, "Wheel respects medkit")
+	press(KEY_H)
+	press(KEY_TAB)
+	scene.inventory.used.emit("medkit", -1)
+	check(not scene.inventory.visible and game.medkit_equipped and not game.medkit_pending, "Inventory draws only")
+	game.vitals.health = 30
+	press(-MOUSE_BUTTON_LEFT)
+	check(not game.medkit_equipped and not game.medkit_pending and game.pack.items.medkit == kits, "Host rejects stale HP and restores weapon")
+	game._vitals[1].health = 30
+	game._tell_health(1)
+	settings.bindings[-MOUSE_BUTTON_LEFT] = KEY_U
+	press(KEY_H)
+	press(-MOUSE_BUTTON_LEFT)
+	check(game.medkit_equipped and game.healing_left == 0, "Old primary cannot treat")
+	press(KEY_U)
+	press(KEY_U)
+	game._on_asked(1, [game._kit_request, true], &"medkit")
+	check(game.healing_left == 4.0 and game.pack.items.medkit == kits - 1, "Only one accepted start")
+	var left: int = game._packs[1].rounds.smg
+	game._on_asked(1, [first.gun, scene.player.camera.global_position, Vector3.UP, 123], &"shot")
+	check(game._packs[1].rounds.smg == left, "Host blocks shooting during treatment")
+	scene._physics_process(0.016)
+	scene.charge_hands._physics_process(0.016)
+	check(gun.stowed and scene.charge_hands._kit.is_visible_in_tree() and is_equal_approx(scene.player.slowed, game.pack.speed_multiplier() * 0.45), "Kit visible and movement reduced")
+	game._tick = 60
+	game._lead(1.0)
+	check(game.healing_left == 3 and is_equal_approx(game.vitals.health, 40), "Host-confirmed progress")
+	press(KEY_1)
+	game._lead(1.0)
+	check(not game.medkit_equipped and game.healing_left == 0 and game.vitals.health == 40 and game.pack.items.medkit == kits - 1, "Switch stops treatment without refund")
+	press(KEY_H)
+	press(KEY_U)
+	for frame in 240:
+		game._tick += 1
+		game._lead(1.0 / 60)
+	scene._physics_process(0.016)
+	scene.charge_hands._physics_process(0.016)
+	check(absf(game.vitals.health - 80) < 0.01 and game.healing_left == 0 and not game.medkit_equipped, "40 HP in four seconds")
+	check(not gun.stowed and not gun.holding and gun.stats == first and not scene.charge_hands.visible, "Weapon restored")
+	game.give_item("medkit")
+	press(KEY_H)
+	press(KEY_U)
+	check(game.healing_left > 0, "Treatment before death")
+	game.hurt(1, 1, 0, 500.0, scene.player.global_position, Vector3.FORWARD, 3)
+	check(game.is_dead() and not game.medkit_equipped and game._healing.is_empty() and scene.watcher.on, "Death stops healing")
+	press(KEY_H)
+	check(not game.medkit_equipped, "Spectator has no hands")
+	game._packs[2].take("medkit")
+	game._vitals[2].health = 20
+	game._on_asked(2, [1, true], &"medkit")
+	check(game._healing.has(2), "Other peer starts treatment")
+	game._lead(game.time_left + 1.0)
+	check(game.phase == MatchRules.OVER and game._healing.is_empty() and game._vitals[2].health == 20, "Round ending cancels before further healing")
+
+
+func run() -> void:
+	settings = root.get_node("Settings")
+	var session = root.get_node("Session")
+	session.changes_scene = false
+	session.players = {1: {"team": 1, "name": "Host"}, 2: {"team": 1, "name": "Guest"}, 3: {"team": 0, "name": "Other"}}
+	session.begin_round()
+	session.round.dice = 782
+	scene = load("res://scenes/play.tscn").instantiate()
+	game = scene.get_node("Match")
+	game.times[0] = 0.1
+	root.add_child(scene)
+	for id in [2, 3]:
+		game._on_asked(id, [], &"loaded")
+	for frame in 20:
+		await physics_frame
+	check(game.phase == MatchRules.LOOTING, "Loot phase")
+	game._vitals[3].health = 50
+	game._on_asked(3, [1, true], &"medkit")
+	check(not game._healing.has(3) and game._packs[3].items.medkit == 1, "No treatment while scouting")
+	if "--test-profile" in OS.get_cmdline_user_args():
+		preferences()
+	for action in settings.bindings:
+		settings.bindings[action] = action
+	settings.sensitivity = 1.0
+	settings.ads_multiplier = 1.0
+	settings.invert_y = false
+	mouse()
+	looting()
+	await cabinet_keypress()
+	cupboards()
+	wheel()
+	game._lead(game.time_left + 0.1)
+	treatment()
+	scene.queue_free()
+	await process_frame
+	await process_frame
+	print("Interaction checks: ", checks, ", failures: ", failures)
+	quit(int(failures > 0))

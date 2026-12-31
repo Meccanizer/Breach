@@ -1,11 +1,10 @@
 extends "res://builders/break_in_shell.gd"
 ## The floors, ceilings, roofs, stairs and the ground of the break-in house.
-## A floor has the outline of its room and never breaks at its rim, where it lies on the walls. In the middle of the rooms
-## upstairs a slab lies in it that charges break. For bullets all floors of one height are laid out in boxes, see _feel_floors().
+## A floor has the outline of its room and never breaks at its rim, where it lies on the walls. Each insert is a single
+## breakable panel shared by both storeys. For bullets all floors of one height are laid out in boxes, see _feel_floors().
 
 const RISER := 0.15 ## the highest step the game climbs
 const RUNG := 0.125 ## how finely the edges of floors stop bullets
-const RIM := 0.45 ## of an upper floor, which holds when the middle breaks
 const FENCE := 2.5
 const SKY_HIGH := 14.0 ## how high the world's border reaches
 const EAVES := 0.45 ## how far the roof reaches over the walls
@@ -29,7 +28,7 @@ func _all_floors() -> void:
 			"ground":
 				_floor(id, outline, room.z, 0.2, _floor_look(id), boards)
 			"upper":
-				_floor(id, outline, room.z, PLATE, _floor_look(id), boards, id not in ["landing", "balcony"])
+				_floor(id, outline, room.z, PLATE, _floor_look(id), boards)
 				if not room.has("outside"):
 					_floor(id + "Roof", outline, room.z + room.high, PLATE, look.felt, boards)
 	for id: String in ["pantry", "laundry", "garage"]: # no other room lies over them
@@ -130,6 +129,9 @@ func _without(pieces: Array[PackedVector2Array], hole: PackedVector2Array) -> Ar
 	hole = _to_left(hole)
 	var left: Array[PackedVector2Array] = []
 	for piece in pieces:
+		if Geometry2D.intersect_polygons(piece, hole).is_empty():
+			left.append(piece)
+			continue
 		var rest := piece
 		for i in hole.size():
 			if rest.size() < 3:
@@ -145,23 +147,20 @@ func _without(pieces: Array[PackedVector2Array], hole: PackedVector2Array) -> Ar
 
 # --- floors ---
 
-## face: how it looks from above, below: from underneath; null when nobody sees it. breaks: whether a slab lies in its middle.
-func _floor(name: String, outline: PackedVector2Array, top: float, thick: float, face: Material, below: Material, breaks := false) -> void:
+## face: how it looks from above, below: from underneath; null when nobody sees it.
+func _floor(name: String, outline: PackedVector2Array, top: float, thick: float, face: Material, below: Material) -> void:
 	outline = _between_walls(_to_left(outline), top, thick)
 	var pieces: Array[PackedVector2Array] = []
 	for piece in Geometry2D.decompose_polygon_in_convex(outline):
 		pieces.append(_to_left(piece))
-	var holes: Array[PackedVector2Array] = []
 	for well in _wells:
 		if well.high > top - thick and well.low < top and Geometry2D.intersect_polygons(outline, well.outline):
-			holes.append(well.outline)
 			pieces = _without(pieces, well.outline)
-	if breaks:
-		var slab := _room_for_slab(outline, holes)
-		if slab:
-			pieces = _without(pieces, _square(slab.middle, slab.size, slab.turn))
-			_slab_in(name, slab, top, thick, face, below)
-	_plate(name.to_pascal_case() + "Floor", pieces, top, thick, face, below)
+	var key := name.to_pascal_case()
+	if key in BAYS:
+		_bays(key, pieces, top, thick, face, below)
+	else:
+		_plate(key + "Floor", pieces, top, thick, face, below)
 
 
 ## Where a wall goes on above a floor, the floor ends at the wall's face instead of in its middle.
@@ -199,7 +198,7 @@ func _between_walls(outline: PackedVector2Array, top: float, thick: float) -> Pa
 	return new
 
 
-func _plate(name: String, pieces: Array[PackedVector2Array], top: float, thick: float, face: Material, below: Material) -> void:
+func _plate(name: String, pieces: Array[PackedVector2Array], top: float, thick: float, face: Material, below: Material) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	_put(name, body)
 	var level := [snappedf(top, 0.001), snappedf(thick, 0.001)]
@@ -226,6 +225,7 @@ func _plate(name: String, pieces: Array[PackedVector2Array], top: float, thick: 
 			var mesh := _mesh_node(one[1].mesh(), one[2])
 			mesh.name = one[0]
 			body.add_child(mesh)
+	return body
 
 
 ## Whether the side of a piece touches another piece, so nobody sees it.
@@ -234,38 +234,104 @@ func _is_shared(pieces: Array[PackedVector2Array], mine: PackedVector2Array, mid
 	return pieces.any(func(piece: PackedVector2Array) -> bool: return piece != mine and Geometry2D.is_point_in_polygon(beyond, piece))
 
 
-## The largest slab, up to 3 m long, that keeps away from the walls and the holes: {middle, size, turn}.
-func _room_for_slab(outline: PackedVector2Array, holes: Array[PackedVector2Array]) -> Dictionary:
-	var inner := Geometry2D.offset_polygon(outline, -RIM)
-	if inner.is_empty():
-		return {}
-	var turn := (outline[1] - outline[0]).angle()
-	var best := {}
-	var most := 1.4
-	var middle := _middle(outline)
-	for x in range(-6, 7):
-		for y in range(-6, 7):
-			for wide: float in [1.0, 1.5, 2.0, 2.5, 3.0]:
-				for deep: float in [1.0, 1.5, 2.0, 2.5, 3.0]:
-					if wide * deep <= most:
-						continue
-					var at := middle + Vector2(x, y) * 0.35
-					var slab := _square(at, Vector2(wide, deep), turn)
-					var fits := Array(slab).all(func(p: Vector2) -> bool: return Geometry2D.is_point_in_polygon(p, inner[0]))
-					if fits and not holes.any(func(hole: PackedVector2Array) -> bool: return not Geometry2D.intersect_polygons(Geometry2D.offset_polygon(slab, 0.2)[0], hole).is_empty()):
-						most = wide * deep
-						best = {middle = at, size = Vector2(wide, deep), turn = turn}
-	return best
+## Coordinates in the house plan (east, north, width, depth), snapped to the
+## 125 mm concrete grid. Keep wall bearings, the two stair wells and the
+## cellar's earth retaining walls out of the breakable rectangles.
+const BAYS := {
+	"Dining": [Rect2(3, 10.125, 4, 5.25)],
+	"Kitchen": [Rect2(8.125, 9.875, 3.375, 5.5), Rect2(12.5, 9.75, 1.625, 5.125)],
+	"Stairs": [Rect2(15.125, 9.75, 7.5, 2.625), Rect2(15.125, 12.375, 2.125, 2.5)],
+	"Parents": [Rect2(1.375, 1.5, 6.25, 4.875), Rect2(0.625, 4.125, 0.75, 2.25)],
+	"Grandma": [Rect2(8.75, 0.625, 6.375, 5.125), Rect2(12.75, -0.125, 2.375, 0.75), Rect2(15.125, -0.75, 2.75, 1.125)],
+	"Guest": [Rect2(19, 0.25, 6.875, 5.375), Rect2(19, -1, 2.5, 1.25)],
+	"Children": [Rect2(0.875, 7.75, 4.875, 7.625), Rect2(0, 8.875, 0.875, 4)],
+	"Bath2": [Rect2(7, 10.875, 3.125, 4.75)],
+	"Sitting": [Rect2(11.375, 10.375, 5.625, 4.625), Rect2(17, 10, 5.375, 2.125)],
+	"Landing": [Rect2(7, 7.625, 3.5, 1.875), Rect2(10.5, 7.375, 5, 1.5),
+			Rect2(15.5, 6.75, 10.125, 2.125), Rect2(23.5, 8.875, 2.125, 6)],
+	"Balcony": [Rect2(-4.5, 4.875, 3.375, 8.25)],
+	"PantryRoof": [Rect2(11.625, 16.625, 4.75, 2.125)],
+	"LaundryRoof": [Rect2(26.75, 10, 4.5, 2.75)],
+	"GarageRoof": [Rect2(27.125, 1.5, 6.5, 7)],
+	"BayRoof": [Rect2(5, -0.875, 2.75, 0.875)],
+}
+const OVER_CELLAR := ["Dining", "Kitchen", "Stairs"]
 
 
-func _slab_in(name: String, slab: Dictionary, top: float, thick: float, face: Material, below: Material) -> void:
-	var skin := Surfaces.over(Surfaces.two(face, below) if face != below else face, stone, Kit.CONCRETE)
-	var p := Kit.panel(Kit.CONCRETE, Vector3.ZERO, Vector3.UP, slab.size.x, slab.size.y, thick, skin, stone)
-	var turned := Basis(Vector3.UP, slab.turn)
-	p.transform = Transform3D(turned * Kit.facing(Vector3.UP), _in_world(slab.middle, top) + turned * Vector3(-slab.size.x / 2, 0, slab.size.y / 2))
-	p.light_behind = SUNSET if top > 5 else FROM_ROOMS
-	_put(name.to_pascal_case() + "Slab", p)
-	slabs += 1
+## The distributed source includes the built house but not its furniture/wall
+## plan. Keep the original, uncut hulls in the scene so changing a bay and
+## running the normal builder again never cuts an already-cut floor.
+func _rebuild_floors(scene: String) -> Node:
+	root = load(scene).instantiate()
+	stone = load("res://art/materials/concrete.tres")
+	group = root.get_node("Floors")
+	for node in group.get_children():
+		if node.has_meta("bay"):
+			node.free()
+	for floor_node in group.get_children():
+		if not is_instance_valid(floor_node) or floor_node is BreakablePanel:
+			continue
+		if not floor_node.name.ends_with("Floor") and floor_node.name != "Ground":
+			continue
+		var key: String = floor_node.name.trim_suffix("Floor")
+		var points: PackedVector3Array = floor_node.get_child(0).shape.points
+		var top := snappedf(points[0].y, 0.001)
+		var thick := snappedf(top - points[1].y, 0.001)
+		var pieces: Array[PackedVector2Array] = []
+		if floor_node.has_meta("uncut"):
+			pieces.assign(floor_node.get_meta("uncut"))
+		else:
+			for child in floor_node.get_children():
+				if child is CollisionShape3D:
+					var outline := PackedVector2Array()
+					var hull: PackedVector3Array = child.shape.points
+					for i in range(0, hull.size(), 2):
+						outline.append(Vector2(hull[i].x, -hull[i].z))
+					pieces.append(_to_left(outline))
+			# The original six upper rooms already have a rotated insert.
+			var old := group.get_node_or_null(key + "Slab") as BreakablePanel
+			if old:
+				var size := Vector2(old.columns, old.rows) * RUNG
+				var at := old.transform * Vector3(size.x / 2, size.y / 2, 0)
+				pieces.append(_square(Vector2(at.x, -at.z), size, atan2(-old.basis.x.z, old.basis.x.x)))
+				old.free()
+		if key not in BAYS and key != "Ground":
+			var level := [top, thick]
+			if not _floors.has(level):
+				_floors[level] = []
+			_floors[level].append_array(pieces)
+			continue
+		var prefix := "Rim" if floor_node.has_meta("uncut") else ""
+		var face: Material = floor_node.get_node(prefix + "Top").material_override
+		var below: Material = floor_node.get_node(prefix + "Below").material_override if key != "Ground" else null
+		floor_node.free()
+		_bays(key, pieces, top, thick, face, below)
+	_feel_floors()
+	print("Rebuilt %d shared floor/ceiling panels" % slabs)
+	return root
+
+
+func _bays(key: String, pieces: Array[PackedVector2Array], top: float, thick: float, face: Material, below: Material) -> void:
+	var original := pieces
+	# The lawn used to extend through the house, only 1 cm below the floor.
+	# Cut exactly the same holes in it as in the rooms above the cellar.
+	for room: String in OVER_CELLAR if key == "Ground" else [key]:
+		for rect: Rect2 in BAYS[room]:
+			var hole := _square(rect.get_center(), rect.size)
+			pieces = _without(pieces, hole)
+			if key == "Ground":
+				continue
+			var start := group.get_child_count()
+			_slab(key + "Bay", rect.position.x, rect.end.x, rect.position.y, rect.end.y, top, thick, face, FROM_ROOMS, below)
+			for i in range(start, group.get_child_count()):
+				group.get_child(i).set_meta("bay", key)
+				slabs += 1
+	var body := _plate("Ground" if key == "Ground" else key + "Floor", pieces, top, thick, face, below)
+	body.set_meta("uncut", original)
+	# Do not sample stale UV islands from the old solid floor's lightmap.
+	for child in body.get_children():
+		if child is MeshInstance3D:
+			child.name = "Rim" + child.name
 
 
 ## The cut edges of the floors, which show between the storeys outside, get a strip of plaster.
@@ -532,7 +598,7 @@ func _ground() -> void:
 			var f := _flight_of(s)
 			var foot := _foot_of_shaft(f)
 			all = _without(all, _square((f.low + foot) / 2, Vector2(f.low.distance_to(foot), f.wide), f.way.angle()))
-	_plate("Ground", all, -0.01, 0.19, look.lawn, null)
+	_bays("Ground", all, -0.01, 0.19, look.lawn, null)
 
 
 ## A fence around the yard, something that stops everybody behind it, and grass as far as one sees.

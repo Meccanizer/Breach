@@ -6,10 +6,10 @@
 
 using namespace godot;
 
-float Vitals::hurt(int gun, int zone, float damage, float far) {
+float Vitals::hurt(int gun, int zone, float damage, float far, int64_t shot) {
     ERR_FAIL_COND_V(gun >= core::KIND_COUNT, 0);
     ERR_FAIL_INDEX_V(zone, core::ZONES, 0);
-    return state.hurt(gun, core::Zone(zone), damage, far);
+    return state.hurt(gun, core::Zone(zone), damage, far, uint32_t(shot));
 }
 
 void Vitals::heal(float amount) {
@@ -33,7 +33,8 @@ float Vitals::full(int kind) {
 }
 
 void Vitals::_bind_methods() {
-    ClassDB::bind_method(D_METHOD("hurt", "gun", "zone", "damage", "far"), &Vitals::hurt);
+    ClassDB::bind_method(D_METHOD("hurt", "gun", "zone", "damage", "far", "shot"), &Vitals::hurt, DEFVAL(0));
+    ClassDB::bind_method(D_METHOD("helmet_protects", "shot"), &Vitals::helmet_protects);
     ClassDB::bind_method(D_METHOD("heal", "amount"), &Vitals::heal);
     ClassDB::bind_method(D_METHOD("wear_helmet"), &Vitals::wear_helmet);
     ClassDB::bind_method(D_METHOD("wear_vest", "kind"), &Vitals::wear_vest);
@@ -68,6 +69,10 @@ void MatchRules::_bind_methods() {
     ClassDB::bind_method(D_METHOD("is_alive", "id"), &MatchRules::is_alive);
     ClassDB::bind_method(D_METHOD("may_move", "id"), &MatchRules::may_move);
     ClassDB::bind_method(D_METHOD("may_fight", "id"), &MatchRules::may_fight);
+    ClassDB::bind_method(D_METHOD("may_shoot", "id"), &MatchRules::may_shoot);
+    ClassDB::bind_method(D_METHOD("may_melee", "id"), &MatchRules::may_melee);
+    ClassDB::bind_method(D_METHOD("may_plant", "id"), &MatchRules::may_plant);
+    ClassDB::bind_method(D_METHOD("may_detonate", "id"), &MatchRules::may_detonate);
     ClassDB::bind_method(D_METHOD("can_be_hurt", "id"), &MatchRules::can_be_hurt);
     ClassDB::bind_method(D_METHOD("alive", "team"), &MatchRules::alive);
     BIND_ENUM_CONSTANT(WAITING);

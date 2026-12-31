@@ -32,7 +32,7 @@ func _physics_process(delta: float) -> void:
 
 ## False while the hands are busy.
 func strike() -> bool:
-	if is_striking() or rifle.is_busy() or player.held or game.is_on() and (not game.may_move() or game.scouting()):
+	if is_striking() or rifle.is_busy() or player.held or game.is_on() and not game.may_melee():
 		return false
 	_butt = rifle.is_armed()
 	_time = 0.0
@@ -48,7 +48,8 @@ func is_striking() -> bool:
 func _land() -> void:
 	var eye := player.camera.global_position
 	if game.is_on():
-		game.strike(eye, player.aim_dir(), _butt)
+		if game.may_melee():
+			game.strike(eye, player.aim_dir(), _butt)
 		return
 	var hit := world.blow(eye, player.aim_dir(), _butt, 0)
 	if hit:

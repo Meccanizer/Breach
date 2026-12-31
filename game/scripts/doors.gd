@@ -210,6 +210,7 @@ func _add_handles(door: BreakablePanel) -> void:
 		door.add_child(handle)
 		pair.append(handle)
 	_handles[door] = pair
+	_light_frame(door)
 
 
 func _add_frame(door: BreakablePanel) -> void:
@@ -221,20 +222,28 @@ func _add_frame(door: BreakablePanel) -> void:
 	frame.material_override = load("res://art/materials/white_paint.tres")
 	frame.gi_mode = GeometryInstance3D.GI_MODE_DISABLED # it moves, so its light comes from where it is
 	door.add_child(frame)
-	_light_frame(door)
 
 
 func _light_frame(door: BreakablePanel) -> void:
 	var frame := door.get_node_or_null("Frame") as MeshInstance3D
-	if frame == null:
-		return
-	var light := BakedLight.around(world, door.global_transform * Vector3(_size(door).x / 2, 1.2, 0.3))
-	var color: Color = light[0]
-	var bright := color.get_luminance()
-	if bright > 0.0 and bright < Props.DIMMEST:
-		color *= Props.DIMMEST / bright
-	frame.set_instance_shader_parameter("around", Vector3(color.r, color.g, color.b))
-	frame.set_instance_shader_parameter("around_way", light[1])
+	var parts: Array[MeshInstance3D] = []
+	if frame:
+		parts.append(frame)
+	for handle: Node3D in _handles.get(door, []):
+		parts.append(handle.get_node("Mesh"))
+	for part in parts:
+		# Handles are spawned after baking and turn with the door. Sample
+		# their own side of the door, including on solid wooden doors.
+		var at := part.global_transform * part.get_aabb().get_center()
+		var light := BakedLight.around(world, at + part.global_basis.z * 0.15)
+		var color: Color = light[0]
+		var bright := color.get_luminance()
+		if bright < Props.DIMMEST:
+			color = color * (Props.DIMMEST / bright) if bright > 0.0 else Color.WHITE * Props.DIMMEST
+		part.layers |= MovingLights.LAYER
+		part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		part.set_instance_shader_parameter("around", Vector3(color.r, color.g, color.b))
+		part.set_instance_shader_parameter("around_way", light[1])
 
 
 ## Nothing holds the wood together without the glass.

@@ -20,6 +20,8 @@ var _windows := 0
 
 
 func build() -> Node:
+	if not FileAccess.file_exists(ProjectSettings.globalize_path(PLAN)):
+		return _rebuild_floors("res://scenes/break_in.tscn")
 	_make_materials()
 	_make_root("BreakIn", "res://scripts/break_in.gd")
 	root.all_baked = BAKED

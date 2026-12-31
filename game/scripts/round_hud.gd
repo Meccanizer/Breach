@@ -60,6 +60,7 @@ func watch(what: Match) -> void:
 	visible = game.is_on()
 	if not game.is_on():
 		return
+	Settings.bindings_changed.connect(queue_redraw)
 	game.phase_began.connect(_on_phase)
 	game.someone_died.connect(_on_death)
 	game.was_hurt.connect(func(id: int, lost: float, _zone: int, _at: Vector3, _way: Vector3) -> void:
@@ -97,7 +98,8 @@ func _process(delta: float) -> void:
 			MatchRules.FIGHT: "Attackers are coming" if game.my_team() == 1 else "Kill every defender before time runs out", MatchRules.OVER: "Next round"}[game.phase]
 	_phase_for += delta
 	what_now.modulate.a = 1.0 if game.phase == MatchRules.WAITING else clampf(CLOSE - _phase_for, 0.0, 1.0)
-	var now := [game.alive(0), game.alive(1), game.vitals.health, game.vitals.helmet, game.vitals.vest, game.vitals.vest_kind, clock.text == "", size]
+	var now := [game.alive(0), game.alive(1), game.vitals.health, game.vitals.helmet, game.vitals.vest, game.vitals.vest_kind, clock.text == "", size,
+			game.medkit_equipped, game.medkit_pending, game.healing_left]
 	if now != _shown:
 		_shown = now
 		queue_redraw()
@@ -116,6 +118,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if game == null or not game.is_on():
 		return
+	if game.medkit_equipped:
+		_draw_treatment()
 	var middle := size.x / 2
 	if clock.text:
 		HudLook.plate(self, Rect2(middle - TOP.x / 2, 14, TOP.x, TOP.y), Vector2(-14, 14))
@@ -145,6 +149,26 @@ func _draw() -> void:
 	HudLook.armor(self, Rect2(worn + Vector2(52, 0), Vector2(38, 38)), false, game.vitals.vest / Vitals.full(game.vitals.vest_kind) if game.vitals.vest > 0 else 0.0)
 
 
+func _draw_treatment() -> void:
+	var at := Vector2(size.x / 2 - 238, size.y - 158)
+	var active := game.healing_left > 0
+	var title := "Full health" if game.vitals.health >= 100 else "%s to treat" % Settings.label_for("Click")
+	if active:
+		title = "Treating   %.1f s" % game.healing_left
+	elif game.medkit_pending:
+		title = "Waiting for host…"
+	HudLook.plate(self, Rect2(at, Vector2(476, 72 if active else 48)), Vector2.ZERO, 0.90)
+	HudLook.bar(self, Rect2(at, Vector2(6, 72 if active else 48)), HudLook.RED)
+	HudLook.write(self, at + Vector2(20, 32), title, 23)
+	var action := "Cancel" if active or game.medkit_pending else "Put away"
+	HudLook.write(self, at + Vector2(456, 31), "%s  %s" % [Settings.label_for("H"), action], 18, HudLook.BRASS, HORIZONTAL_ALIGNMENT_RIGHT)
+	if active:
+		var bar := Rect2(at + Vector2(20, 47), Vector2(436, 11))
+		draw_rect(bar, Color(HudLook.PAPER, 0.22))
+		bar.size.x *= clampf(1.0 - game.healing_left / (Match.HEAL.x / Match.HEAL.y), 0.0, 1.0)
+		draw_rect(bar, HudLook.BRASS)
+
+
 func _on_phase(now: int) -> void:
 	_phase_for = 0.0
 	var attacks := game.my_team() == 0
@@ -157,7 +181,8 @@ func _on_phase(now: int) -> void:
 				say("Defend the house", "You have no weapon yet. Search drawers, wardrobes and boxes.", 9.0)
 		MatchRules.LOOTING:
 			if attacks:
-				say("Scout the house", "Choose an entry point. The barriers drop in %d seconds." % ceili(game.time_left))
+				var text := "Plant charges now. Detonate when the barriers drop." if game.has_item("strip") or game.has_item("charge") else "Choose an entry point. The barriers drop in %d seconds." % ceili(game.time_left)
+				say("Scout the house", text)
 			else:
 				say("Find a weapon", "The attackers come in %d seconds." % ceili(game.time_left))
 		MatchRules.FIGHT:
@@ -188,7 +213,7 @@ func _on_death(id: int, by: int) -> void:
 		tell("%s died" % game.name_of(id))
 	else:
 		tell("%s killed %s" % [game.name_of(by), game.name_of(id)])
-	if id == game.session.me():
+	if id == game.session.me() and game.phase != MatchRules.OVER:
 		say("You are down", "Click to watch the others of your team")
 
 

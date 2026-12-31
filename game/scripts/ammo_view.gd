@@ -25,7 +25,7 @@ static func make() -> AmmoView:
 
 
 func _process(_delta: float) -> void:
-	visible = rifle.is_armed()
+	visible = rifle.is_armed() and not rifle.stowed
 	var now := [rifle.stats, rifle.ammo, rifle.spares(rifle.stats).duplicate(), snappedf(rifle.reload_share(), 0.01), game.pack.room() if game else 0, game.pack.count_magazines() if game else 0]
 	if now != _shown:
 		_shown = now

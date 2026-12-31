@@ -21,6 +21,9 @@ if os.name != "nt":
     ARGUMENTS.setdefault("use_static_cpp", "no")
 env = SConscript("extension/godot-cpp/SConstruct", {"api_version": "4.8"})
 ext = env.Clone()
+if ext["platform"] == "windows" and ext.get("use_mingw") and ext.get("use_llvm"):
+    # LLVM-MinGW otherwise drops the static initializers for godot-cpp's instance bindings.
+    ext.Append(LINKFLAGS=["-Wl,--no-gc-sections"])
 ext.Append(CPPPATH=["core/include", "extension/src"])
 variant = "build/ext/" + ext["target"]
 ext.VariantDir(variant + "/core", "core/src", duplicate=0)

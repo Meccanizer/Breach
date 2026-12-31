@@ -23,6 +23,8 @@ var cells: Array[Dictionary] = [] ## what is drawn: {rect, kind, item, rounds}; 
 var _texts: Array[Array] = [] ## headings: [baseline, text, sign]
 var _under := -1 ## the cell under the mouse
 var _tall := 0.0
+var scoreboard := preload("res://scripts/scoreboard.gd").new()
+var _scale := 1.0
 
 
 static func make() -> Inventory:
@@ -53,6 +55,9 @@ func _process(_delta: float) -> void:
 func _lay_out() -> void:
 	cells.clear()
 	_texts.clear()
+	_scale = minf(1.0, minf(size.x / 1120.0, size.y / 1080.0)) if size.x > 0 and size.y > 0 else 1.0
+	if game.is_dead():
+		return
 	var pack := game.pack
 	var left := AT.x + EDGE
 	var inner := WIDE - EDGE * 2
@@ -100,11 +105,18 @@ func rect_of(item: String, rounds := -1) -> Rect2:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouse:
-		_under = cells.find_custom(func(cell: Dictionary) -> bool: return cell.item != "" and cell.rect.has_point(event.position))
+		_under = cells.find_custom(func(cell: Dictionary) -> bool: return cell.item != "" and cell.rect.has_point(event.position / _scale))
 	if not (event is InputEventMouseButton and event.pressed):
 		return
 	accept_event()
-	if not Rect2(AT, Vector2(WIDE, _tall)).has_point(event.position):
+	var point: Vector2 = event.position / _scale
+	var in_pack := not game.is_dead() and Rect2(AT, Vector2(WIDE, _tall)).has_point(point)
+	if Settings.action_for(event) == KEY_TAB and not (in_pack and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]):
+		close()
+		return
+	if game.is_on() and scoreboard.rect.has_point(point):
+		return
+	if not in_pack:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			close()
 	elif _under >= 0:
@@ -118,13 +130,18 @@ func _gui_input(event: InputEvent) -> void:
 # --- how it looks ---
 
 func _draw() -> void:
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * _scale)
+	if game.is_on():
+		scoreboard.draw(self, game, size / _scale)
+	if game.is_dead():
+		return
 	HudLook.plate(self, Rect2(AT, Vector2(WIDE, _tall)), Vector2.ZERO, 0.8)
 	HudLook.plate(self, Rect2(AT, Vector2(WIDE, 46)), Vector2.ZERO, 0.5)
 	HudLook.bar(self, Rect2(AT, Vector2(8, 46)), HudLook.RED)
 	HudLook.bar(self, Rect2(AT + Vector2(WIDE - 120, 0), Vector2(14, 46)), HudLook.RED, 16)
 	HudLook.bar(self, Rect2(AT + Vector2(WIDE - 98, 0), Vector2(5, 46)), HudLook.RED, 16)
 	HudLook.write(self, AT + Vector2(22, 33), "Inventory", 28)
-	HudLook.write(self, AT + Vector2(WIDE - 16, 30), "Tab", 18, Color(HudLook.PAPER, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+	HudLook.write(self, AT + Vector2(WIDE - 16, 30), Settings.label_for("Tab"), 18, Color(HudLook.PAPER, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
 	for text in _texts:
 		HudLook.write(self, text[0], text[1], 18, Color(HudLook.PAPER, 0.9))
 		HudLook.write(self, Vector2(AT.x + WIDE - EDGE, text[0].y), text[2], 13, Color(HudLook.BRASS, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
@@ -153,6 +170,8 @@ func _draw_cell(cell: Dictionary, lit: bool) -> void:
 				HudLook.write(self, Vector2(middle, rect.end.y - 7), Gear.title_of(gun).get_slice(" ", 0), 14, Color(HudLook.PAPER, 0.7), HORIZONTAL_ALIGNMENT_CENTER)
 		"item":
 			if item:
+				if item == "medkit" and game.medkit_equipped:
+					draw_rect(Rect2(rect.position, Vector2(5, rect.size.y)), HudLook.RED)
 				HudLook.write(self, rect.position + Vector2(14, 27), Gear.title_of(item), 20)
 				HudLook.write(self, rect.position + Vector2(14, 48), "x%d" % game.pack.items[item], 18, HudLook.BRASS)
 				_key(Vector2(rect.end.x - 34, rect.position.y + 18), KEYS.get(item, ""))
@@ -167,7 +186,7 @@ func _draw_gun(rect: Rect2, gun: String, rounds: int) -> void:
 		HudLook.write(self, rect.position + Vector2(16, 40), "No gun", 20, Color(HudLook.PAPER, 0.35))
 		return
 	var stats := Gear.stats_of(gun)
-	if rifle.is_armed() and rifle.stats == stats:
+	if rifle.is_armed() and rifle.stats == stats and not game.medkit_equipped:
 		draw_rect(Rect2(rect.position, Vector2(5, rect.size.y)), HudLook.RED)
 	_key(rect.position + Vector2(16, 20), str(rifle.guns.find(stats) + 1))
 	HudLook.write(self, rect.position + Vector2(56, 41), Gear.title_of(gun), 24)

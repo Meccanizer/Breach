@@ -55,6 +55,7 @@ public:
     // Pieces that were never there, as between the bars of a window frame. Only before anything breaks.
     void leave_out(const Rect &gap);
     void hang(bool right_hinge) { hinge_ = right_hinge ? cols_ - 1 : 0; } // a door: only its hinges hold it
+    void lay_flat() { slab_ = true; } // a single floor and ceiling share this grid
     bool torn(int c, int r) const { return inside(c, r) && !pieces_[index(c, r)] && (never_.empty() || !never_[index(c, r)]); }
     bool solid(int c, int r) const { return inside(c, r) && pieces_[index(c, r)]; }
 
@@ -73,7 +74,8 @@ public:
     std::vector<Cell> blast_beside(Vec2 middle, Blast kind, uint32_t seed);
     // Half the size of the opening a blast makes; {0, 0} if none.
     Vec2 blast_half(Blast kind) const;
-    static Vec2 blast_middle(Vec2 center, Vec2 half, Area within);
+    Vec2 blast_middle(Vec2 center, Vec2 half, Area within) const;
+    float blast_rim() const { return slab_ ? tuning::RAGGED * tuning::SLAB_SCALE : tuning::RAGGED; }
 
     const std::vector<Dent> &dents() const { return dents_; }
     const std::vector<Scorch> &scorches() const { return scorches_; }
@@ -102,6 +104,7 @@ private:
     float thickness_;
     int solid_count_;
     int left_out_ = 0;
+    bool slab_ = false;
     int hinge_ = -1; // the column a door hangs by
     std::vector<uint8_t> never_; // left out; empty when nothing is
     std::vector<uint8_t> pieces_;

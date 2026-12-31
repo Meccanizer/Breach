@@ -5,6 +5,7 @@ class_name Gear
 const MOST_GUNS := 2
 const MOST_KINDS := 2 ## of items, any number of each
 
+const HANDS := ["", "strip", "charge", "detonator"]
 const GUNS: Array[String] = ["pistol", "smg", "rifle", "sniper", "shotgun"]
 const ITEMS := {
 	"pistol": {"title": "Pistol", "stats": "res://data/pistol.tres", "magazine": 15},
@@ -287,6 +288,20 @@ class Pack:
 			for i in items[item]:
 				all.append([item, -1])
 		return all
+
+
+	## Visual types only. One bit per item, plus three bits per magazine count.
+	## A change in rounds within a magazine never needs to cross the wire.
+	func appearance() -> int:
+		var bits := 0
+		var names := ITEMS.keys()
+		for i in names.size():
+			var item: String = names[i]
+			if item in guns or items.get(item, 0) > 0 or item == "helmet" and helmet or vest and ITEMS[item].get("vest") == vest:
+				bits |= 1 << i
+		for i in GUNS.size():
+			bits |= mini(7, magazines.get(GUNS[i], []).size()) << (ITEMS.size() + i * 3)
+		return bits
 
 
 	## Plain values, for sending.

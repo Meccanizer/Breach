@@ -127,11 +127,11 @@ void GameWorld::show_doors() {
     }
 }
 
-int GameWorld::fire(int gun, const Vector3 &pos, const Vector3 &dir, float stray, int64_t seed, int64_t owner) {
+int GameWorld::fire(int gun, const Vector3 &pos, const Vector3 &dir, float stray, int64_t seed, int64_t owner, int rewind) {
     ERR_FAIL_INDEX_V(gun, core::GUN_COUNT, 0);
     core::BulletDef def = core::GUNS[gun];
     def.speed *= speed_scale;
-    return int(world.fire(def, to_core(pos), to_core(dir), stray, uint32_t(seed), uint32_t(owner), gun));
+    return int(world.fire(def, to_core(pos), to_core(dir), stray, uint32_t(seed), uint32_t(owner), gun, rewind));
 }
 
 void GameWorld::set_body(int64_t id, const PackedFloat32Array &parts) {
@@ -164,7 +164,8 @@ void GameWorld::apply_changes(const PackedByteArray &bytes) {
         if (walls.empty()) continue;
         BreakablePanel *panel = panel_for(change.panel);
         if (change.type == core::Change::Blasted && panel) {
-            show_blast(panel, walls, panel->get_global_transform().xform(Vector3(change.at.x, change.at.y, 0)), change.heavy);
+            const float z = change.from_back ? -panel->get_thickness() : 0;
+            show_blast(panel, walls, panel->get_global_transform().xform(Vector3(change.at.x, change.at.y, z)), change.heavy);
             continue;
         }
         (world.panel(change.panel).any_removed() ? changed : scratched).insert(change.panel);
@@ -184,7 +185,8 @@ void GameWorld::blast(BreakablePanel *panel, const Vector3 &world_pos, bool heav
     const Vector3 local = panel->get_global_transform().affine_inverse().xform(world_pos);
     const core::Blast kind = heavy ? core::Blast::Heavy : core::Blast::Strip;
     const uint32_t seed = found->second * 7919u + ++blasts;
-    show_blast(panel, world.blast(found->second, {float(local.x), float(local.y)}, kind, seed), world_pos, heavy);
+    const bool from_back = local.z < -panel->get_thickness() * 0.5f;
+    show_blast(panel, world.blast(found->second, {float(local.x), float(local.y)}, kind, seed, from_back), world_pos, heavy);
 }
 
 void GameWorld::show_blast(BreakablePanel *panel, const std::vector<uint32_t> &walls, const Vector3 &world_pos, bool heavy) {
@@ -211,10 +213,10 @@ bool GameWorld::hurt_door(BreakablePanel *door, float share, const Vector3 &pos,
     return id && world.hurt_door(id, share, to_core(pos), to_core(way.normalized()));
 }
 
-Dictionary GameWorld::blow(const Vector3 &eye, const Vector3 &way, bool butt, int owner) {
+Dictionary GameWorld::blow(const Vector3 &eye, const Vector3 &way, bool butt, int owner, bool hit_people) {
     Dictionary found;
     ERR_FAIL_COND_V(way.is_zero_approx(), found);
-    const auto landed = world.blow(to_core(eye), to_core(way), core::BLOWS[butt], uint32_t(owner));
+    const auto landed = world.blow(to_core(eye), to_core(way), core::BLOWS[butt], uint32_t(owner), hit_people);
     if (!landed.landed) return found;
     found["at"] = to_godot(landed.pos);
     found["body"] = int64_t(landed.body);
@@ -315,7 +317,7 @@ void GameWorld::announce(const core::Event &e) {
             if (e.ended) emit_signal("bullet_ended", int(e.bullet), pos);
             break;
         case core::Event::BodyHit:
-            emit_signal("body_hit", int64_t(e.body), int(e.zone), e.gun, e.damage, pos, to_godot(e.way), int64_t(e.owner), e.far);
+            emit_signal("body_hit", int64_t(e.body), int(e.zone), e.gun, e.damage, pos, to_godot(e.way), int64_t(e.owner), e.far, int64_t(e.shot));
             if (e.ended) emit_signal("bullet_ended", int(e.bullet), pos);
             break;
         case core::Event::Expired: emit_signal("bullet_ended", int(e.bullet), pos); break;
@@ -411,7 +413,7 @@ PackedVector3Array GameWorld::bullet_velocities() const {
 }
 
 void GameWorld::_bind_methods() {
-    ClassDB::bind_method(D_METHOD("fire", "gun", "pos", "dir", "stray", "seed", "owner"), &GameWorld::fire, DEFVAL(0.0f), DEFVAL(0), DEFVAL(0));
+    ClassDB::bind_method(D_METHOD("fire", "gun", "pos", "dir", "stray", "seed", "owner", "rewind_ticks"), &GameWorld::fire, DEFVAL(0.0f), DEFVAL(0), DEFVAL(0), DEFVAL(0));
     ClassDB::bind_method(D_METHOD("set_body", "id", "parts"), &GameWorld::set_body);
     ClassDB::bind_method(D_METHOD("remove_body", "id"), &GameWorld::remove_body);
     ClassDB::bind_method(D_METHOD("lead"), &GameWorld::lead);
@@ -430,7 +432,7 @@ void GameWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("retire", "panel"), &GameWorld::retire);
     ClassDB::bind_method(D_METHOD("hurt_door", "door", "share", "pos", "way"), &GameWorld::hurt_door);
     ClassDB::bind_method(D_METHOD("fling_door", "door"), &GameWorld::fling_door);
-    ClassDB::bind_method(D_METHOD("blow", "eye", "way", "butt", "owner"), &GameWorld::blow);
+    ClassDB::bind_method(D_METHOD("blow", "eye", "way", "butt", "owner", "hit_people"), &GameWorld::blow, DEFVAL(true));
     ClassDB::bind_method(D_METHOD("strike", "panel", "pos", "way", "energy"), &GameWorld::strike);
     ClassDB::bind_method(D_METHOD("use_door", "door", "user"), &GameWorld::use_door);
     ClassDB::bind_method(D_METHOD("bar_doors", "doors", "boards", "locked", "lock"), &GameWorld::bar_doors);
@@ -471,7 +473,7 @@ void GameWorld::_bind_methods() {
     ADD_SIGNAL(MethodInfo("bullet_fired", id, pos, PropertyInfo(Variant::VECTOR3, "direction")));
     ADD_SIGNAL(MethodInfo("panel_hit", panel, pos, normal, PropertyInfo(Variant::INT, "hit"))); // 1 mark, 2 opened, 3 shattered
     ADD_SIGNAL(MethodInfo("panel_opened", panel));
-    ADD_SIGNAL(MethodInfo("body_hit", PropertyInfo(Variant::INT, "body"), PropertyInfo(Variant::INT, "zone"), PropertyInfo(Variant::INT, "gun"), PropertyInfo(Variant::FLOAT, "damage"), pos, PropertyInfo(Variant::VECTOR3, "way"), PropertyInfo(Variant::INT, "owner"), PropertyInfo(Variant::FLOAT, "far")));
+    ADD_SIGNAL(MethodInfo("body_hit", PropertyInfo(Variant::INT, "body"), PropertyInfo(Variant::INT, "zone"), PropertyInfo(Variant::INT, "gun"), PropertyInfo(Variant::FLOAT, "damage"), pos, PropertyInfo(Variant::VECTOR3, "way"), PropertyInfo(Variant::INT, "owner"), PropertyInfo(Variant::FLOAT, "far"), PropertyInfo(Variant::INT, "shot")));
     ADD_SIGNAL(MethodInfo("pieces_broken", panel, PropertyInfo(Variant::PACKED_VECTOR3_ARRAY, "places"), PropertyInfo(Variant::BOOL, "blast")));
     ADD_SIGNAL(MethodInfo("exploded", panel, pos, normal, PropertyInfo(Variant::BOOL, "heavy")));
     ADD_SIGNAL(MethodInfo("door_used", panel, PropertyInfo(Variant::BOOL, "opens")));

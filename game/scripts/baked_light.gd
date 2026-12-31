@@ -15,7 +15,11 @@ var _probes := {} ## by cell: [place, light, way] of each probe in it
 
 
 func _ready() -> void:
-	if not Engine.is_editor_hint():
+	if Engine.is_editor_hint():
+		return
+	if get_parent().has_method("start_lighting"):
+		get_parent().start_lighting()
+	else:
 		use(light_data)
 
 

@@ -13,10 +13,10 @@ class GameWorld : public godot::Node3D {
     GDCLASS(GameWorld, godot::Node3D)
 
 public:
-    // gun: 0 pistol, 1 SMG, 2 rifle, 3 machine gun, 4 sniper
+    // gun: 0 pistol, 1 SMG, 2 rifle, 3 machine gun, 4 sniper, 5 shotgun
     // stray: meters off course after 10 m, at most. The same seed flies the same way on every computer.
     // owner: number of the person who fires; their own bullets never strike them.
-    int fire(int gun, const godot::Vector3 &pos, const godot::Vector3 &dir, float stray, int64_t seed, int64_t owner);
+    int fire(int gun, const godot::Vector3 &pos, const godot::Vector3 &dir, float stray, int64_t seed, int64_t owner, int rewind);
     // People. parts: eight numbers each: from, to, radius, zone (0 head, 1 chest, 2 belly, 3 arm, 4 leg).
     void set_body(int64_t id, const godot::PackedFloat32Array &parts);
     void remove_body(int64_t id);
@@ -50,7 +50,7 @@ public:
     // Something thrown lands on a wall, with this energy in joules. True if it broke something.
     bool hurt_door(BreakablePanel *door, float share, const godot::Vector3 &pos, const godot::Vector3 &way);
     void fling_door(BreakablePanel *door);
-    godot::Dictionary blow(const godot::Vector3 &eye, const godot::Vector3 &way, bool butt, int owner);
+    godot::Dictionary blow(const godot::Vector3 &eye, const godot::Vector3 &way, bool butt, int owner, bool hit_people);
     bool strike(BreakablePanel *panel, const godot::Vector3 &pos, const godot::Vector3 &way, float energy);
     void adopt(BreakablePanel *panel); // one that was put up during the game; it has to be in the tree already
     void draw_up(BreakablePanel *blind, float share); // 0 hangs down, 1 all the way up

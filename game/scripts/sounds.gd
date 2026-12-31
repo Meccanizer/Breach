@@ -7,6 +7,8 @@ extends Node3D
 
 const DIR := "res://art/sounds/"
 const VOICES := 30 ## for sounds with a place
+const STEP_VOICES := 4 ## within VOICES, reserved for nearby remote footfalls
+const PAN := 1.55 ## Godot multiplies this by the project stereo panning strength
 const LOOPS := 6 ## for those that go on, two of them for furniture that slides
 const FLAT := 8 ## for one's own and the round's
 const MOST := VOICES + LOOPS + FLAT + 3 ## and two of ambience and the heart
@@ -257,6 +259,13 @@ func _load_all() -> void:
 			kind.wide = 3.0 if name.begins_with("break_") else 1.0
 		elif name == "debris" or name == "die":
 			kind.most = 2
+		# Far samples have a much larger audible range. Match their reference
+		# distance to the direct sound so crossing the blend never resets gain.
+		if name.begins_with("far_"):
+			var suffix := name.trim_prefix("far_")
+			kind.near = ABOUT[("blast_" if suffix in ["charge", "strip"] else "shot_") + suffix][2]
+		if name.begins_with("shot_") or name.begins_with("tail_"):
+			kind.loud -= 3.0 # leave room for nearby movement during a burst
 		if name.begins_with("shot_"):
 			kind.bends = 0.015
 		_kinds[name] = kind
@@ -268,16 +277,21 @@ func _load_all() -> void:
 		_shots.append([_kinds["shot_" + gun], _kinds["tail_in_" + gun], _kinds["tail_out_" + gun], _kinds["far_" + gun]])
 
 
+static func configure_voice(player: AudioStreamPlayer3D) -> void:
+	player.panning_strength = PAN
+	player.attenuation_filter_db = 0.0 # walls and distance are worked out here instead
+	player.attenuation_filter_cutoff_hz = DULL_FROM
+	player.emission_angle_enabled = true # face away from the listener to apply the directional filter
+	player.emission_angle_degrees = 0.1
+	player.area_mask = 0
+
+
 func _make_players() -> void:
 	for i in VOICES + LOOPS:
 		var voice := Voice.new()
 		voice.player = AudioStreamPlayer3D.new()
 		voice.player.top_level = true
-		voice.player.attenuation_filter_db = 0.0 # goes by loudness; walls and distance are worked out here instead
-		voice.player.attenuation_filter_cutoff_hz = DULL_FROM
-		voice.player.emission_angle_enabled = true # faces away from the ear, so this part of the filter always counts
-		voice.player.emission_angle_degrees = 0.1
-		voice.player.area_mask = 0
+		configure_voice(voice.player)
 		add_child(voice.player)
 		(_voices if i < VOICES else _loops).append(voice)
 	for i in FLAT:
@@ -356,13 +370,16 @@ func loop(name: String, node: Node3D) -> AudioStreamPlayer3D:
 
 
 ## One foot comes down. surface: from SURFACES, or "" to look what is there. how: walk, run or crouch (quiet walk too).
-func footstep(place: Vector3, surface: String, how: String) -> void:
+func footstep(place: Vector3, surface: String, how: String, own := false) -> void:
 	if surface == "":
 		surface = ground_at(place + Vector3.UP * 0.3)
 	var steps: Dictionary = _steps.get(surface, _steps.concrete)
-	_play(steps.get(how, steps.walk), place, 1.0)
+	# Start above the sole. A ray ending exactly on a floor can hit the floor itself.
+	var source := place + Vector3.UP * 0.12
+	var gain := -3.0 if own else (5.0 if how == "walk" else 3.0)
+	_play(steps.get(how, steps.walk), source, db_to_linear(gain), not own and ear().distance_squared_to(source) <= 100.0)
 	if how == "run" and randf() < 0.45:
-		_play(_kinds.rustle, place + Vector3.UP, randf_range(0.35, 0.7))
+		_play(_kinds.rustle, place + Vector3.UP, randf_range(0.25, 0.45) if own else randf_range(0.35, 0.7))
 
 
 ## A gun goes off: the blast, what the room or the houses around answer, and the case that falls down.
@@ -373,10 +390,9 @@ func shot(gun: int, place: Vector3) -> void:
 	var far := smoothstep(FAR.x, FAR.y, distance)
 	if far < 1.0:
 		_play(kinds[0], place, sqrt(1.0 - far))
+		_play(kinds[1] if is_under_roof(place) else kinds[2], place, sqrt(1.0 - far))
 	if far > 0.0:
 		_play(kinds[3], place, sqrt(far))
-	else:
-		_play(kinds[1] if is_under_roof(place) else kinds[2], place, 1.0)
 	if distance < 10.0 and not gun in BY_HAND: # these throw it out when the bolt is worked
 		case_falls(place, randf_range(0.42, 0.58))
 
@@ -425,13 +441,17 @@ func hush() -> void:
 
 # --- where one is ---
 
-func ear() -> Vector3:
+func _listener() -> Transform3D:
 	var view := get_viewport()
 	var listener := view.get_audio_listener_3d()
 	if listener:
-		return listener.global_position
+		return listener.global_transform
 	var camera := view.get_camera_3d()
-	return camera.global_position if camera else global_position
+	return camera.get_camera_transform() if camera else global_transform
+
+
+func ear() -> Vector3:
+	return _listener().origin
 
 
 ## 0 under the open sky, 1 with walls and a roof all around. By an open window or under a porch it is something in between.
@@ -566,7 +586,7 @@ func _next_wave(kind: Kind) -> AudioStream:
 	return kind.waves[kind.last]
 
 
-func _play(kind: Kind, place: Vector3, loud: float) -> void:
+func _play(kind: Kind, place: Vector3, loud: float, near_step := false) -> void:
 	if kind == null or loud <= 0:
 		return
 	var from := ear()
@@ -582,7 +602,8 @@ func _play(kind: Kind, place: Vector3, loud: float) -> void:
 	var best: Voice = null
 	var same := 0
 	var quietest_same: Voice = null
-	for voice in _voices:
+	for i in range(0 if near_step else STEP_VOICES, VOICES):
+		var voice := _voices[i]
 		if not voice.player.playing:
 			voice.level = -INF
 		else:
@@ -629,15 +650,24 @@ func _begin(voice: Voice, kind: Kind, place: Vector3, loud: float) -> void:
 
 ## Walls, glass and the way through the air.
 func _muffle(voice: Voice) -> void:
-	var player := voice.player
-	var from := ear()
+	spatialize(voice.player, voice.kind.loud + voice.wanted, voice.kind.bus != &"Ambience")
+
+
+## Prop effects have their own loop pool, but share the same listener and sound paths.
+func spatialize(player: AudioStreamPlayer3D, gain_db: float, walls := true) -> void:
+	var listener := _listener()
+	var from := listener.origin
 	var way := from - player.global_position
 	var closed := 0.0
-	if voice.kind.bus != &"Ambience":
+	if walls:
 		closed = 1.0 - pow(openness(from, player.global_position), 0.45)
-	player.volume_db = voice.kind.loud + voice.wanted - THICK * closed
+	# Stereo alone mirrors front and back. Soften highs behind the head
+	# and below a floor, in addition to real obstruction on the sound path.
+	var rear := maxf(0.0, -listener.basis.z.dot(way.normalized()))
+	var below := smoothstep(1.9, 4.0, way.y)
+	player.volume_db = gain_db - THICK * closed - 1.5 * rear
 	player.max_db = clampf(player.volume_db, -24.0, 6.0) # closer than kind.near it gets no louder
-	player.emission_angle_filter_attenuation_db = -minf(DULL * closed + AIR * way.length(), 60.0)
+	player.emission_angle_filter_attenuation_db = -minf(DULL * closed + AIR * way.length() + 5.0 * rear + 3.0 * below, 60.0)
 	if way.length_squared() > 0.0001:
 		player.global_basis = Basis.looking_at(-way, Vector3.UP if absf(way.normalized().y) < 0.99 else Vector3.RIGHT) # its back to the ear
 
@@ -748,7 +778,7 @@ func _physics_process(delta: float) -> void:
 		_watch_slides()
 	if _tick % 8 == 0:
 		for voice in _voices: # one walks through a door while it plays
-			if voice.player.playing and voice.kind.seconds > 1.0:
+			if voice.player.playing and voice.kind.seconds > 0.4:
 				_muffle(voice)
 		for voice in _loops:
 			if voice.player.playing:
@@ -945,7 +975,7 @@ func _on_door_stopped(door: BreakablePanel, open: bool) -> void:
 	_play(_kinds.door_stop if open else _kinds.door_close, _handle_of(door), 1.0)
 
 
-func _on_body_hit(body: int, zone: int, _gun: int, _damage: float, pos: Vector3, _way: Vector3, _owner: int, _far: float) -> void:
+func _on_body_hit(body: int, zone: int, _gun: int, _damage: float, pos: Vector3, _way: Vector3, _owner: int, _far: float, _shot: int) -> void:
 	if not _listens:
 		return
 	_play(_kinds.hit_helmet if zone == 0 and helmets.get(body, false) else _kinds.hit_body, pos, 1.0)

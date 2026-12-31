@@ -31,13 +31,16 @@ struct Bullet {
     std::array<uint32_t, 8> passing{}; // the panels it is currently inside, already paid for: they may overlap
     uint32_t seed = 0;    // decides how it strays and how the holes it makes tear
     uint32_t owner = 0;   // the person who fired it, whom it never strikes
-    uint32_t struck = 0;  // the person it went through last
+    uint32_t shot = 0; // first bullet id of this trigger pull, independent of spread seed
+    int rewind = 0; // ticks behind current body poses, advanced along with the bullet
+    std::vector<uint32_t> struck; // a penetrating round can pass through overlapping people
 };
 
 struct Event {
     enum Type { Fired, PanelHit, BoxHit, BodyHit, Expired, DoorBurst, LockBroken, BoardBroke };
     Type type = Fired;
     uint32_t bullet = 0;
+    uint32_t shot = 0;
     uint32_t panel = 0;
     Cell cell;
     Hit hit = Hit::None;
@@ -58,7 +61,7 @@ struct Change {
     enum Type : uint8_t { Struck, Blasted, Wrecked, Cleared, Unlocked, Snapped };
     Type type = Struck;
     uint8_t heavy = 0;         // Blasted: a heavy charge
-    uint8_t from_back = 0;     // Struck, Unlocked, Snapped
+    uint8_t from_back = 0;     // Struck, Blasted, Unlocked, Snapped
     uint8_t through_brick = 0;
     uint32_t panel = 0;
     uint32_t seed = 0;
@@ -119,10 +122,10 @@ public:
 
     // Blows a wall open around a point on it, measured from its lower-left corner. An opening near the wall's edge
     // carries on into the walls beside it. Returns every wall that changed, this one first.
-    std::vector<uint32_t> blast(uint32_t panel, Vec2 center, Blast kind, uint32_t seed);
+    std::vector<uint32_t> blast(uint32_t panel, Vec2 center, Blast kind, uint32_t seed, bool from_back = false);
 
     // Something thrown lands on a wall. energy: in joules. True if something of the wall broke.
-    bool strike(uint32_t panel, Vec3 pos, Vec3 way, float energy, float hole_scale = 1.0f);
+    bool strike(uint32_t panel, Vec3 pos, Vec3 way, float energy, bool melee = false);
 
     // A blind that is drawn up is in nobody's way. Its holes stay.
     void draw_up(uint32_t panel, bool up) { panels_[panel - 1].away = up; }
@@ -153,7 +156,7 @@ public:
         Vec3 pos;
         uint32_t body = 0, panel = 0; // both 0: a box
     };
-    Landed blow(Vec3 eye, Vec3 way, const BlowDef &def, uint32_t owner);
+    Landed blow(Vec3 eye, Vec3 way, const BlowDef &def, uint32_t owner, bool hit_people = true);
 
     bool hurt_door(uint32_t panel, float share, Vec3 pos, Vec3 way); // at a shut one. True if it burst open
     void fling_door(uint32_t panel) { if (Door *one = door(panel)) one->flung = true; }
@@ -170,7 +173,7 @@ public:
     // is four times as far off after 20 m. The seed decides which way; without one, the bullet's id does.
     // owner: the person who fires, or 0.
     // A gun with several pellets sends them all; returned is the number of the first.
-    uint32_t fire(const BulletDef &def, Vec3 pos, Vec3 dir, float stray = 0, uint32_t seed = 0, uint32_t owner = 0, int kind = -1);
+    uint32_t fire(const BulletDef &def, Vec3 pos, Vec3 dir, float stray = 0, uint32_t seed = 0, uint32_t owner = 0, int kind = -1, int rewind = 0);
     void step(); // advances one TICK
     const std::vector<Bullet> &bullets() const { return bullets_; }
     std::vector<Event> take_events(); // hands over and clears
@@ -218,11 +221,21 @@ private:
         Vec3 normal;
     };
 
-    struct Body {
-        uint32_t id = 0;
+    struct BodyPose {
         std::vector<BodyPart> parts;
         Vec3 middle;
         float radius = 0; // of a ball around all of it
+    };
+    static constexpr int HISTORY = 12; // 200 ms at 60 Hz
+    struct Body {
+        uint32_t id = 0;
+        BodyPose now;
+        std::array<BodyPose, HISTORY> past;
+        int cursor = 0, count = 0;
+
+        const BodyPose &pose(int ticks) const {
+            return ticks > 0 && ticks <= count ? past[(cursor + HISTORY - ticks) % HISTORY] : now;
+        }
     };
     const BodyPart *first_body(const Bullet &b, Vec3 delta, float &t, uint32_t &body) const; // nearer than t
     void strike_beside(uint32_t panel, Vec3 pos, Vec3 way, float energy);
@@ -235,7 +248,7 @@ private:
     void check_board(uint32_t board, Vec3 pos, Vec3 way); // is it still in one piece?
     void release(uint32_t door, Vec3 way); // the lock and the boards all go
     void shoot_locks(Vec3 from, Vec3 to);
-    uint32_t send(const BulletDef &def, Vec3 pos, Vec3 dir, float stray, uint32_t seed, uint32_t owner, int kind);
+    uint32_t send(const BulletDef &def, Vec3 pos, Vec3 dir, float stray, uint32_t seed, uint32_t owner, int kind, uint32_t shot, int rewind);
     void note(const Change &change) {
         if (leads_) changes_.push_back(change);
     }

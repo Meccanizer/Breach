@@ -207,6 +207,11 @@ bool PanelGrid::give_way() {
 }
 
 Vec2 PanelGrid::blast_half(Blast kind) const {
+    if (slab_) {
+        const Vec2 wall = kind == Blast::Heavy ? tuning::DOORWAY : tuning::CRAWL_HOLE;
+        const float radius = std::sqrt(wall.x * wall.y) * 0.5f * tuning::SLAB_SCALE;
+        return {radius, radius};
+    }
     switch (opening_for(material_, kind)) {
         case Opening::Doorway: return tuning::DOORWAY * 0.5f;
         case Opening::CrawlHole: return tuning::CRAWL_HOLE * 0.5f;
@@ -214,7 +219,8 @@ Vec2 PanelGrid::blast_half(Blast kind) const {
     }
 }
 
-Vec2 PanelGrid::blast_middle(Vec2 center, Vec2 half, Area within) {
+Vec2 PanelGrid::blast_middle(Vec2 center, Vec2 half, Area within) const {
+    if (slab_) return center; // no sill to snap to, clip against the structural rim
     auto fit = [](float at, float half_size, float low, float high) { return high - low <= 2 * half_size ? (low + high) * 0.5f : std::clamp(at, low + half_size, high - half_size); };
     Vec2 middle{fit(center.x, half.x, within.low.x, within.high.x), fit(center.y, half.y, within.low.y, within.high.y)};
     if (middle.y - half.y <= within.low.y + tuning::FLOOR_SNAP) middle.y = within.low.y + half.y;
@@ -222,6 +228,7 @@ Vec2 PanelGrid::blast_middle(Vec2 center, Vec2 half, Area within) {
 }
 
 std::vector<Cell> PanelGrid::blast(Vec2 center, Blast kind, uint32_t seed, Area within) {
+    if (slab_) return break_open(center, blast_half(kind), seed);
     const Opening opening = opening_for(material_, kind);
     if (opening == Opening::Everything) return remove_all();
     if (within.high.x <= within.low.x) within = {{0, 0}, {cols_ * piece(), rows_ * piece()}};
@@ -253,14 +260,14 @@ void PanelGrid::blacken(Vec2 middle, Vec2 half) {
 
 std::vector<Cell> PanelGrid::break_open(Vec2 middle, Vec2 half, uint32_t seed) {
     blacken(middle, half);
-    const bool on_floor = middle.y - half.y <= 0.01f;
+    const bool on_floor = !slab_ && middle.y - half.y <= 0.01f;
     // A rounded box whose rim wanders in and out.
     const size_t before = removed_.size();
     const float p = piece();
     for (int r = 0; r < rows_; r++) {
         for (int c = 0; c < cols_; c++) {
             const float x = (c + 0.5f) * p, y = (r + 0.5f) * p;
-            const float out = tuning::RAGGED * (0.65f * wander(seed, (x - middle.x) * 4, (y - middle.y) * 4) + 0.35f * chance(seed + 1, c, r));
+            const float out = blast_rim() * (0.65f * wander(seed, (x - middle.x) * 4, (y - middle.y) * 4) + 0.35f * chance(seed + 1, c, r));
             const float dx = std::max(0.0f, std::abs(x - middle.x) - out) / half.x;
             float dy = std::max(0.0f, std::abs(y - middle.y) - out) / half.y;
             if (on_floor && y < middle.y) dy *= 0.5f; // as wide at the bottom as in the middle

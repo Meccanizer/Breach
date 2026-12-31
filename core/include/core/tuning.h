@@ -12,6 +12,9 @@ inline constexpr Vec2 DOORWAY{1.0f, 2.1f}; // the least a blast opens; the ragge
 inline constexpr Vec2 CRAWL_HOLE{1.0f, 1.0f};
 inline constexpr float FLOOR_SNAP = 0.5f; // an opening this close to the bottom reaches it
 inline constexpr float RAGGED = 0.26f;    // meters: how far the rim wanders out beyond that
+// Slabs have no door axis. Use a square of the same area as the corresponding
+// brick opening, then scale its radius and ragged edge together.
+inline constexpr float SLAB_SCALE = 0.65f;
 inline constexpr float SCORCH = 0.55f;    // meters around an opening that turn black
 
 inline constexpr int BRICK_TOUGHNESS = 240; // hits wear a block down by the gun's wall_wear, and the ones beside it by half
@@ -85,12 +88,12 @@ struct BulletDef {
 };
 
 inline constexpr float BULLET_SPEED = 456; // at the muzzle, the same for every gun
-inline constexpr BulletDef PISTOL{BULLET_SPEED, 34, 10, 0.036f, 12, 30, 7, 0.035f, false};
-inline constexpr BulletDef SMG{BULLET_SPEED, 25, 10, 0.036f, 8, 22, 8, 0.035f, false};
+inline constexpr BulletDef PISTOL{BULLET_SPEED, 37, 10, 0.036f, 12, 30, 7, 0.035f, false};
+inline constexpr BulletDef SMG{BULLET_SPEED, 31, 10, 0.036f, 8, 18, 8, 0.035f, false};
 inline constexpr BulletDef RIFLE{BULLET_SPEED, 40, 9, 0.022f, 20, 45, 20, 0.07f, false};
 inline constexpr BulletDef MACHINE_GUN{BULLET_SPEED, 34, 9, 0.022f, 20, 45, 26, 0.08f, false};
 inline constexpr BulletDef SNIPER{BULLET_SPEED, 125, 6, 0.010f, 60, 100, 120, 0.12f, true};
-inline constexpr BulletDef SHOTGUN{BULLET_SPEED, 20, 10, 0.048f, 5, 14, 14, 0.05f, false, 8, 0.42f, 0.2f};
+inline constexpr BulletDef SHOTGUN{BULLET_SPEED, 24.8f, 10, 0.048f, 5, 14, 14, 0.05f, false, 8, 0.40f, 0.2f};
 inline constexpr BulletDef GUNS[] = {PISTOL, SMG, RIFLE, MACHINE_GUN, SNIPER, SHOTGUN};
 inline constexpr int GUN_COUNT = 6;
 
@@ -106,6 +109,6 @@ inline constexpr BlowDef BUTT{35, 190, 0.34f, GUN_COUNT + 1};
 inline constexpr BlowDef BLOWS[] = {FIST, BUTT};
 inline constexpr int KIND_COUNT = GUN_COUNT + 2; // of everything that hurts, blasts aside
 inline constexpr float BLOW_REACH = 2.0f;        // meters from the eye
-inline constexpr float BLOW_HOLE_SCALE = 2.0f;   // wall and window hole radius
+inline constexpr float BLOW_HOLE_SCALE = 2.0f;   // wall and frame hole radius
 
 } // namespace core

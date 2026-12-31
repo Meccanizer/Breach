@@ -12,6 +12,8 @@ func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var lan := "--lan" in args
 	session.only_here = not lan
+	if not lan:
+		session.first_port = 37000 + int(args[1].hash() % 9000)
 	var host := args[0] == "host"
 	change_scene_to_file("res://scenes/menu.tscn")
 	await scene_changed
@@ -52,6 +54,7 @@ func run() -> void:
 		while session.match_node.phase < MatchRules.COUNTDOWN:
 			await process_frame
 		session.score[0] = 1
+		session.stats[1].kills = 1
 		button.pressed.emit()
 	else:
 		session.to_lobby()
@@ -60,6 +63,7 @@ func run() -> void:
 		await process_frame
 	assert(session.is_online() and session.players.size() == 2)
 	assert(session.score == [0, 0] and current_scene.lobby.visible)
+	assert(session.stats.is_empty())
 	assert(session.code == original)
 	print("Lobby restored, both connected, score cleared")
 	if host:
@@ -68,6 +72,12 @@ func run() -> void:
 	while not session.match_node or session.match_node.phase < MatchRules.COUNTDOWN:
 		await process_frame
 	assert(session.round.serial > serial and session.round.teams == teams)
+	assert(session.stats.size() == 2 and session.stats[1] == session.NO_SCORE)
 	print("Restarted with same teams")
 	await create_timer(0.5 if host else 0.1).timeout
+	session.changes_scene = false
+	session.leave()
+	current_scene.queue_free()
+	# Allow the mixer to release the countdown and ambient sounds.
+	await create_timer(0.15).timeout
 	quit()

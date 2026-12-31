@@ -79,6 +79,70 @@ TEST_CASE("nobody moves in the countdown, both teams during preparation, everybo
     }
 }
 
+TEST_CASE("preparation allows planting and defender melee while live combat stays locked") {
+    Match m = started();
+    const auto locked = [&](int id) {
+        CHECK_FALSE(m.may_move(id));
+        CHECK_FALSE(m.may_fight(id));
+        CHECK_FALSE(m.may_shoot(id));
+        CHECK_FALSE(m.may_melee(id));
+        CHECK_FALSE(m.may_plant(id));
+        CHECK_FALSE(m.may_detonate(id));
+        CHECK_FALSE(m.can_be_hurt(id));
+    };
+    locked(A);
+    locked(D);
+    m.step(COUNTDOWN);
+    REQUIRE(m.phase() == Phase::Looting);
+    locked(999);
+    for (int id : {A, D}) {
+        CHECK(m.may_plant(id));
+        CHECK(m.may_melee(id) == (id == D));
+        CHECK_FALSE(m.may_shoot(id));
+        CHECK_FALSE(m.may_detonate(id));
+        CHECK_FALSE(m.can_be_hurt(id));
+    }
+    m.step(LOOTING);
+    REQUIRE(m.phase() == Phase::Fight);
+    for (int id : {A, D}) {
+        CHECK(m.may_shoot(id));
+        CHECK(m.may_melee(id));
+        CHECK(m.may_plant(id));
+        CHECK(m.may_detonate(id));
+        m.died(id);
+        locked(id);
+    }
+}
+
+TEST_CASE("survivors can shoot after time expires without changing the result or delaying reset") {
+    Match m = started();
+    m.step(COUNTDOWN);
+    m.step(LOOTING);
+    m.died(A2);
+    m.step(FIGHT);
+    REQUIRE(m.phase() == Phase::Over);
+    CHECK_FALSE(m.may_shoot(A2));
+    CHECK_FALSE(m.can_be_hurt(A2));
+    for (int id : {D, D2, A}) {
+        CHECK(m.may_move(id));
+        CHECK(m.may_shoot(id));
+        CHECK(m.can_be_hurt(id));
+        CHECK_FALSE(m.may_fight(id));
+        CHECK_FALSE(m.may_melee(id));
+        CHECK_FALSE(m.may_plant(id));
+        CHECK_FALSE(m.may_detonate(id));
+        m.died(id);
+        m.step(1);
+        CHECK_FALSE(m.may_shoot(id));
+        CHECK_FALSE(m.can_be_hurt(id));
+        CHECK(m.winner() == Team::Defenders);
+        CHECK(m.how() == Win::Time);
+    }
+    CHECK(m.time_left() == AFTERWARDS - 3);
+    m.step(AFTERWARDS - 3);
+    CHECK(m.is_finished());
+}
+
 TEST_CASE("killing a whole team wins") {
     for (bool defenders : {true, false}) {
         Match m = started();

@@ -55,12 +55,12 @@ func _ready() -> void:
 			_reload_at(_hands(id), gun, seconds, false))
 	game.someone_struck.connect(func(id: int, butt: bool, hit: Dictionary) -> void:
 		if id != game.session.me():
-			sounds.at("swing", _hands(id))
+			_at_hands("swing", id)
 		if hit:
 			_blow(hit.at, hit.wall, hit.body, butt))
 	game.someone_took.connect(func(id: int, item: String) -> void:
 		var what: String = "take_gun" if Gear.is_gun(item) else "take_ammo" if Gear.gun_of(item) else TOOK.get(item, "take_item")
-		sounds.at(what, _hands(id)))
+		_at_hands(what, id))
 	player.vaulted.connect(func(ledge: Dictionary) -> void: _climb(ledge.spot))
 	game.someone_climbs.connect(func(id: int, at: Vector3) -> void:
 		if id != game.session.me():
@@ -82,14 +82,25 @@ func _climb(at: Vector3) -> void:
 func _hands(id: int) -> Vector3:
 	if id == game.session.me():
 		return player.global_position + Vector3.UP * 1.2
-	return game.bodies[id].global_position + Vector3.UP * 1.2 if game.bodies.has(id) else Vector3.ZERO
+	return game.bodies[id].global_position + Vector3.UP * 1.2
 
 
-func _physics_process(delta: float) -> void:
-	if game.is_on():
+func _at_hands(what: String, id: int) -> void:
+	if id == game.session.me() or game.bodies.has(id):
+		sounds.at(what, _hands(id))
+
+
+# Avatar interpolation runs on render frames. Sampling it in fixed ticks
+# made a single slow frame look like a sprint followed by several stops.
+func _process(delta: float) -> void:
+	if game.is_on() and delta > 0.0:
 		for id: int in game.bodies:
 			if id != game.session.me() and not game.is_dead(id):
 				_hear_walking(id, delta)
+
+
+func _physics_process(_delta: float) -> void:
+	if game.is_on():
 		_count_down()
 		sounds.heartbeat(clampf(1.0 - game.vitals.health / WEAK, 0.0, 1.0) if not game.is_dead() else 0.0)
 		if game.is_dead():
@@ -118,7 +129,7 @@ func _hear_myself() -> void:
 		if _was_lying: # cloth over the floor, no feet
 			sounds.at("rustle", feet, 0.5)
 		else:
-			sounds.footstep(feet, "", _how(Vector2(player.velocity.x, player.velocity.z).length(), _was_low))
+			sounds.footstep(feet, "", _how(Vector2(player.velocity.x, player.velocity.z).length(), _was_low), true)
 	_step = step
 
 
@@ -129,6 +140,9 @@ static func _how(speed: float, low: bool) -> String:
 ## Others are only seen moving; their steps follow from how far they get.
 func _hear_walking(id: int, delta: float) -> void:
 	var body: Node3D = game.bodies[id]
+	if not body.is_visible_in_tree():
+		_walked.erase(id)
+		return
 	var at := body.global_position
 	if not _walked.has(id):
 		_walked[id] = [at, 0.0]
@@ -137,15 +151,21 @@ func _hear_walking(id: int, delta: float) -> void:
 	var way := Vector2(at.x - before.x, at.z - before.z).length()
 	_walked[id][0] = at
 	var speed := way / delta
-	if speed < 0.4 or speed > 12.0 or absf(at.y - before.y) / delta > 3.0: # standing, moved by the network, or in the air
-		return
+	var low := speed < Player.CROUCH + 0.2
+	if body is Avatar:
+		if body.is_in_air():
+			return
+		speed = Vector2(body.velocity.x, body.velocity.z).length()
+		low = body.is_crouched()
+	if speed < 0.4 or way > 12.0 * delta or absf(at.y - before.y) > 0.6:
+		return # ignore corrections and teleports
 	var step: float = _walked[id][1]
 	_walked[id][1] = step + way / Player.step_length(speed)
 	if floori(_walked[id][1]) != floori(step):
 		if body.has_method("is_lying") and body.is_lying():
 			sounds.at("rustle", at, 0.5)
 		else:
-			sounds.footstep(at, "", _how(speed, speed < Player.CROUCH + 0.2))
+			sounds.footstep(at, "", _how(speed, low))
 
 
 func _hear_my_gun() -> void:
@@ -219,6 +239,6 @@ func _on_phase(now: int) -> void:
 
 
 func _on_death(id: int, _by: int) -> void:
-	sounds.at("die", _hands(id))
+	_at_hands("die", id)
 	if id != game.session.me() and game.teams.get(id) == game.my_team():
 		sounds.here("round_mate_down")

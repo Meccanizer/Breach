@@ -1,6 +1,6 @@
 class_name ChargeHands
 extends Node3D
-## A charge as the item in hand. Left click sticks one to the wall ahead; from then on its detonator is there too, and
+## The first-person view of a medkit or charge. Left click sticks a charge to a breakable surface; from then on its detonator is there too, and
 ## right click sets off all charges of this kind. The small and the heavy one are two items. The gun is put away meanwhile.
 
 signal placed(item: String)
@@ -26,6 +26,9 @@ var item := "" ## "strip", "charge" or "" while the gun is out
 var wall_ahead: Callable ## () -> {collider, position, normal}, or nothing in reach
 
 var _charge := Node3D.new()
+var _kit: MeshInstance3D
+var _kit_up := 0.0
+var _kit_work := 0.0
 var _detonator := MeshInstance3D.new()
 var _switch := MeshInstance3D.new()
 var _up := 0.0 ## 0 to 1: the charge
@@ -37,6 +40,10 @@ var _models := {} ## by item
 
 
 func _ready() -> void:
+	_kit = make_medkit()
+	ChargeModel.dress(_kit)
+	_kit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_kit)
 	add_child(_charge)
 	add_child(_detonator)
 	_detonator.name = "Detonator"
@@ -62,17 +69,35 @@ func _ready() -> void:
 	hide()
 
 
+static func make_medkit() -> MeshInstance3D:
+	var kit := MeshInstance3D.new()
+	kit.name = "Medkit"
+	var model := Loot._model("medkit")
+	kit.mesh = model.mesh
+	kit.material_override = model.look
+	kit.hide()
+	return kit
+
+
 func is_out() -> bool:
 	return item != ""
 
 
-## One is in the hand and can go onto a wall.
+## One is in the hand and can go onto a breakable surface.
 func has_charge() -> bool:
-	return is_out() and _placing < 0.0 and game.pack.items.get(item, 0) > 0
+	return is_out() and _placing < 0.0 and game.has_item(item) and (not game.is_on() or game.may_plant())
 
 
 func has_detonator() -> bool:
 	return is_out() and game.charges(true, item) > 0
+
+
+func can_detonate() -> bool:
+	return has_detonator() and (not game.is_on() or game.may_detonate())
+
+
+func available(what: String) -> bool:
+	return what in Match.CHARGES and (game.has_item(what) or game.charges(true, what) > 0)
 
 
 ## Takes this one in hand, or puts it away when it is there already. False when there is none.
@@ -80,7 +105,7 @@ func hold(what: String) -> bool:
 	if what == item:
 		drop()
 		return true
-	if game.pack.items.get(what, 0) <= 0 and game.charges(true, what) <= 0:
+	if not available(what) or game.is_on() and not game.may_plant():
 		return false
 	item = what
 	_up = 0.0
@@ -105,18 +130,25 @@ func place() -> void:
 	if wall_ahead.call():
 		_placing = 0.0
 	else:
-		told.emit("Go up to a wall or a door")
+		told.emit("Aim at a breakable wall, door, floor or ceiling")
 
 
 ## Right click.
 func detonate() -> void:
-	if has_detonator() and _pressing < 0.0 and _placing < 0.0:
+	if can_detonate() and _pressing < 0.0 and _placing < 0.0:
 		_pressing = 0.0
 
 
 func _physics_process(delta: float) -> void:
-	rifle.stowed = is_out()
-	visible = is_out()
+	_kit.visible = game != null and game.medkit_equipped
+	if not _kit.visible:
+		_kit_up = 0.0
+	_charge.visible = is_out()
+	_detonator.visible = _detonator.visible and is_out()
+	rifle.stowed = is_out() or _kit.visible
+	if rifle.torch:
+		rifle.torch.visible = not rifle.stowed
+	visible = rifle.stowed
 	_since_placed += delta
 	if not is_out():
 		return
@@ -136,7 +168,7 @@ func _physics_process(delta: float) -> void:
 	if _pressing >= 0.0:
 		var before := _pressing
 		_pressing += delta
-		if before < PRESS.x and _pressing >= PRESS.x:
+		if before < PRESS.x and _pressing >= PRESS.x and can_detonate():
 			_since_placed = INF
 			detonated.emit(item)
 			game.set_off(item)
@@ -153,6 +185,16 @@ func _is_waiting() -> bool:
 # --- how it looks ---
 
 func _process(delta: float) -> void:
+	if _kit.visible:
+		_kit_up = move_toward(_kit_up, 1.0, delta / 0.18)
+		transform = rifle.hands_sway()
+		_kit_work = _kit_work + delta if game.healing_left > 0.0 else 0.0
+		var working := sin(_kit_work * TAU)
+		_kit.rotation = Vector3(1.12 + 0.12 * working, -0.28, -0.1)
+		_kit.position = Vector3(0.095, -0.175 + 0.012 * working, -0.53) + AWAY * (1.0 - smoothstep(0.0, 1.0, _kit_up))
+		if Engine.get_process_frames() % 6 == 0 or _kit_up < 1.0:
+			ChargeModel.light_like(_kit, rifle.world, rifle.camera.global_position)
+		return
 	if not visible or not is_out():
 		return
 	var left: bool = game.pack.items.get(item, 0) > 0
