@@ -14,6 +14,14 @@ if errorlevel 1 (
 )
 
 :play
+rem A pull can change lightmap atlases and their UV assignments at the same time.
+echo Refreshing game assets...
+"%GODOT_EXE%" --headless --editor --path "%~dp0game" --import
+if errorlevel 1 (
+    echo Asset import failed. Check the Godot output above.
+    pause
+    exit /b 1
+)
 "%GODOT_EXE%" --path "%~dp0game" -- %*
 if errorlevel 1 (
     echo Game exited with an error.
