@@ -5,7 +5,6 @@ extends Node3D
 
 const FLESH := 6 ## for Debris and Particles, after the wall materials
 const MOST := 128 ## stains, the oldest goes first
-const BEHIND := 2.6 ## meters blood flies on to a wall
 const PIXEL := 0.017 ## meters
 const POOL := 1.1 ## meters across when it has grown
 const POOL_TIME := 14.0
@@ -47,6 +46,7 @@ func _ready() -> void:
 	_stains.custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
 	add_child(_stains)
 	WarmUp.prepare(card, look, true, false, true)
+	particles.blood_landed.connect(_on_blood_landed)
 	if world:
 		world.pieces_broken.connect(_on_pieces_broken)
 
@@ -58,22 +58,20 @@ func stains() -> int:
 # --- what happens to somebody ---
 
 ## A bullet or a blast struck this one. lost: health it cost. armored: a helmet or vest took part of it.
-func hit(one: Avatar, zone: int, lost: float, at: Vector3, way: Vector3, armored: bool) -> void:
-	if one == null or not one.is_visible_in_tree():
-		_splash_behind(at, way, lost)
-		return
-	one.flinch(way, zone, lost)
+func hit(one: Avatar, zone: int, lost: float, at: Vector3, way: Vector3, armored: bool, gun: int, fatal: bool) -> void:
 	if armored:
 		particles.sparks(at, -way)
-	if lost < 1.0:
-		return
-	particles.blood(at, way, lost)
-	one.body.wound(at, clampf(0.035 + lost * 0.0009, 0.04, 0.10))
-	_splash_behind(at, way, lost)
+	if not fatal:
+		particles.blood(at, way, lost, gun < 0)
+	if one and one.is_visible_in_tree():
+		one.flinch(way, zone, lost)
+		if lost >= 1.0:
+			one.body.wound(at, clampf(0.035 + lost * 0.0009, 0.04, 0.10))
 
 
 ## This one has just died and begins to fall. gun: below 0 for a blast; force: the damage it did.
 func fell(one: Avatar, gun: int, zone: int, at: Vector3, way: Vector3, force: float) -> void:
+	particles.blood(at, way, force, gun < 0)
 	if one == null:
 		return
 	_pools.append({"one": one, "wait": 1.0, "stain": -1, "grown": 0.0})
@@ -97,12 +95,8 @@ func fell(one: Avatar, gun: int, zone: int, at: Vector3, way: Vector3, force: fl
 	if burst:
 		_chunks(at, way, 10)
 		debris.burst(at, way, Kit.DRYWALL, 5, 4.0, 0.016) # bone
-		particles.blood(at, way, 220)
-		_splash_behind(at, way, 200)
 	elif cuts.size() > 3:
 		_chunks(one.global_position + Vector3.UP, way, 16)
-		for i in 5:
-			_splash_behind(at, (way + Vector3(randf_range(-1, 1), randf_range(-0.8, 0.5), randf_range(-1, 1))).normalized(), 150)
 
 
 ## Where a body comes apart. at_wound: the joint nearest to where it was struck.
@@ -131,16 +125,8 @@ func _chunks(at: Vector3, way: Vector3, amount: int) -> void:
 
 # --- stains ---
 
-func _splash_behind(at: Vector3, way: Vector3, lost: float) -> void:
-	if lost < 1.0:
-		return
-	var on := _ray(at, at + (way + Vector3.DOWN * 0.12) * BEHIND)
-	if on:
-		stain(on, clampf(0.28 + lost * 0.004, 0.3, 0.8) * randf_range(0.8, 1.2))
-	var below := at + way * randf_range(0.2, 0.7) + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2))
-	var floor_there := _ray(below, below + Vector3.DOWN * 2.6)
-	if floor_there:
-		stain(floor_there, randf_range(0.25, 0.45))
+func _on_blood_landed(on: Dictionary, wide: float) -> void:
+	stain(on, wide)
 
 
 ## on: what a ray found there. Returns its number, or -1 where it can't stay: on things that move, and past an edge.

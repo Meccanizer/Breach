@@ -4,10 +4,12 @@ extends Node
 ## The host decides all of that. The others ask it (`_ask`) and are told what happened (`_say`); the host's own player goes
 ## the same way. Each computer decides only where its own player is. Without a round it does nothing: free play.
 
+const BlastEffects := preload("res://scripts/blast_effects.gd")
+
 signal phase_began(now: int)
 signal someone_died(id: int, by: int)
 signal was_hurt(id: int, lost: float, zone: int, at: Vector3, way: Vector3)
-signal body_struck(body: Node3D, zone: int, lost: float, at: Vector3, way: Vector3, armored: bool) ## for Gore
+signal body_struck(body: Node3D, zone: int, lost: float, at: Vector3, way: Vector3, armored: bool, gun: int, fatal: bool) ## for Gore
 signal body_fell(body: Node3D, gun: int, zone: int, at: Vector3, way: Vector3, force: float)
 signal someone_shot(id: int, gun: int, from: Vector3)
 signal someone_struck(id: int, butt: bool, hit: Dictionary) ## hit: at, wall, body as GameWorld.blow says; empty when it met nothing
@@ -815,7 +817,7 @@ func hurt(id: int, zone: int, gun: int, damage: float, at: Vector3, way: Vector3
 	if _rules.phase() == MatchRules.FIGHT:
 		session.record_damage(id, by, lost, _vitals[id].is_dead(), _rules.phase())
 	_tell_health(id)
-	_say(&"hit", [id, lost, zone, at, way, armored])
+	_say(&"hit", [id, lost, zone, at, way, armored, gun, damage, _vitals[id].is_dead()])
 	if _vitals[id].is_dead():
 		_healing.erase(id)
 		_rules.died(id)
@@ -837,8 +839,7 @@ func _on_exploded(_panel: BreakablePanel, at: Vector3, normal: Vector3, heavy: b
 			continue
 		var chest: Vector3 = _place_of(id) + Vector3.UP * (_states[id][9] * 0.65 if _states.has(id) else 1.2)
 		var far := chest.distance_to(at)
-		var from := at + normal * 0.3 * (1.0 if (chest - at).dot(normal) > 0 else -1.0)
-		if far < blast.y and world.is_clear(from, chest):
+		if far < blast.y and BlastEffects.exposed(world, at, normal, chest):
 			hurt(id, 1, -1, blast.x * (1.0 - far / blast.y), chest, (chest - at).normalized(), _blames if _blames else id)
 
 
@@ -1056,8 +1057,10 @@ func _on_health(about: Array) -> void:
 
 
 func _on_hit(about: Array) -> void:
+	if about[0] == _me and about[6] < 0 and not about[8]:
+		player.blast_push(BlastEffects.velocity(about[4], about[7]))
 	was_hurt.emit(about[0], about[1], about[2], about[3], about[4])
-	body_struck.emit(bodies.get(about[0]), about[2], about[1], about[3], about[4], about[5])
+	body_struck.emit(bodies.get(about[0]), about[2], about[1], about[3], about[4], about[5], about[6], about[8])
 
 
 func _on_death(about: Array) -> void:
@@ -1070,8 +1073,8 @@ func _on_death(about: Array) -> void:
 	if bodies.has(id):
 		if id == _me:
 			_unseen.show()
-		bodies[id].die(about[3], about[2], about[4], about[5])
-		body_fell.emit(bodies[id], about[4], about[2], about[5], about[3], about[6])
+		bodies[id].die(about[3], about[2], about[4], about[5], about[6])
+	body_fell.emit(bodies.get(id), about[4], about[2], about[5], about[3], about[6])
 	if id == _me:
 		_clear_medkit()
 		pack = Gear.Pack.new()

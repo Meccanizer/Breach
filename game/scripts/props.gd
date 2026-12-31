@@ -3,6 +3,8 @@ extends Node3D
 ## Everything that stands around: it is pushed, shot to pieces, thrown about by blasts, opened and used.
 ## Works for every body in the group "prop" that Furniture made. See docs/props.md.
 
+const BlastEffects := preload("res://scripts/blast_effects.gd")
+
 signal part_broken(thing: Node3D, part: String, at: Vector3)
 signal fell_apart(thing: Node3D, at: Vector3)
 signal used(thing: Node3D, part: String, on: bool)
@@ -235,7 +237,7 @@ func _on_box_hit(at: Vector3, normal: Vector3, box: int, amount: float, way: Vec
 	damage(state.thing, part, amount, at, way)
 
 
-func _on_exploded(_panel: BreakablePanel, at: Vector3, _normal: Vector3, heavy: bool) -> void:
+func _on_exploded(_panel: BreakablePanel, at: Vector3, normal: Vector3, heavy: bool) -> void:
 	var strength := 1.0 if heavy else 0.65
 	for thing: RigidBody3D in _states.keys():
 		if thing.global_position.distance_to(at) > BLAST_REACH + 1.5 or not _states.has(thing):
@@ -243,7 +245,7 @@ func _on_exploded(_panel: BreakablePanel, at: Vector3, _normal: Vector3, heavy: 
 		var state: State = _states[thing]
 		var middle := _middle(state)
 		var near := (1.0 - middle.distance_to(at) / BLAST_REACH) * strength
-		if near > 0 and world.is_clear(at + (middle - at).normalized() * 0.4, middle):
+		if near > 0 and BlastEffects.exposed(world, at, normal, middle):
 			var speed := (middle - at).normalized() * near + Vector3.UP * near * 0.45
 			_push(state, speed * BLAST_SPEED * minf(thing.mass, 40.0), middle + Vector3(randf(), randf(), randf()) * 0.15)
 		for part: String in state.parts.keys():
@@ -251,7 +253,7 @@ func _on_exploded(_panel: BreakablePanel, at: Vector3, _normal: Vector3, heavy: 
 				continue
 			var from := _middle(state, part)
 			var hurt := (1.0 - from.distance_to(at) / BLAST_REACH) * strength
-			if hurt > 0:
+			if hurt > 0 and BlastEffects.exposed(world, at, normal, from):
 				damage(thing, part, BLAST_DAMAGE * hurt * hurt, from, (from - at).normalized())
 
 

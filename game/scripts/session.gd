@@ -13,7 +13,7 @@ signal round_begins(round: Dictionary)
 const PORT := 24565
 const PORTS := 10 ## tries this many from there on
 const MOST := 32
-const PROTOCOL := "r2/" ## phase packets and detonation requests now carry a Fight token
+const PROTOCOL := "r3/" ## blast replication and hit packets changed
 const TRY_TIME := 3.0 ## seconds for each address
 const PATIENCE := 600.0 ## seconds a guest waits for the host to type in the answer
 const CALL_TIME := 90.0 ## seconds the host calls out to a guest
