@@ -7,8 +7,8 @@ extends Node3D
 
 const DIR := "res://art/sounds/"
 const VOICES := 30 ## for sounds with a place
-const STEP_VOICES := 4 ## within VOICES, reserved for nearby remote footfalls
-const PAN := 1.55 ## Godot multiplies this by the project stereo panning strength
+const STEP_VOICES := 6 ## within VOICES, reserved for nearby remote footfalls
+const PAN := 1.9 ## Godot multiplies this by the project stereo panning strength
 const LOOPS := 6 ## for those that go on, two of them for furniture that slides
 const FLAT := 8 ## for one's own and the round's
 const MOST := VOICES + LOOPS + FLAT + 3 ## and two of ambience and the heart
@@ -56,7 +56,7 @@ const IN_ORDER: Array[String] = ["hammer", "round_tick"] ## from the first to th
 const PAUSE := 1600 ## milliseconds
 const LOUDER := {"shot": 8.0, "blas": 10.0, "far_": 5.0, "brea": 4.0} ## files that are made louder than the others, by how they begin
 
-const LIFT := 3.0 ## decibels for everything with a place but shots and explosions, so steps stand out from the wind
+const LIFT := 5.0 ## decibels for everything with a place but shots and explosions, so steps stand out from the wind
 
 const SURFACES: Array[String] = ["wood", "concrete", "tile", "lino", "carpet", "grass", "metal"]
 const HOW: Array[String] = ["walk", "run", "crouch"]
@@ -74,11 +74,11 @@ const LOOKS := {"floor_boards": "wood", "parquet": "wood", "wood": "wood", "door
 
 const HEAVY := 25.0 ## kilograms: falls like a cupboard and not like a chair
 const SLIDES := 8.0 ## and what makes a noise when it is pushed
-const THICK := 10.5 ## decibels that walls take away when nothing gets past them
-const DULL := 18.0 ## and that much of the high tones
-const DULL_FROM := 750.0 ## hertz
-const PANE := 0.4 ## of the sound comes through window glass
-const AIR := 0.16 ## decibels of the high tones lost per meter
+const THICK := 6.5 ## decibels that walls take away when nothing gets past them
+const DULL := 11.0 ## and that much of the high tones
+const DULL_FROM := 1200.0 ## hertz
+const PANE := 0.65 ## of the sound comes through window glass
+const AIR := 0.08 ## decibels of the high tones lost per meter
 const AROUND := [0.45, -0.45, 1.5, -1.5] ## meters beside the straight line, halfway, where sound may get past
 const FAR := Vector2(24, 42) ## meters over which a near shot turns into a distant one
 const NEAR_MISS := 2.4 ## meters from the head to a bullet one hears going by
@@ -129,7 +129,7 @@ class Later:
 @export var windows: Windows
 
 var me := 0 ## my number as a body, so being hit sounds like being me
-var helmets := {} ## numbers of the bodies that wear one: helmets[number] = true
+var round_reports_hits := false
 var follow_ear := true ## the ambience goes by where the ear is; otherwise as ambience() is told
 var quiet_ambience := false
 var inside := 0.0 ## where the ambience is now, from outside to inside
@@ -268,6 +268,12 @@ func _load_all() -> void:
 			kind.loud -= 3.0 # leave room for nearby movement during a burst
 		if name.begins_with("shot_"):
 			kind.bends = 0.015
+		if kind.bus == &"Effects":
+			kind.near *= 1.15
+			kind.far *= 1.30
+		if name.begins_with("step_"):
+			kind.near *= 1.20
+			kind.far *= 1.20
 		_kinds[name] = kind
 	for surface in SURFACES:
 		_steps[surface] = {}
@@ -376,8 +382,8 @@ func footstep(place: Vector3, surface: String, how: String, own := false) -> voi
 	var steps: Dictionary = _steps.get(surface, _steps.concrete)
 	# Start above the sole. A ray ending exactly on a floor can hit the floor itself.
 	var source := place + Vector3.UP * 0.12
-	var gain := -3.0 if own else (5.0 if how == "walk" else 3.0)
-	_play(steps.get(how, steps.walk), source, db_to_linear(gain), not own and ear().distance_squared_to(source) <= 100.0)
+	var gain := -5.0 if own else (8.0 if how == "walk" else 6.0)
+	_play(steps.get(how, steps.walk), source, db_to_linear(gain), not own and ear().distance_squared_to(source) <= 196.0)
 	if how == "run" and randf() < 0.45:
 		_play(_kinds.rustle, place + Vector3.UP, randf_range(0.25, 0.45) if own else randf_range(0.35, 0.7))
 
@@ -660,14 +666,14 @@ func spatialize(player: AudioStreamPlayer3D, gain_db: float, walls := true) -> v
 	var way := from - player.global_position
 	var closed := 0.0
 	if walls:
-		closed = 1.0 - pow(openness(from, player.global_position), 0.45)
+		closed = 1.0 - pow(openness(from, player.global_position), 0.60)
 	# Stereo alone mirrors front and back. Soften highs behind the head
 	# and below a floor, in addition to real obstruction on the sound path.
 	var rear := maxf(0.0, -listener.basis.z.dot(way.normalized()))
 	var below := smoothstep(1.9, 4.0, way.y)
 	player.volume_db = gain_db - THICK * closed - 1.5 * rear
 	player.max_db = clampf(player.volume_db, -24.0, 6.0) # closer than kind.near it gets no louder
-	player.emission_angle_filter_attenuation_db = -minf(DULL * closed + AIR * way.length() + 5.0 * rear + 3.0 * below, 60.0)
+	player.emission_angle_filter_attenuation_db = -minf(DULL * closed + AIR * way.length() + 5.0 * rear + 3.0 * below, 36.0)
 	if way.length_squared() > 0.0001:
 		player.global_basis = Basis.looking_at(-way, Vector3.UP if absf(way.normalized().y) < 0.99 else Vector3.RIGHT) # its back to the ear
 
@@ -976,9 +982,14 @@ func _on_door_stopped(door: BreakablePanel, open: bool) -> void:
 
 
 func _on_body_hit(body: int, zone: int, _gun: int, _damage: float, pos: Vector3, _way: Vector3, _owner: int, _far: float, _shot: int) -> void:
+	if not round_reports_hits:
+		body_hit(body, zone, pos, false)
+
+
+func body_hit(body: int, zone: int, pos: Vector3, armored: bool) -> void:
 	if not _listens:
 		return
-	_play(_kinds.hit_helmet if zone == 0 and helmets.get(body, false) else _kinds.hit_body, pos, 1.0)
+	_play(_kinds.hit_helmet if zone == 0 and armored else _kinds.hit_body, pos, 1.0)
 	var now := Time.get_ticks_msec()
 	if now - _hurt_since.get(body, -10000) < 450:
 		return

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 // What a television shows, drawn right in front of its screen: a test card, or snow. Opens from a bright line when it goes on.
 
 uniform sampler2D card : source_color, filter_nearest_mipmap, repeat_disable;

@@ -38,8 +38,14 @@ func run() -> void:
 	check(panes.size() == 4, "Glass roofs and doors are not windows")
 	var overlay: MeshInstance3D = windows.get_node("PreparationStripes")
 	check(not overlay.visible, "Windows start uncovered")
+	windows.show_preparation(MatchRules.WAITING)
+	check(overlay.visible, "Covered while waiting for the round")
 	windows.show_preparation(MatchRules.COUNTDOWN)
 	check(overlay.visible, "Covered from countdown")
+	check(not panes[0].pane.visible, "Preparation hides the tinted glass")
+	windows.show_preparation(MatchRules.FIGHT)
+	check(not overlay.visible and panes[0].pane.visible, "Fight restores normal glass")
+	windows.show_preparation(MatchRules.COUNTDOWN)
 	for one in panes:
 		check(windows.nail_up(one, 0), "Can add a wooden board")
 	await physics_frame
