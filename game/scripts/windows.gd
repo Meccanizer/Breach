@@ -71,7 +71,7 @@ func _ready() -> void:
 		var game := get_node_or_null("../Match") as Match
 		if game:
 			game.phase_began.connect(show_preparation)
-			show_preparation(game.phase)
+			_sync_phase.call_deferred(game)
 	world.pieces_broken.connect(_on_pieces_broken)
 	world.exploded.connect(_on_exploded)
 	if _all and with_blinds:
@@ -101,7 +101,6 @@ func _cover_windows() -> void:
 	var look := ShaderMaterial.new()
 	look.shader = load("res://shaders/barrier.gdshader")
 	look.set_shader_parameter("fade_with_distance", false)
-	look.render_priority = 1 # over the tinted glass from either side
 	_stripes = MeshInstance3D.new()
 	_stripes.name = "PreparationStripes"
 	_stripes.mesh = tool.commit()
@@ -113,9 +112,17 @@ func _cover_windows() -> void:
 	WarmUp.prepare(_stripes.mesh, look)
 
 
+func _sync_phase(game: Match) -> void:
+	if game.is_on():
+		show_preparation(game.phase)
+
+
 func show_preparation(phase: int) -> void:
 	if _stripes:
-		_stripes.visible = phase in [MatchRules.COUNTDOWN, MatchRules.LOOTING]
+		var preparing := phase in [MatchRules.WAITING, MatchRules.COUNTDOWN, MatchRules.LOOTING]
+		_stripes.visible = preparing
+		for one in _all:
+			one.pane.visible = not preparing and not one.gone
 
 
 func _add(pane: BreakablePanel, frames: Array[Node], linings: Array[Node]) -> void:

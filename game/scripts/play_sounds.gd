@@ -66,10 +66,10 @@ func _ready() -> void:
 		if id != game.session.me():
 			_climb(at))
 	game.someone_died.connect(_on_death)
-	game.was_hurt.connect(func(id: int, _lost: float, _zone: int, at: Vector3, _way: Vector3) -> void:
-		if not game.is_host(): # there Sounds hears it from the world
-			sounds.at("hit_body", at)
-			sounds.at("hurt", at))
+	sounds.round_reports_hits = true
+	game.body_struck.connect(func(body: Node3D, zone: int, _lost: float, at: Vector3, _way: Vector3, armored: bool) -> void:
+		if body:
+			sounds.body_hit(body.number, zone, at, armored))
 	game.heals.connect(func(_seconds: float) -> void: sounds.at("medkit", _hands(game.session.me())))
 
 

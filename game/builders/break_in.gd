@@ -375,6 +375,8 @@ func _mark_starts() -> void:
 	var area: Array = plan.spawn.area
 	_mark_start("Yard", _in_world(Vector2(area[0] + area[2], area[1] + area[3]) / 2), deg_to_rad(plan.spawn.look - 90)) # along the way out, with cover from the windows
 
+	_mark_start("YardRear", _in_world(Vector2(21.0, 27.0)), PI)
+
 
 func _mark_start(name: String, at: Vector3, yaw: float) -> void:
 	var marker := Marker3D.new()

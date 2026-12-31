@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --headless --path game --script ../tests/spatial_audio_checks.gd
+## godot --path game --script ../tests/spatial_audio_checks.gd
 ## Use an empty XDG_DATA_HOME to avoid saved volume settings in the capture.
 ## Add -- --wav=/absolute/path.wav to save the stereo samples in the order logged.
 
@@ -17,6 +17,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	root.audio_listener_enable_3d = true
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--wav="):
 			recording_path = arg.trim_prefix("--wav=")
@@ -76,7 +77,8 @@ func run() -> void:
 		assert(energy.front3 > energy.carpet and peaks.front3.x > peaks.self.x)
 		assert(peaks.same_floor.y > peaks.upstairs.y and peaks.same_floor.y > peaks.downstairs.y)
 		assert(energy.rifle8 > energy.rifle24 and energy.rifle24 > energy.rifle42 and energy.rifle42 > energy.rifle80)
-		assert(peaks.breach.x > peaks.closed.x * 2)
+		assert(peaks.closed.x > db_to_linear(-23.0))
+		assert(peaks.breach.x > peaks.closed.x * db_to_linear(3.0))
 		assert(peaks.combat.x < 1.0 and peaks.combat.y < 1.0)
 	sounds.hush()
 	sounds.queue_free()

@@ -1,3 +1,5 @@
+render_mode cull_disabled;
+
 // Pixel-art lighting: every block of 2 x 2 texture pixels gets one flat light value, in gentle steps.
 // Works the same for baked light, flashlights, gun flashes and their shadows.
 
