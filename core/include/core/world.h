@@ -191,6 +191,9 @@ public:
     // What stops something small that moves from here by delta. Holes let it through.
     Touch touch(Vec3 from, Vec3 delta) const;
     bool lets_light(Vec3 a, Vec3 b) const; // glass and furniture do, walls don't
+    // How freely sound gets from a to b: 1 with nothing between, less through a pane or around an edge, 0 through walls
+    // alone. Furniture doesn't count. Looks along at most 12 lines, however much stands there.
+    float openness(Vec3 a, Vec3 b) const;
     bool can_see(Vec3 a, Vec3 b) const { return lets_light(a, b) && smoke_between(a, b) < tuning::SMOKE_HIDES; }
 
     const Smoke &smoke() const { return smoke_; }
@@ -290,7 +293,8 @@ private:
     bool meets(uint32_t panel, uint32_t other, Area &where) const;
     bool fly(Bullet &b); // one tick; false when the bullet has ended
     bool fly_straight(Bullet &b, float time);
-    Contact first_contact(Vec3 pos, Vec3 delta, const Bullet *by = nullptr, bool through_glass = false) const;
+    enum class Meets { All, Building, Opaque }; // the building is all but furniture; opaque is that without glass
+    Contact first_contact(Vec3 pos, Vec3 delta, const Bullet *by = nullptr, Meets meets = Meets::All) const;
     void check_box(int id, Vec3 pos, Vec3 delta, Contact &best, const Bullet *by) const;
     void hurt_frame(int box, float damage, Vec3 pos, Vec3 way);
     void wreck_frame(uint32_t anchor, Vec3 pos, Vec3 way);

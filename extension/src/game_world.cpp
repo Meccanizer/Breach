@@ -412,6 +412,7 @@ PackedVector3Array GameWorld::smoke_cans() const {
 
 float GameWorld::smoke_between(const Vector3 &a, const Vector3 &b) const { return world.smoke_between(to_core(a), to_core(b)); }
 
+float GameWorld::openness(const Vector3 &a, const Vector3 &b) const { return world.openness(to_core(a), to_core(b)); }
 bool GameWorld::is_clear(const Vector3 &a, const Vector3 &b) const { return world.lets_light(to_core(a), to_core(b)); }
 bool GameWorld::can_see(const Vector3 &a, const Vector3 &b) const { return world.can_see(to_core(a), to_core(b)); }
 
@@ -607,6 +608,7 @@ void GameWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("smoke_cans"), &GameWorld::smoke_cans);
     ClassDB::bind_method(D_METHOD("smoke_count"), &GameWorld::smoke_count);
     ClassDB::bind_method(D_METHOD("smoke_between", "a", "b"), &GameWorld::smoke_between);
+    ClassDB::bind_method(D_METHOD("openness", "a", "b"), &GameWorld::openness);
     ClassDB::bind_method(D_METHOD("is_clear", "a", "b"), &GameWorld::is_clear);
     ClassDB::bind_method(D_METHOD("can_see", "a", "b"), &GameWorld::can_see);
     ClassDB::bind_method(D_METHOD("light_smoke", "around", "places", "colors", "ranges"), &GameWorld::light_smoke);

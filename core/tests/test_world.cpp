@@ -395,6 +395,25 @@ TEST_CASE("furniture doesn't darken what is behind it") {
     CHECK_FALSE(w.lets_light({0, 1, 3}, {0, 1, -3}));
 }
 
+TEST_CASE("sound gets through holes, past edges and a little less through glass, not through walls") {
+    World w;
+    const uint32_t brick = wall(w, Material::Brick, 0);
+    const uint32_t pane = wall(w, Material::Glass, 10);
+    const Vec3 ear{0, 1.3f, -2}, source{0, 1.3f, 2};
+    CHECK(w.openness(ear, source) == 0);
+    CHECK(w.openness({0, 1.3f, 8}, {0, 1.3f, 12}) == doctest::Approx(tuning::SOUND_PANE));
+    w.add_solid({{0, 1.3f, 5}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {2, 2, 1}, 0);
+    CHECK(w.openness({0, 1.3f, 3}, {0, 1.3f, 7}) == 1); // furniture
+    w.wreck(pane);
+    CHECK(w.openness({0, 1.3f, 8}, {0, 1.3f, 12}) == 1);
+    w.wreck(brick);
+    CHECK(w.openness(ear, source) == 1);
+    w.add_box({-3, 0, -0.1f}, {0.1f, 3, 0.1f});
+    CHECK(w.openness(ear, source) == doctest::Approx(tuning::SOUND_BENT));
+    w.add_box({0, 0, -0.1f}, {0.6f, 3, 0.1f});
+    CHECK(w.openness(ear, source) == doctest::Approx(tuning::SOUND_BENT_FAR));
+}
+
 TEST_CASE("a house full of furniture doesn't slow bullets down") {
     World w;
     for (int i = 0; i < 40; i++) wall(w, Material::Brick, 30 + i * 0.5f, float(i % 8) * 4 - 16);

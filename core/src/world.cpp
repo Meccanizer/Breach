@@ -969,7 +969,28 @@ Touch World::touch(Vec3 from, Vec3 delta) const {
     return touch;
 }
 
-bool World::lets_light(Vec3 a, Vec3 b) const { return first_contact(a, b - a, nullptr, true).t > 1; }
+bool World::lets_light(Vec3 a, Vec3 b) const { return first_contact(a, b - a, nullptr, Meets::Opaque).t > 1; }
+
+float World::openness(Vec3 a, Vec3 b) const {
+    const Vec3 delta = b - a;
+    const float length = delta.length();
+    if (length < 0.01f) return 1;
+    const Contact hit = first_contact(a, delta, nullptr, Meets::Building);
+    if (hit.t > 1) return 1;
+    if (hit.panel && panels_[hit.panel - 1].grid.material() == Material::Glass && lets_light(a, b)) return tuning::SOUND_PANE;
+    const Vec3 way = delta * (1 / length);
+    Vec3 side = way.cross({0, 1, 0});
+    side = side.dot(side) > 0.01f ? side.normalized() : Vec3{1, 0, 0};
+    // Bend the path near the wall. A midpoint alone can miss openings close to either endpoint.
+    const Vec3 center = a + delta * hit.t;
+    const float limit = length * 0.4f;
+    auto past = [&](Vec3 off) { return lets_light(a, center + off) && lets_light(center + off, b); };
+    for (float off : {tuning::SOUND_NEAR, tuning::SOUND_WIDE}) {
+        const Vec3 by = side * std::min(off, limit);
+        if (past(by) || past(by * -1)) return off == tuning::SOUND_NEAR ? tuning::SOUND_BENT : tuning::SOUND_BENT_FAR;
+    }
+    return past(side.cross(way) * std::min(tuning::SOUND_OVER, limit)) ? tuning::SOUND_BENT_FAR : 0;
+}
 
 void World::puff(Vec3 pos, Vec3 vel, Cloud kind, float radius, float strength, float life) {
     Puff p;
@@ -1214,11 +1235,11 @@ bool World::fly_straight(Bullet &b, float time) {
     }
 }
 
-World::Contact World::first_contact(Vec3 pos, Vec3 delta, const Bullet *by, bool through_glass) const {
+World::Contact World::first_contact(Vec3 pos, Vec3 delta, const Bullet *by, Meets meets) const {
     if (!sorted_) sort_panels();
     Contact best;
     for (int id : wide_boxes_)
-        if (!(through_glass && boxes_[id].thing)) check_box(id, pos, delta, best, by);
+        if (!(meets != Meets::All && boxes_[id].thing)) check_box(id, pos, delta, best, by);
     if (cubes_.empty()) return best;
 
     // Walk through the cubes of space along the way, nearest first.
@@ -1238,9 +1259,9 @@ World::Contact World::first_contact(Vec3 pos, Vec3 delta, const Bullet *by, bool
     while (true) {
         const size_t here = (size_t(cell[2]) * ny_ + cell[1]) * nx_ + cell[0];
         for (int id : box_cubes_[here])
-            if (!(through_glass && boxes_[id].thing)) check_box(id, pos, delta, best, by);
+            if (!(meets != Meets::All && boxes_[id].thing)) check_box(id, pos, delta, best, by);
         for (uint32_t id : cubes_[here])
-            if (!(by && std::find(by->passing.begin(), by->passing.end(), id) != by->passing.end()) && !(through_glass && panels_[id - 1].grid.material() == Material::Glass)) check_panel(id, pos, delta, best);
+            if (!(by && std::find(by->passing.begin(), by->passing.end(), id) != by->passing.end()) && !(meets == Meets::Opaque && panels_[id - 1].grid.material() == Material::Glass)) check_panel(id, pos, delta, best);
         const int axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : (next[1] < next[2] ? 1 : 2);
         if (next[axis] > t1 || best.t < next[axis]) return best;
         cell[axis] += way[axis];
