@@ -46,6 +46,7 @@ uniform sampler2DArray baked : filter_linear, repeat_disable;
 uniform bool use_baked = false; // must stay off while baking, or surfaces would glow into the bake
 instance uniform vec4 baked_rect = vec4(0.0);
 instance uniform float baked_slice = -1.0;
+instance uniform bool panel_edges = false;
 instance uniform float marked = 0.0; // 1 or more when somebody can use it right now, from use_hint.gd
 instance uniform vec3 around = vec3(0.0); // light from all sides, for loose things that no bake covers
 instance uniform vec3 around_way = vec3(0.0, 0.33, 0.0); // where most of it comes from, longer when it leans more
@@ -56,6 +57,12 @@ const float STEPS = 11.0;   // shades from black to full light
 const float DITHER = 0.38;  // how far a step's edge softens, in the picture's own smallest pixels, never in light blocks
 const float BAYER[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 
+#ifdef SUPPORT_MASK
+uniform int support_plane = 0; // 0: none, 1: local XY, 2: local XZ
+uniform sampler2D support_map : filter_nearest, repeat_disable;
+uniform vec4 support_rect;
+varying vec2 support_at;
+#endif
 varying vec2 pixel; // which light pixel this is
 
 float dither_at(vec4 spot) {
@@ -74,6 +81,18 @@ vec3 stepped_color(vec3 light, vec4 spot) {
 	return most > 0.00001 ? light * (stepped(most, spot) / most) : vec3(0.0);
 }
 
+vec3 baked_light_at(vec2 uv2, vec3 n) {
+	vec2 at = uv2 * baked_rect.zw + baked_rect.xy;
+	// Godot stores four textures per slice: average light and directional y, z and x.
+	float slice = baked_slice * 4.0;
+	vec3 average = textureLod(baked, vec3(at, slice), 0.0).rgb;
+	vec3 lean_y = textureLod(baked, vec3(at, slice + 1.0), 0.0).rgb * 2.0 - 1.0;
+	vec3 lean_z = textureLod(baked, vec3(at, slice + 2.0), 0.0).rgb * 2.0 - 1.0;
+	vec3 lean_x = textureLod(baked, vec3(at, slice + 3.0), 0.0).rgb * 2.0 - 1.0;
+	vec3 light = average * (1.0 + 4.0 * (lean_y * n.y + lean_z * n.z + lean_x * n.x));
+	return max(light, average * LEAST_LEAN);
+}
+
 float dice(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -84,16 +103,26 @@ float lumps(vec2 p) {
 	return mix(mix(dice(cell), dice(cell + vec2(1.0, 0.0)), f.x), mix(dice(cell + vec2(0.0, 1.0)), dice(cell + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-#ifdef TWO_FACES
+#if defined(TWO_FACES) || defined(SUPPORT_MASK)
 void vertex() {
+#ifdef SUPPORT_MASK
+	support_at = support_plane == 1 ? VERTEX.xy : VERTEX.xz;
+#endif
+#ifdef TWO_FACES
 	behind = NORMAL.z < -0.01 ? 1.0 : 0.0;
 	if (behind > 0.5) {
 		UV.x = -UV.x - 2.0 * VERTEX.x; // so the picture goes on from one panel to the next on this side too
 	}
+#endif
 }
 #endif
 
 void fragment() {
+#ifdef SUPPORT_MASK
+	if (support_plane != 0 && texture(support_map, (support_at - support_rect.xy) / support_rect.zw).r < 0.5) {
+		discard;
+	}
+#endif
 	vec2 uv = UV * OF_FACE(repeat_per_meter, back_repeat_per_meter);
 	vec2 size = OF_FACE(vec2(textureSize(picture, 0)), vec2(textureSize(back_picture, 0)));
 	pixel = floor(uv * size / BLOCK);
@@ -157,15 +186,21 @@ void fragment() {
 
 	if (use_baked && baked_slice >= 0.0) {
 		vec2 uv2 = UV2 + dFdx(UV2) * go.x + dFdy(UV2) * go.y;
-		vec2 at = uv2 * baked_rect.zw + baked_rect.xy;
-		// Godot stores four pictures per slice: the average light, and how it leans along y, z and x.
-		float slice = baked_slice * 4.0;
-		vec3 average = textureLod(baked, vec3(at, slice), 0.0).rgb;
-		vec3 lean_y = textureLod(baked, vec3(at, slice + 1.0), 0.0).rgb * 2.0 - 1.0;
-		vec3 lean_z = textureLod(baked, vec3(at, slice + 2.0), 0.0).rgb * 2.0 - 1.0;
-		vec3 lean_x = textureLod(baked, vec3(at, slice + 3.0), 0.0).rgb * 2.0 - 1.0;
-		vec3 light = average * (1.0 + 4.0 * (lean_y * n.y + lean_z * n.z + lean_x * n.x));
-		light = max(light, average * LEAST_LEAN); // an opened door has turned away from the light it was baked in
+		// Exposed core has no chart of its own. Its UV2 starts in the front chart.
+		bool exposed = panel_edges && COLOR.b > 0.5;
+		if (exposed) {
+			uv2 = clamp(uv2, vec2(0.0), vec2(0.5, 1.0));
+		}
+		vec3 light = baked_light_at(uv2, n);
+		if (exposed) {
+			// A face buried at a junction can have an almost black chart. Use the
+			// other room's chart and nearby baked probes to light the new surface.
+			vec3 back = baked_light_at(uv2 + vec2(0.5, 0.0), n);
+			if (dot(back, vec3(0.3, 0.6, 0.1)) > dot(light, vec3(0.3, 0.6, 0.1))) {
+				light = back;
+			}
+			light = max(light, around * 0.65);
+		}
 		EMISSION = color * (1.0 - metal) * stepped_color(light, FRAGCOORD);
 	}
 	if (marked > 0.0) {

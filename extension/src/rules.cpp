@@ -58,6 +58,10 @@ void MatchRules::_bind_methods() {
     ClassDB::bind_method(D_METHOD("loaded", "id"), &MatchRules::loaded);
     ClassDB::bind_method(D_METHOD("died", "id"), &MatchRules::died);
     ClassDB::bind_method(D_METHOD("left", "id"), &MatchRules::left);
+    ClassDB::bind_method(D_METHOD("revive", "id"), &MatchRules::revive);
+    ClassDB::bind_method(D_METHOD("adjust_time", "seconds"), &MatchRules::adjust_time);
+    ClassDB::bind_method(D_METHOD("skip_prep"), &MatchRules::skip_prep);
+    ClassDB::bind_method(D_METHOD("force_win", "team"), &MatchRules::force_win);
     ClassDB::bind_method(D_METHOD("step", "seconds"), &MatchRules::step);
     ClassDB::bind_method(D_METHOD("set_practice", "on"), &MatchRules::set_practice);
     ClassDB::bind_method(D_METHOD("set_times", "countdown", "looting", "fight"), &MatchRules::set_times);

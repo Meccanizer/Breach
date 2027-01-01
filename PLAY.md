@@ -77,3 +77,15 @@ Run `godot --headless --path game --script ../tests/interaction_checks.gd` for m
 For a local Windows debug export, package with `python3 tools/player_zip.py --debug build/Breach-prep5.zip 3 build/prep5/BreachGame.pck build/prep5/BreachGame.exe game/bin/core.windows.template_debug.x86_64.dll`. Use the matching debug executable. Published updates require release exports and the default release packaging mode.
 
 See [combat measurements and multiplayer checks](tests/combat.md) for the weapon comparison and repeatable test commands.
+
+## Hosting a playtest
+
+Press **F8** in a hosted round or solo practice. **Esc** or **F8** closes the panel. The match keeps running while you use it. The target picker applies to Players and Weapons & items. Only the host has the panel.
+
+- **Players** shows the selected player's health, current team and pack. Go and Bring move one player beside the other. Revive works in place during a live round. Respawn returns the player to their starting position and loadout. Team changes apply next round. Flight uses movement keys, Space to climb, crouch to descend and Shift for speed.
+- **Weapons & items** searches the existing equipment catalog. Normal pack limits apply. Clear the pack first if you need a completely different loadout. Refill tops up guns, spare magazines, worn armor and carried supplies.
+- **Destruction** uses the host's aim. Line up the crosshair before pressing F8. Breach triggers a damaging blast. Restore can select the former location of a missing surface or piece of furniture. For secondary damage like detached trim, broken locks and fallen objects, **Reset map + round** reloads the current round, including players and loot.
+- **Round** can start preparation during countdown, skip to the fight, freeze the clock, adjust it by 30 seconds, force a win or clear team wins. Freezing the timer leaves combat running. Start during play advances to a fresh round. Restart and map changes keep the round number. Break-in and Hallway are the available playable scenes.
+- **Debug** overlays remain visible after closing the panel. Bullet contacts show PASS or STOP. Registration shows the raw body hit, while damage shows actual HP lost. Surface health is the percentage of intact panel area. Cyan outlines show the solid collision rectangles.
+
+**Disable all cheats** turns off god mode, unlimited ammo, flight, the clock freeze and debug overlays. It does not undo grants, damage or score changes. Cheats end at the round boundary. All players need the updated Windows extension and matching network version.

@@ -32,7 +32,7 @@ func until(condition: Callable, label: String) -> void:
 func open_settings(panel: Node) -> void:
 	var settings = root.get_node("Settings")
 	for child in panel.find_children("*", "Button", true, false):
-		if child.text == "Settings":
+		if child.text == "Settings" and child.is_visible_in_tree():
 			child.pressed.emit()
 			check(settings.visible and settings.find_child("sensitivity", true, false) != null, "Shared mouse controls")
 			settings.hide()
@@ -50,7 +50,7 @@ func run() -> void:
 	var menu = load("res://scenes/menu.tscn").instantiate()
 	root.add_child(menu)
 	menu.remembers = false
-	open_settings(menu.front)
+	open_settings(menu)
 	if host:
 		check(session.host(), "Loopback host")
 		var file := FileAccess.open(args[1], FileAccess.WRITE)
@@ -90,7 +90,12 @@ func observe_guest(id: int) -> void:
 	await until(func(): return cabinet.turned.door_l > 0.99, "cabinet opened on host")
 	game._vitals[id].health = 30
 	game._tell_health(id)
-	game._drop([["pistol", 11], ["medkit", -1], ["medkit", -1]], game._place_of(id))
+	game._drop([["pistol", 11], ["medkit", -1], ["medkit", -1], ["ammo_pistol", 6]], game._place_of(id))
+	var next_drop: int = game.loot._next
+	await until(func(): return game.loot.item_of(next_drop + 2) == "pistol", "fast drops arrive")
+	check(game.loot.rounds_of(next_drop) == 6 and game.loot.rounds_of(next_drop + 2) == 11, "Host keeps magazine and gun rounds")
+	check(game.loot._next == next_drop + 3, "Repeated requests cannot manufacture loot")
+	await until(func(): return game._packs[id].guns == ["pistol"] and game._packs[id].items.get("medkit", 0) == 2, "dropped loot recovered")
 	var body = game.bodies[id].body
 	await until(func(): return body.medkit and not body.healing, "drawn remote kit")
 	check(body._kit.visible and not body._gun_node.visible, "Remote model holding kit")
@@ -115,10 +120,24 @@ func interact(number: int) -> void:
 	play.props.use(cabinet.thing, "door_l")
 	await until(func(): return cabinet.turned.door_l > 0.99, "replicated cabinet motion")
 	await until(func(): return game.loot.item_of(number + 2) == "medkit", "loot drop")
-	for offset in [0, 1, 1, 2]:
+	for offset in [0, 1, 1, 2, 3]:
 		game.want(number + offset)
-	await until(func(): return game.pack.items.get("medkit", 0) == 2 and not play.rifle.is_busy(), "guest inventory")
-	check(play.rifle.ammo == 11 and game.pack.magazines.is_empty(), "No duplicate ammo")
+	await until(func(): return game.pack.items.get("medkit", 0) == 2 and game.pack.count_magazines() == 1, "guest inventory")
+	check(play.rifle.ammo == 11, "No duplicate ammo")
+	play.inventory.laid.emit("ammo_pistol", 6)
+	play.inventory.laid.emit("medkit", -1)
+	play.inventory.laid.emit("pistol", -1)
+	check(game.gun_drop_pending(0) and game.pack.guns.has("pistol"), "Click requests the drop immediately and waits for host")
+	play.inventory.laid.emit("ammo_pistol", 6)
+	game._ask(&"lay", ["pistol", -1])
+	var dropped := number + 4
+	await until(func(): return game._pending_lays.is_empty() and game.loot.item_of(dropped + 2) == "pistol", "confirmed drops")
+	check(game.pack.guns.is_empty() and game.pack.count_magazines() == 0 and game.pack.items.medkit == 1, "Each confirmed drop removes one item")
+	check(game.loot.rounds_of(dropped) == 6 and game.loot.rounds_of(dropped + 2) == 11, "Replica keeps exact rounds")
+	for offset in 3:
+		check(not game.loot._is_falling(game.loot._items[dropped + offset]), "Drop is ready for pickup on arrival")
+		game.want(dropped + offset)
+	await until(func(): return game.pack.items.get("medkit", 0) == 2 and game.pack.guns.has("pistol") and not play.rifle.is_busy(), "recovered drops")
 	play._draw_medkit()
 	await create_timer(0.5).timeout
 	check(game.use_medkit() and game.medkit_pending and game.healing_left == 0, "Wait for host before starting progress")
@@ -132,8 +151,8 @@ func interact(number: int) -> void:
 	game.use_medkit()
 	await until(func(): return not game.medkit_equipped, "end of treatment")
 	check(absf(game.vitals.health - partial - 40) < 0.01 and not game.has_item("medkit"), "Guest completion")
-	await until(func(): return game.loot.item_of(number + 3) == "medkit", "last kit")
-	game.want(number + 3)
+	await until(func(): return game.loot.item_of(number + 7) == "medkit", "last kit")
+	game.want(number + 7)
 	await until(func(): return game.has_item("medkit"), "last pickup")
 	play._draw_medkit()
 	check(game.use_medkit() and game.medkit_pending, "Start in transit")

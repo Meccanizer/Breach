@@ -379,6 +379,8 @@ func is_armed() -> bool:
 
 
 ## Everything its owner has now: guns, the rounds in each, and by gun the rounds in each spare magazine. No guns at all: empty hands.
+var endless_ammo := false
+
 func give(all: Array, rounds: Array, spare: Dictionary) -> void:
 	guns.assign(all)
 	_spare = {}
@@ -443,6 +445,10 @@ func rounds_in(gun: WeaponStats) -> int:
 ## Spare magazines left for the gun in hand, or -1 when they never run out.
 func magazines() -> int:
 	return _spare[stats].size() if _spare.has(stats) else -1
+
+
+func has_reload_in_progress() -> bool:
+	return reloading or _reload_next
 
 
 ## Would another magazine, or a shell, give it more rounds?
@@ -543,7 +549,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _shoot() -> void:
-	ammo -= 1
+	if not endless_ammo:
+		ammo -= 1
 	var eye := camera.global_position
 	var forward := barrel_way()
 	var query := PhysicsRayQueryParameters3D.create(eye, eye + forward * REACH)

@@ -75,12 +75,14 @@ const LOOKS := {"floor_boards": "wood", "parquet": "wood", "wood": "wood", "door
 
 const HEAVY := 25.0 ## kilograms: falls like a cupboard and not like a chair
 const SLIDES := 8.0 ## and what makes a noise when it is pushed
-const THICK := 6.5 ## decibels that walls take away when nothing gets past them
-const DULL := 11.0 ## and that much of the high tones
+const THICK := 3.2 ## decibels that walls take away when nothing gets past them
+const DULL := 4.0 ## and that much of the high tones
 const DULL_FROM := 1200.0 ## hertz
-const PANE := 0.65 ## of the sound comes through window glass
+const PANE := 0.82 ## openness through intact glass
 const AIR := 0.08 ## decibels of the high tones lost per meter
-const AROUND := [0.45, -0.45, 1.5, -1.5] ## meters beside the straight line, halfway, where sound may get past
+const AROUND := [0.25, -0.25, 0.85, -0.85] ## meters to either side of the obstruction
+const PATH_TICKS := 8 ## stagger checks across the voice pool
+const PATH_BLEND := 0.075 ## seconds for a change in obstruction to settle
 const FAR := Vector2(24, 42) ## meters over which a near shot turns into a distant one
 const NEAR_MISS := 2.4 ## meters from the head to a bullet one hears going by
 const SONIC := 160.0 ## m/s: faster ones crack. Really 343, but the bullets of this game are slower than real ones
@@ -116,6 +118,8 @@ class Voice:
 	var began := 0
 	var node: Node3D ## that it follows
 	var has_node := false
+	var obstruction := 0.0
+	var target_obstruction := 0.0
 
 
 class Later:
@@ -160,6 +164,7 @@ var _can_age: Array[float] = []
 var _slides: Array[Voice] = [null, null]
 var _hurt_since := {} ## by body, in milliseconds
 var _ray := PhysicsRayQueryParameters3D.new()
+var _sound_ray := PhysicsRayQueryParameters3D.new()
 
 
 ## The files of a name, without their ending.
@@ -481,41 +486,45 @@ func is_under_roof(place: Vector3) -> bool:
 	return world != null and not world.is_clear(place, place + Vector3.UP * OPEN_SKY)
 
 
-## How freely sound gets from one place to the other: 1 in the same room, 0 with nothing but walls in between. Looks along
-## the straight line and along some bent ones, so a doorway or a hole counts even if it is a little to the side.
+## Core visibility uses the live panel grid, including holes, and ignores furniture.
+## Glass is transparent to that query, so use the physics pane separately.
 func openness(from: Vector3, to: Vector3) -> float:
 	if world == null:
 		return 1.0
 	var way := to - from
 	var length := way.length()
-	if length < 0.6:
+	if length < 0.01:
 		return 1.0
+	var direct := world.is_clear(from, to)
+	var hit := _building_hit(from, to)
+	if direct:
+		return PANE if hit.get("collider") is BreakablePanel and hit.collider.panel_material == Kit.GLASS else 1.0
+
 	way /= length
 	var side := way.cross(Vector3.UP)
 	side = side.normalized() if side.length_squared() > 0.01 else Vector3.RIGHT
-	var middle := (from + to) / 2
-	var open := 2.5 if world.is_clear(from, to) else 0.0
-	var all := 2.5
+	# Bend the path near the wall. A midpoint alone can miss openings close to either endpoint.
+	var center: Vector3 = hit.get("position", (from + to) * 0.5)
+	var limit := length * 0.4
 	for off: float in AROUND:
-		all += 1.0
-		var by := middle + side * minf(absf(off), length * 0.4) * signf(off)
+		var by := center + side * clampf(off, -limit, limit)
 		if world.is_clear(from, by) and world.is_clear(by, to):
-			open += 1.0
-	all += 1.0
-	var above := middle + side.cross(way) * minf(0.7, length * 0.3)
-	if world.is_clear(from, above) and world.is_clear(above, to):
-		open += 1.0
-	if open > 0.0 and length > 1.5 and _is_behind_glass(from, to):
-		open *= PANE
-	return open / all
+			return 0.82 if absf(off) < 0.5 else 0.66
+	var above := center + side.cross(way) * minf(0.6, limit)
+	return 0.66 if world.is_clear(from, above) and world.is_clear(above, to) else 0.0
 
 
-## Light passes a window that is shut, sound hardly.
-func _is_behind_glass(from: Vector3, to: Vector3) -> bool:
-	_ray.from = from
-	_ray.to = to
-	var hit := get_world_3d().direct_space_state.intersect_ray(_ray)
-	return not hit.is_empty() and hit.collider is BreakablePanel and hit.collider.panel_material == Kit.GLASS
+func _building_hit(from: Vector3, to: Vector3) -> Dictionary:
+	_sound_ray.from = from
+	_sound_ray.to = to
+	_sound_ray.exclude = []
+	var space := get_world_3d().direct_space_state
+	for i in 5:
+		var hit := space.intersect_ray(_sound_ray)
+		if hit.is_empty() or hit.collider is StaticBody3D or hit.collider is BreakablePanel:
+			return hit
+		_sound_ray.exclude += [hit.rid]
+	return {}
 
 
 ## What one stands on here: looks down up to 3 m. Rugs count too.
@@ -653,23 +662,32 @@ func _begin(voice: Voice, kind: Kind, place: Vector3, loud: float) -> void:
 	player.unit_size = kind.near
 	player.max_distance = kind.far
 	player.pitch_scale = 1.0 + randf_range(-kind.bends, kind.bends)
+	voice.target_obstruction = _obstruction(player, kind.bus != &"Ambience")
+	voice.obstruction = voice.target_obstruction
 	_muffle(voice)
 	player.play()
 
 
 ## Walls, glass and the way through the air.
 func _muffle(voice: Voice) -> void:
-	spatialize(voice.player, voice.kind.loud + voice.wanted, voice.kind.bus != &"Ambience")
+	_apply_spatial(voice.player, voice.kind.loud + voice.wanted, voice.obstruction)
 
 
 ## Prop effects have their own loop pool, but share the same listener and sound paths.
 func spatialize(player: AudioStreamPlayer3D, gain_db: float, walls := true) -> void:
+	_apply_spatial(player, gain_db, _obstruction(player, walls))
+
+
+func _obstruction(player: AudioStreamPlayer3D, walls: bool) -> float:
+	return 1.0 - openness(ear(), player.global_position) if walls else 0.0
+
+
+signal spatial_sample(place: Vector3, closed: float)
+
+func _apply_spatial(player: AudioStreamPlayer3D, gain_db: float, closed: float) -> void:
+	spatial_sample.emit(player.global_position, closed)
 	var listener := _listener()
-	var from := listener.origin
-	var way := from - player.global_position
-	var closed := 0.0
-	if walls:
-		closed = 1.0 - pow(openness(from, player.global_position), 0.60)
+	var way := listener.origin - player.global_position
 	# Stereo alone mirrors front and back. Soften highs behind the head
 	# and below a floor, in addition to real obstruction on the sound path.
 	var rear := maxf(0.0, -listener.basis.z.dot(way.normalized()))
@@ -739,6 +757,11 @@ func _process(delta: float) -> void:
 			voice.node = null
 		else:
 			voice.player.global_position = voice.node.global_position
+	var blend := 1.0 - exp(-delta / PATH_BLEND)
+	for voice in _voices + _loops:
+		if voice.player.playing:
+			voice.obstruction = lerpf(voice.obstruction, voice.target_obstruction, blend)
+			_muffle(voice)
 	for one in _later:
 		if one.left >= 0:
 			one.left -= delta
@@ -785,13 +808,14 @@ func _physics_process(delta: float) -> void:
 	_watch_doors()
 	if _tick % 6 == 0:
 		_watch_slides()
-	if _tick % 8 == 0:
-		for voice in _voices: # one walks through a door while it plays
-			if voice.player.playing and voice.kind.seconds > 0.4:
-				_muffle(voice)
-		for voice in _loops:
-			if voice.player.playing:
-				_muffle(voice)
+	for i in range(_tick % PATH_TICKS, _voices.size(), PATH_TICKS):
+		var voice := _voices[i]
+		if voice.player.playing:
+			voice.target_obstruction = _obstruction(voice.player, voice.kind.bus != &"Ambience")
+	var loop_index := _tick % PATH_TICKS
+	if loop_index < _loops.size() and _loops[loop_index].player.playing:
+		var voice := _loops[loop_index]
+		voice.target_obstruction = _obstruction(voice.player, voice.kind.bus != &"Ambience")
 	if _tick % 20 == 0 and follow_ear:
 		_goal = how_inside(ear())
 

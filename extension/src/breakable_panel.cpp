@@ -45,7 +45,7 @@ void BreakablePanel::set_gaps(const PackedInt32Array &v) { gaps = v; redraw_if_r
 
 Vector3 BreakablePanel::hole_center() const { return get_global_transform().xform(open_center); }
 
-static void add_surface(const Ref<ArrayMesh> &mesh, const core::MeshPart &part, const Ref<Material> &material) {
+static void add_surface(const Ref<ArrayMesh> &mesh, const core::MeshPart &part, const Ref<Material> &material, bool opened_edge = false) {
     if (part.pos.empty()) return;
     PackedVector3Array pos, normal;
     PackedVector2Array uv, uv2;
@@ -73,7 +73,7 @@ static void add_surface(const Ref<ArrayMesh> &mesh, const core::MeshPart &part, 
         tan[i * 4 + 1] = part.tangent[i].y;
         tan[i * 4 + 2] = part.tangent[i].z;
         tan[i * 4 + 3] = 1;
-        worn[i] = Color(part.wear[i].clean, part.wear[i].bare, 0);
+        worn[i] = Color(part.wear[i].clean, part.wear[i].bare, opened_edge ? 1.0f : 0.0f);
     }
     std::copy(part.index.begin(), part.index.end(), index.ptrw());
 
@@ -100,7 +100,9 @@ void BreakablePanel::show_grid(const core::PanelGrid &grid, bool opened) {
     // Changing the same mesh object keeps the baked light Godot has attached to this node.
     panel_mesh->clear_surfaces();
     add_surface(panel_mesh, built.skin, face);
-    add_surface(panel_mesh, built.edge, edge);
+    const bool torn = grid.missing() > 0;
+    add_surface(panel_mesh, built.edge, edge, torn);
+    if (!Engine::get_singleton()->is_editor_hint()) set_instance_shader_parameter("panel_edges", torn);
     const core::Cell size = core::lightmap_size(grid);
     panel_mesh->set_lightmap_size_hint(Vector2i(size.c, size.r));
     if (get_mesh() != panel_mesh) set_mesh(panel_mesh);

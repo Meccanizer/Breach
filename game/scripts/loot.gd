@@ -197,7 +197,7 @@ func take(number: int) -> String:
 
 ## Lets something fall to the floor below. Things dropped at the same spot come to lie side by side, always the same way for
 ## the same number. number: given by whoever decides, or left out for the next free one. Returns it, or -1 for nonsense.
-func drop(item: String, rounds: int, at: Vector3, number := -1) -> int:
+func drop(item: String, rounds: int, at: Vector3, number := -1, settle := false) -> int:
 	if not Gear.ITEMS.has(item):
 		return -1
 	if _items.has(number):
@@ -206,8 +206,16 @@ func drop(item: String, rounds: int, at: Vector3, number := -1) -> int:
 	var turn := it.number * 2.4
 	it.node.global_transform = Transform3D(Basis(Vector3.UP, turn), at)
 	it.node.show()
-	_let_fall(it, _aside(at, Vector3(cos(turn), 0, sin(turn)) * 0.12))
+	_let_fall(it, _aside(at, Vector3(cos(turn), 0, sin(turn)) * 0.12), settle)
 	return it.number
+
+
+## Applies the host's final placement for an inventory drop.
+func place_drop(item: String, rounds: int, number: int, to: Transform3D) -> void:
+	if _items.has(number):
+		return
+	_make(item, rounds, number)
+	lay(number, to)
 
 
 ## Puts something into this piece of furniture; hold: which of the places in furniture.json. Returns its number, -1 if it doesn't fit.
@@ -1006,7 +1014,7 @@ func _aside(from: Vector3, by: Vector3) -> Vector3:
 
 
 ## at: above where it comes to lie.
-func _let_fall(it: Item, at: Vector3) -> void:
+func _let_fall(it: Item, at: Vector3, settle := false) -> void:
 	var fall := Fall.new()
 	fall.it = it
 	fall.from = it.node.global_transform
@@ -1017,6 +1025,10 @@ func _let_fall(it: Item, at: Vector3) -> void:
 	fall.to = Transform3D(Basis(Vector3.UP, turn), ground.get("position", at))
 	if ground and ground.normal.y < 0.999:
 		fall.to.basis = Basis(Quaternion(Vector3.UP, ground.normal)) * fall.to.basis
+	if settle:
+		it.node.global_transform = fall.to
+		_light(it)
+		return
 	fall.length = clampf(sqrt(2.0 * maxf(fall.from.origin.y - fall.to.origin.y, 0.0) / GRAVITY), 0.12, 2.0)
 	_falls = _falls.filter(func(other: Fall) -> bool: return other.it != it)
 	_falls.append(fall)

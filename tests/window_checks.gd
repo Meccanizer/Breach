@@ -6,6 +6,7 @@ var failures := 0
 
 
 func _initialize() -> void:
+	create_timer(20.0).timeout.connect(quit.bind(1))
 	run.call_deferred()
 
 
@@ -37,12 +38,14 @@ func run() -> void:
 	var panes: Array = windows.all()
 	check(panes.size() == 4, "Glass roofs and doors are not windows")
 	var overlay: MeshInstance3D = windows.get_node("PreparationStripes")
+	var cover := overlay.material_override as ShaderMaterial
+	check(cover.get_shader_parameter("opaque"), "Prep cover is configured to block sight")
 	check(not overlay.visible, "Windows start uncovered")
 	windows.show_preparation(MatchRules.WAITING)
 	check(overlay.visible, "Covered while waiting for the round")
 	windows.show_preparation(MatchRules.COUNTDOWN)
 	check(overlay.visible, "Covered from countdown")
-	check(not panes[0].pane.visible, "Preparation hides the tinted glass")
+	check(panes[0].pane.visible and panes[0].frame.visible, "Prep keeps the glass and frame visible")
 	windows.show_preparation(MatchRules.FIGHT)
 	check(not overlay.visible and panes[0].pane.visible, "Fight restores normal glass")
 	windows.show_preparation(MatchRules.COUNTDOWN)
@@ -79,7 +82,7 @@ func run() -> void:
 				var image := view.get_texture().get_image()
 				for pixel in [Vector2i(32, 64), Vector2i(96, 64)]:
 					var alpha: float = image.get_pixelv(pixel).a
-					check(alpha >= 0.35 and alpha <= 0.47, "Opacity %f at %f m" % [alpha, side * distance])
+					check(alpha > 0.98, "Prep blocks the full view, opacity %f at %f m" % [alpha, side * distance])
 	windows.show_preparation(MatchRules.FIGHT)
 	check(not overlay.visible and panes[0].pane.mesh.get_surface_count() == 0, "Fight removes stripes without restoring glass")
 	print("Window checks ", "failed" if failures else "passed")

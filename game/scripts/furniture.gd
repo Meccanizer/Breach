@@ -82,6 +82,8 @@ static func make(name: String) -> Node3D:
 		_add_mesh(thing, "Glass", pane, _point(facts.glass), load("res://art/materials/glass.tres"))
 	if name in ON_WALL and name != "door_handle":
 		thing.add_to_group("hung", true) # wall_things.gd lets these fall when the wall behind them goes
+	if name in ["wall_carpet", "rug", "doormat"]:
+		thing.add_to_group("surface_covering", true)
 	if thing is RigidBody3D:
 		_make_body(thing, name)
 	return thing

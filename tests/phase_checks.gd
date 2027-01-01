@@ -63,6 +63,8 @@ func run() -> void:
 	for frame in 15:
 		await physics_frame
 	check(game.phase == MatchRules.COUNTDOWN and play.player.held and play.rifle.held_back, "Countdown locks")
+	var cover: MeshInstance3D = play.get_node("Windows/PreparationStripes")
+	check(cover.visible and cover.material_override.get_shader_parameter("opaque"), "Attackers cannot see through prep windows")
 	game.give_item("strip")
 	play.hold_charge("strip")
 	check(not play.charge_hands.is_out() and not play.melee.strike(), "Countdown blocks charges and melee")
@@ -84,6 +86,10 @@ func run() -> void:
 		await physics_frame
 	check(play.barriers.is_up and play.player.scouting and not play.player.held and play.rifle.held_back, "Scouting keeps movement and barriers")
 	check(not play.melee.strike(), "Scouts cannot melee")
+	var scout_smoke: int = game._packs[2].items.get("smoke", 0)
+	var next_loot: int = game.loot._next
+	game._on_asked(2, ["smoke", -1], &"lay")
+	check(game._packs[2].items.get("smoke", 0) == scout_smoke and game.loot._next == next_loot, "Host rejects scout inventory drops")
 	shoot(2, false)
 	var blow := [defender + Vector3.UP * 1.5, Vector3.FORWARD, false]
 	game._on_asked(2, [blow[0] + Vector3.RIGHT * 0.65, Vector3.FORWARD, false], &"blow")
@@ -119,6 +125,7 @@ func run() -> void:
 	for frame in 10:
 		await physics_frame
 	check(game.phase == MatchRules.FIGHT and not play.barriers.is_up and not play.player.scouting, "Fight opens barriers")
+	check(not cover.visible, "Fight uncovers windows")
 	check(game.charges() == 1 and play.charge_hands.has_detonator(), "Neither pending click nor queued request detonates at Fight")
 	play.detonate_charge()
 	for frame in 10:

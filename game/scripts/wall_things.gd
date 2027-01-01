@@ -2,17 +2,27 @@ class_name WallThings
 extends Node3D
 ## Radiators, boards, fuse boxes: they come down when too much of the wall behind them is gone.
 ## Works for every node in the group "hung" that has a child "Mesh" and its back at z = 0, like Furniture makes them.
-## Bodies are let go and fall by themselves; flat things like carpets are laid down here.
+## Bodies come loose when their anchors fail. Flat coverings lose the parts spanning broken cells.
 
 signal landed(thing: Node3D, at: Vector3)
 
 const GROUP := &"hung"
 const HOLD := 0.5 ## it falls when less than this share of the wall behind it is left
+const COVERING_CELL := 0.05 ## meters between samples on rugs and wall coverings
+const COVERING := &"surface_covering"
+const COVERING_SHADER := preload("res://shaders/pixel_lit_covering.gdshader")
 const SPOTS := Vector2i(5, 4) ## places on its back that the wall holds
 const GRAVITY := 9.8
 const TIP := 1.1 ## radians per second
 const LOW := 0.25 ## lying things up to this high don't stop feet
 const SEEN_BY_BULLETS_ONLY := 1 << 5
+
+
+class Covering:
+	var mesh: MeshInstance3D
+	var mask: Image
+	var texture: ImageTexture
+	var supported := 0
 
 
 class Fall:
@@ -36,35 +46,118 @@ var _spots := {} ## by panel: [{thing, at}]
 var _held := {} ## by thing: how many places hold it
 var _full := {} ## by thing: how many held it at first
 var _falls: Array[Fall] = []
+var _hallway_mounts := {} ## the original map's wall fixtures are static boxes
+var _hallway_rids: Array[RID] = []
 
 
 func _ready() -> void:
 	world.pieces_broken.connect(_on_pieces_broken)
 	await get_tree().physics_frame # walls can be felt from now on
 	await get_tree().physics_frame
-	for thing: Node3D in get_tree().get_nodes_in_group(GROUP):
-		if world.is_ancestor_of(thing):
-			_find_wall(thing)
+	if world.scene_file_path.get_file() in ["hallway.tscn", "hallway_sun.tscn"]:
+		for fixture: Node in world.get_node("Props").get_children():
+			if fixture is StaticBody3D and String(fixture.name).rstrip("0123456789") in ["Radiator", "Board", "Note", "FuseBox", "Bracket"]:
+				_hallway_mounts[fixture] = Vector3.LEFT if fixture.position.x > 0 else Vector3.RIGHT
+				_hallway_rids.append(fixture.get_rid())
+	for thing: Node3D in world.find_children("*", "Node3D", true, false):
+		if _is_covering(thing):
+			_find_covering(thing)
+		elif thing.is_in_group(GROUP) or _on_ceiling(thing) or _hallway_mounts.has(thing):
+			_find_mount(thing)
 
 
 func falling() -> int:
 	return _falls.size()
 
 
-func _find_wall(thing: Node3D) -> void:
+func _is_covering(thing: Node3D) -> bool:
+	if thing.is_in_group(COVERING):
+		return true
+	# Saved maps predate the group. Furniture names only gain a numeric suffix.
+	if thing is CollisionObject3D or not thing.has_node("Mesh"):
+		return false
+	for kind: String in ["wall_carpet", "rug", "doormat"]:
+		var suffix := String(thing.name).trim_prefix(kind)
+		if String(thing.name).begins_with(kind) and (suffix.is_empty() or suffix.is_valid_int()):
+			return true
+	return false
+
+
+func _find_covering(thing: Node3D) -> void:
+	var mesh := thing.get_node_or_null("Mesh") as MeshInstance3D
+	if mesh == null or not mesh.material_override is ShaderMaterial:
+		return
+	var bounds := mesh.get_aabb()
+	var wall := thing.is_in_group(GROUP)
+	var low := Vector2(bounds.position.x, bounds.position.y if wall else bounds.position.z)
+	var size := Vector2(bounds.size.x, bounds.size.y if wall else bounds.size.z)
+	var samples := Vector2i((size / COVERING_CELL).ceil()).max(Vector2i.ONE)
+	var covering := Covering.new()
+	covering.mesh = mesh
+	covering.mask = Image.create_empty(samples.x, samples.y, false, Image.FORMAT_RF)
+	var breakable := false
+	for y in samples.y:
+		for x in samples.x:
+			var uv := low + (Vector2(x, y) + Vector2(0.5, 0.5)) * size / Vector2(samples)
+			var local := Vector3(uv.x, uv.y, bounds.get_center().z) if wall else Vector3(uv.x, bounds.get_center().y, uv.y)
+			var axis := Vector3.BACK if wall else Vector3.UP
+			var hit := _ray(thing, mesh.to_global(local + axis * 0.025), mesh.to_global(local - axis * 0.16))
+			if hit.is_empty():
+				continue
+			covering.mask.set_pixel(x, y, Color.WHITE)
+			covering.supported += 1
+			if hit.collider is BreakablePanel:
+				breakable = true
+				_add_spot(hit.collider, {"covering": covering, "pixel": Vector2i(x, y), "at": hit.collider.to_local(hit.position)})
+	if not breakable:
+		return
+	covering.texture = ImageTexture.create_from_image(covering.mask)
+	var original := mesh.material_override as ShaderMaterial
+	var material := ShaderMaterial.new()
+	material.shader = COVERING_SHADER
+	for uniform: Dictionary in original.shader.get_shader_uniform_list():
+		var value: Variant = original.get_shader_parameter(uniform.name)
+		if value != null:
+			material.set_shader_parameter(uniform.name, value)
+	material.set_shader_parameter("support_map", covering.texture)
+	material.set_shader_parameter("support_rect", Vector4(low.x, low.y, size.x, size.y))
+	material.set_shader_parameter("support_plane", 1 if wall else 2)
+	mesh.material_override = material
+
+
+func _add_spot(panel: BreakablePanel, spot: Dictionary) -> void:
+	if not _spots.has(panel):
+		_spots[panel] = []
+	_spots[panel].append(spot)
+
+
+func _on_ceiling(thing: Node3D) -> bool:
+	return String(thing.get_meta("kind", "")) in Furniture.ON_CEILING
+
+
+func _find_mount(thing: Node3D) -> void:
 	var body := _body(thing)
+	var ceiling := _on_ceiling(thing)
 	var held := 0
 	for i in SPOTS.x * SPOTS.y:
+		@warning_ignore("integer_division")
 		var share := (Vector2(i % SPOTS.x, i / SPOTS.x) + Vector2.ONE * 0.5) / Vector2(SPOTS)
 		var spot := Vector3(body.position.x + body.size.x * share.x, body.position.y + body.size.y * share.y, 0)
-		var hit := _ray(thing, thing.global_transform * (spot + Vector3.BACK * 0.02), thing.global_transform * (spot + Vector3.FORWARD * 0.3))
+		var outside := Vector3.BACK
+		if ceiling:
+			spot = Vector3((share.x - 0.5) * 0.1, 0, (share.y - 0.5) * 0.1)
+			outside = Vector3.DOWN
+		var skip: Array[RID] = []
+		if _hallway_mounts.has(thing):
+			spot = Vector3(body.get_center().x, spot.y, body.position.z + body.size.z * share.x)
+			outside = _hallway_mounts[thing]
+			skip = _hallway_rids
+		var hit := _ray(thing, thing.to_global(spot + outside * 0.025), thing.to_global(spot - outside * 0.3), skip)
 		if hit.is_empty():
 			continue
 		held += 1
 		if hit.collider is BreakablePanel:
-			if not _spots.has(hit.collider):
-				_spots[hit.collider] = []
-			_spots[hit.collider].append({"thing": thing, "at": hit.collider.to_local(hit.position)})
+			_add_spot(hit.collider, {"thing": thing, "at": hit.collider.to_local(hit.position)})
 	_held[thing] = held
 	_full[thing] = held
 
@@ -78,9 +171,16 @@ func _on_pieces_broken(panel: BreakablePanel, places: PackedVector3Array, _blast
 		var at := panel.to_local(place)
 		gone[Vector2i(floori(at.x / size), floori(at.y / size))] = true
 	var left := []
+	var refresh := {}
 	for spot: Dictionary in _spots[panel]:
 		if not gone.has(Vector2i(floori(spot.at.x / size), floori(spot.at.y / size))):
 			left.append(spot)
+			continue
+		if spot.has("covering"):
+			var covering: Covering = spot.covering
+			covering.mask.set_pixelv(spot.pixel, Color.BLACK)
+			covering.supported -= 1
+			refresh[covering] = true
 			continue
 		if not is_instance_valid(spot.thing) or not _held.has(spot.thing): # the blast itself may have broken it
 			continue
@@ -89,16 +189,30 @@ func _on_pieces_broken(panel: BreakablePanel, places: PackedVector3Array, _blast
 			_held.erase(spot.thing)
 			_let_go(spot.thing)
 	_spots[panel] = left
+	for covering: Covering in refresh:
+		if is_instance_valid(covering.mesh):
+			if covering.supported == 0:
+				covering.mesh.hide()
+			else:
+				covering.texture.update(covering.mask)
 
 
 func _let_go(thing: Node3D) -> void:
+	if _hallway_mounts.erase(thing):
+		_hallway_rids.erase((thing as StaticBody3D).get_rid())
+		for shape: Node in thing.get_children():
+			if shape is CollisionShape3D and shape.has_meta("box"):
+				world.remove_box(shape.get_meta("box"))
+		thing.hide()
+		thing.queue_free()
+		return
 	if thing is RigidBody3D:
 		if props:
-			if not props.release(thing):
+			if props.is_loose(thing) or not props.release(thing):
 				return
 		else:
 			thing.freeze = false
-		thing.linear_velocity = thing.global_basis.z * 0.25
+		thing.linear_velocity = Vector3.DOWN * 0.25 if _on_ceiling(thing) else thing.global_basis.z * 0.25
 		thing.angular_velocity = thing.global_basis.x * TIP # so it ends up on its face
 		return
 	var fall := Fall.new()
@@ -190,9 +304,9 @@ func _body(thing: Node3D) -> AABB:
 	return mesh.transform * mesh.get_aabb()
 
 
-func _ray(thing: Node3D, from: Vector3, to: Vector3) -> Dictionary:
+func _ray(thing: Node3D, from: Vector3, to: Vector3, except: Array[RID] = []) -> Dictionary:
 	var ray := PhysicsRayQueryParameters3D.create(from, to)
-	var skip: Array[RID] = []
+	var skip := except.duplicate()
 	if thing is CollisionObject3D:
 		skip.append(thing.get_rid())
 	for player: CollisionObject3D in get_tree().get_nodes_in_group(&"players"):
