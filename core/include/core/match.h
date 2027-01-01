@@ -5,7 +5,7 @@ namespace core {
 
 enum class Team { Attackers, Defenders };
 enum class Phase { Waiting, Countdown, Looting, Fight, Over };
-enum class Win { None, Killed, Time, Left }; // how it was won
+enum class Win { None, Killed, Time, Left, Delivered }; // how it was won
 
 inline constexpr float COUNTDOWN = 5, LOOTING = 35, FIGHT = 120, AFTERWARDS = 6; // seconds
 
@@ -18,6 +18,7 @@ public:
     void adjust_time(float seconds);
     void skip_prep();
     void force_win(Team team);
+    void deliver(int id); // a living attacker has brought a package to where they started
     void died(int id);
     void left(int id);
     void step(float seconds);

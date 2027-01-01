@@ -57,6 +57,7 @@ void MatchRules::_bind_methods() {
     ClassDB::bind_method(D_METHOD("add", "id", "team"), &MatchRules::add);
     ClassDB::bind_method(D_METHOD("loaded", "id"), &MatchRules::loaded);
     ClassDB::bind_method(D_METHOD("died", "id"), &MatchRules::died);
+    ClassDB::bind_method(D_METHOD("deliver", "id"), &MatchRules::deliver);
     ClassDB::bind_method(D_METHOD("left", "id"), &MatchRules::left);
     ClassDB::bind_method(D_METHOD("revive", "id"), &MatchRules::revive);
     ClassDB::bind_method(D_METHOD("adjust_time", "seconds"), &MatchRules::adjust_time);
@@ -88,4 +89,5 @@ void MatchRules::_bind_methods() {
     BIND_ENUM_CONSTANT(KILLED);
     BIND_ENUM_CONSTANT(TIME);
     BIND_ENUM_CONSTANT(LEFT);
+    BIND_ENUM_CONSTANT(DELIVERED);
 }

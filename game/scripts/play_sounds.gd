@@ -48,6 +48,8 @@ func _ready() -> void:
 	if not game.is_on():
 		return
 	sounds.me = game.session.me()
+	game.packages.beeped.connect(func(at: Vector3, carried: bool, mine: bool) -> void:
+		sounds.at("package_alarm" if carried else "package_beep", at, 0.4 if mine else 1.0))
 	game.phase_began.connect(_on_phase)
 	game.someone_shot.connect(func(id: int, gun: int, from: Vector3) -> void:
 		if id != game.session.me():

@@ -201,3 +201,21 @@ TEST_CASE("alone one can practice until the time is up") {
     CHECK(m.phase() == Phase::Over);
     CHECK(m.winner() == Team::Defenders); // though none was there
 }
+
+TEST_CASE("a living attacker who brings a package home wins, and only in the fight") {
+    Match m = started();
+    m.deliver(A);
+    CHECK(m.phase() == Phase::Countdown);
+    run(m, 5.1f);
+    m.deliver(A);
+    CHECK(m.phase() == Phase::Looting);
+    run(m, 35);
+    m.deliver(D); // defenders can't
+    m.died(A2);
+    m.deliver(A2);
+    CHECK(m.phase() == Phase::Fight);
+    m.deliver(A);
+    CHECK(m.phase() == Phase::Over);
+    CHECK(m.winner() == Team::Attackers);
+    CHECK(m.how() == Win::Delivered);
+}

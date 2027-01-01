@@ -69,6 +69,11 @@ void Match::force_win(Team team) {
     if (phase_ != Phase::Waiting && phase_ != Phase::Over) win(team, Win::None);
 }
 
+void Match::deliver(int id) {
+    const Player *one = find(id);
+    if (phase_ == Phase::Fight && one && one->alive && one->team == Team::Attackers) win(Team::Attackers, Win::Delivered);
+}
+
 void Match::died(int id) {
     Player *one = find(id);
     if (!one || !one->alive || phase_ == Phase::Waiting) return;

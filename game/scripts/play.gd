@@ -304,6 +304,9 @@ func _command(event: InputEvent) -> void:
 func _select_gun(slot: int) -> void:
 	if slot < 0 or slot >= rifle.guns.size() or not rifle.guns[slot] or _reaching():
 		return
+	if rifle.guns[slot] in rifle.barred:
+		$Hud.notice("Only your sidearm while you carry the package")
+		return
 	game.cancel_medkit()
 	rifle.switch_to(slot)
 
@@ -378,6 +381,8 @@ func drop_held() -> void:
 		carry.drop()
 	elif game.medkit_equipped:
 		game.cancel_medkit()
+	elif game.is_on() and game.packages.carries(game.session.me()) and not charge_hands.is_out():
+		game.put_package_down()
 	elif rifle.is_busy():
 		return
 	elif charge_hands.is_out():
@@ -456,8 +461,11 @@ func _prop_in_reach(eye: Vector3, ahead: Vector3) -> Dictionary:
 	return {} if prop.get("aside", false) and doors.is_faced(eye, ahead) else prop
 
 
-## The one thing the key would work on for somebody with these eyes: {item}, {loose}, {prop} or {door}, or nothing.
+## The one thing the key would work on for somebody with these eyes: {package}, {item}, {loose}, {prop} or {door}, or nothing.
 func _meant(eye: Vector3, ahead: Vector3) -> Dictionary:
+	var package: Dictionary = game.packages.in_reach(eye, ahead) if game.is_on() else {}
+	if package:
+		return {"package": package}
 	var item := _loot_in_reach(eye, ahead)
 	var prop := _prop_in_reach(eye, ahead)
 	if item and not (item.off > BESIDE_DRAWER and prop.get("direct", false) and not prop.on):
@@ -535,11 +543,11 @@ func _show_what_can_be_used() -> void:
 		return
 	var eye := player.camera.global_position
 	var meant := _meant(eye, player.aim_dir())
-	if rifle.is_busy() and not meant.has("item") and not meant.get("prop", {}).get("quick", false):
+	if rifle.is_busy() and not meant.has("item") and not meant.has("package") and not meant.get("prop", {}).get("quick", false):
 		hint.point_at(null)
 		return
 	var heavy := haul.in_reach(eye, player.aim_dir()) if _may_haul() else null
-	for what: String in ["item", "loose", "prop"]:
+	for what: String in ["package", "item", "loose", "prop"]:
 		if meant.has(what):
 			var also := ", %s to carry" % Settings.label_for("T") if heavy and what == "prop" and meant.prop.thing == heavy else ""
 			hint.point_at(meant[what].node, meant[what].spot, "F", meant[what].text + also)
@@ -646,6 +654,9 @@ func use() -> void:
 		return
 	var meant := _meant(player.camera.global_position, player.aim_dir())
 	# Resolve once at the press. No hand animation or deferred retry can target different loot.
+	if meant.has("package"):
+		game.take_package(meant.package.number)
+		return
 	if meant.has("item"):
 		game.want(meant.item.number)
 		return

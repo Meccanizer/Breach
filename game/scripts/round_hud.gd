@@ -14,11 +14,13 @@ const HURT_FADE := 1.6
 
 var game: Match
 var warning_text := ""
+var drop_off_text := "" ## while I stand at home with a package
 var hurt: ColorRect
 var pause: Control
 
 var banner_title := ""
 var _subtitle := ""
+var _goal := "" ## a line under it: what one's side has to do
 var _big_left := 0.0
 var _lines: Array[Dictionary] = []
 var _hurt := 0.0
@@ -85,9 +87,10 @@ func tell(text: String) -> void:
 		_lines.pop_front()
 
 
-func say(title: String, below := "", seconds := BIG_FOR) -> void:
+func say(title: String, below := "", seconds := BIG_FOR, goal := "") -> void:
 	banner_title = title
 	_subtitle = below
+	_goal = goal
 	_big_left = seconds
 	if _banner_tween:
 		_banner_tween.kill()
@@ -104,6 +107,7 @@ func _process(delta: float) -> void:
 	if game == null or not game.is_on():
 		return
 	_update_warning()
+	_update_drop_off()
 	if _health_target != game.vitals.health:
 		_health_target = game.vitals.health
 		if _health_tween:
@@ -133,7 +137,7 @@ func _process(delta: float) -> void:
 		if line.left <= 0:
 			_lines.erase(line)
 	var now := [game.alive(0), game.alive(1), ceili(game.time_left), game.vitals.health, game.vitals.helmet, game.vitals.vest, game.vitals.vest_kind, size,
-			game.medkit_equipped, game.medkit_pending, game.healing_left, warning_text, _warning_entry]
+			game.medkit_equipped, game.medkit_pending, game.healing_left, warning_text, _warning_entry, drop_off_text]
 	if now != _shown or animating or _phase_for <= CLOSE + 0.1:
 		_shown = now
 		queue_redraw()
@@ -147,12 +151,17 @@ func _update_warning() -> void:
 		game.outside.MARKED:
 			warning_text = "You are marked: attackers can see you"
 		_:
-			warning_text = ""
+			warning_text = "You are marked: defenders can see you" if game.packages.is_marked(game.session.me()) else ""
 	if (not previous and warning_text) or (previous.begins_with("Get") and warning_text.begins_with("You")):
 		if _warning_tween:
 			_warning_tween.kill()
 		_warning_entry = 0.0
 		_warning_tween = HudLook.motion(self, 0.24, func(t: float) -> void: _warning_entry = t)
+
+
+func _update_drop_off() -> void:
+	var left := game.packages.drop_off_left(game.session.me()) if game.phase == MatchRules.FIGHT else -1.0
+	drop_off_text = "" if left < 0.0 else "Stay here: dropping off   %.1f s" % left if game.time_left >= left else "The time runs out first: %.1f s" % game.time_left
 
 
 func _draw() -> void:
@@ -164,6 +173,8 @@ func _draw() -> void:
 	_draw_clock(bounds.x / 2.0)
 	_draw_vitals(bounds.y)
 	_draw_messages(bounds)
+	if drop_off_text:
+		_draw_drop_off(bounds)
 	if _treatment_entry > 0.0:
 		_draw_treatment(bounds)
 
@@ -188,7 +199,7 @@ func _draw_clock(middle: float) -> void:
 		var roster := maxi(1, game.teams.values().count(team))
 		HudLook.ticks(self, Rect2(x - 37, clock_y + 48, 74, 2), float(alive) / roster, team_color, mini(16, roster))
 	var note: String = {MatchRules.WAITING: "Waiting for everyone to load", MatchRules.COUNTDOWN: "Get ready",
-			MatchRules.LOOTING: "Scout outside" if game.scouting() else "Search the house",
+			MatchRules.LOOTING: "Scout outside and listen for the beeping" if game.scouting() else "Search the house",
 			MatchRules.FIGHT: "Attackers are coming" if game.my_team() == 1 else "Eliminate the defenders", MatchRules.OVER: "Next round"}[game.phase]
 	var fade := 1.0 if game.phase == MatchRules.WAITING else clampf(CLOSE - _phase_for, 0.0, 1.0)
 	if fade > 0.0:
@@ -220,6 +231,8 @@ func _draw_messages(bounds: Vector2) -> void:
 		var y := 103.0 - (1.0 - _banner_entry) * 10.0
 		HudLook.write(self, Vector2(mid, y + 24), banner_title, 33, Color(HudLook.PAPER, opacity), HORIZONTAL_ALIGNMENT_CENTER)
 		HudLook.write(self, Vector2(mid, y + 48), HudLook.fit(_subtitle, 17, bounds.x - 100), 17, Color(HudLook.PAPER, opacity * 0.92), HORIZONTAL_ALIGNMENT_CENTER)
+		if _goal:
+			HudLook.write(self, Vector2(mid, y + 74), _goal, 17, Color(HudLook.BRASS, opacity), HORIZONTAL_ALIGNMENT_CENTER)
 	if warning_text:
 		var y := 176.0 - (1.0 - _warning_entry) * 9.0
 		draw_style_box(HudLook.style(Color(HudLook.DARK, 0.68 * _warning_entry), Color(BAD, _warning_entry * 0.75)), Rect2(mid - 190, y, 380, 33))
@@ -234,6 +247,16 @@ func _draw_messages(bounds: Vector2) -> void:
 		var fade: float = minf(line.entry, line.left * 2.6)
 		draw_style_box(HudLook.style(Color(HudLook.DARK, 0.56 * fade), Color(HudLook.LINE, fade)), Rect2(x, y, width, 25))
 		HudLook.write(self, Vector2(x + 12, y + 17), text, 15, Color(HudLook.PAPER, fade), HORIZONTAL_ALIGNMENT_LEFT, false)
+
+
+## A bar that fills while a package is dropped off, red when the round will end before.
+func _draw_drop_off(bounds: Vector2) -> void:
+	var at := Vector2(bounds.x / 2 - 170, bounds.y - 204)
+	var left := maxf(0.0, game.packages.drop_off_left(game.session.me()))
+	var color := BAD if game.time_left < left else HudLook.BRASS
+	draw_style_box(HudLook.style(Color(HudLook.DARK, 0.68), Color(color, 0.75)), Rect2(at, Vector2(340, 52)))
+	HudLook.write(self, at + Vector2(170, 25), drop_off_text, 16, BAD if game.time_left < left else HudLook.PAPER, HORIZONTAL_ALIGNMENT_CENTER, false)
+	HudLook.ticks(self, Rect2(at + Vector2(14, 38), Vector2(312, 5)), 1.0 - left / game.packages.DROP_OFF, color, 18)
 
 
 func _draw_treatment(bounds: Vector2) -> void:
@@ -261,24 +284,25 @@ func _on_phase(now: int) -> void:
 		_phase_entry = t
 		queue_redraw())
 	var attacks := game.my_team() == 0
+	var goal := "Find a beeping package and bring it back to your start." if attacks else "Don't let the attackers carry off a package."
 	match now:
 		MatchRules.WAITING, MatchRules.COUNTDOWN:
 			if attacks:
-				say(Gear.role_of(game.role).title, "You attack. " + _list(game.pack), 9.0)
+				say(Gear.role_of(game.role).title, "You attack. " + _list(game.pack), 9.0, goal)
 			else:
-				say("Defend the house", "You have no weapon yet. Search drawers, wardrobes and boxes.", 9.0)
+				say("Defend the house", "You have no weapon yet. Search drawers, wardrobes and boxes.", 9.0, goal)
 		MatchRules.LOOTING:
 			if attacks:
 				var text := "Plant charges now. Detonate when the barriers drop." if game.has_item("strip") or game.has_item("charge") else "Choose an entry point. The barriers drop in %d seconds." % ceili(game.time_left)
-				say("Scout the house", text)
+				say("Scout the house", text, BIG_FOR, goal)
 			else:
-				say("Find a weapon", "The attackers come in %d seconds." % ceili(game.time_left))
+				say("Find a weapon", "The attackers come in %d seconds." % ceili(game.time_left), BIG_FOR, goal)
 		MatchRules.FIGHT:
 			say("Go!" if attacks else "They are coming")
 		MatchRules.OVER:
 			var won := game.winner == game.my_team()
 			var why: String = {MatchRules.KILLED: "Every defender is down." if game.winner == 0 else "Every attacker is down.",
-					MatchRules.TIME: "The time is up.", MatchRules.LEFT: "The other side has left."}.get(game.how, "")
+					MatchRules.TIME: "The time is up.", MatchRules.LEFT: "The other side has left.", MatchRules.DELIVERED: "The attackers got away with a package."}.get(game.how, "")
 			var mine := game.my_team()
 			say("%s win" % SIDES[game.winner], "%s  %s   %d : %d" % [why, "Your team won this round." if won else "Your team lost this round.", game.session.score[mine], game.session.score[1 - mine]], 20.0)
 

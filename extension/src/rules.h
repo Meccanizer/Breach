@@ -38,7 +38,7 @@ class MatchRules : public godot::RefCounted {
 
 public:
     enum Phase { WAITING, COUNTDOWN, LOOTING, FIGHT, OVER };
-    enum Win { NONE, KILLED, TIME, LEFT };
+    enum Win { NONE, KILLED, TIME, LEFT, DELIVERED };
 
     void add(int id, int team) { match.add(id, core::Team(team ? 1 : 0)); }
     void loaded(int id) { match.loaded(id); }
@@ -46,6 +46,7 @@ public:
     void adjust_time(float seconds) { match.adjust_time(seconds); }
     void skip_prep() { match.skip_prep(); }
     void force_win(int team) { match.force_win(core::Team(team ? 1 : 0)); }
+    void deliver(int id) { match.deliver(id); }
     void died(int id) { match.died(id); }
     void left(int id) { match.left(id); }
     void step(float seconds) { match.step(seconds); }

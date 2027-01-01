@@ -74,6 +74,7 @@ var throws_away := false ## and the old magazine is empty, so it is not kept
 var racks := false ## this reload ends with racking the slide or bolt, because the gun ran completely empty
 var sprinting := false ## wanted: the gun is held low
 var holding := false ## its owner has something else in the left hand: the gun is down until that is gone
+var barred: Array[WeaponStats] = [] ## these stay put away, see bar()
 var stowed := false ## and out of sight, because both hands are needed
 var hauling := false ## they have furniture, see Haul
 var lowered := 0.0 ## 0 ready, 1 fully down
@@ -341,17 +342,41 @@ func cycle(direction: int) -> void:
 		return
 	for step in range(1, guns.size()):
 		var slot := posmod(current + direction * step, guns.size())
-		if guns[slot] != null:
+		if guns[slot] != null and not guns[slot] in barred:
 			switch_to(slot)
 			return
 
 
 ## Puts another of its guns in hand. Each keeps the rounds it had.
 func switch_to(which: int) -> void:
-	if which < 0 or which >= guns.size() or guns[which] == stats:
+	if which < 0 or which >= guns.size() or guns[which] == stats or guns[which] in barred:
 		return
 	_rounds[stats] = ammo
 	_take_up(guns[which])
+
+
+## Puts these guns out of reach of the hands, [] for none. One in hand makes way for another, or for bare hands.
+func bar(these: Array[WeaponStats]) -> void:
+	barred = these
+	if _armed and not stats in barred:
+		return
+	if _armed:
+		_rounds[stats] = ammo
+		_armed = false
+		reloading = false
+		_reload_next = false
+		_loading = ""
+		_reload_left = 0.0
+		trigger = false
+	var free := _free()
+	if free:
+		_armed = true
+		_take_up(stats if stats in free else free[0])
+
+
+## The guns the hands may take.
+func _free() -> Array[WeaponStats]:
+	return guns.filter(func(gun: WeaponStats) -> bool: return gun != null and not gun in barred)
 
 
 func _take_up(gun: WeaponStats) -> void:
@@ -397,11 +422,15 @@ func give(all: Array, rounds: Array, spare: Dictionary) -> void:
 		_spare[all[i]] = []
 	for gun: WeaponStats in spare:
 		_spare[gun] = spare[gun].duplicate()
-	_armed = not all.is_empty()
+	var free := _free()
+	_armed = not free.is_empty()
 	reloading = false
 	trigger = false
 	if _armed:
-		_take_up(guns[0])
+		_take_up(free[0])
+	elif not guns.is_empty():
+		stats = guns[0]
+		ammo = _rounds[stats]
 
 
 func add_gun(gun: WeaponStats, rounds: int) -> void:
@@ -412,7 +441,9 @@ func add_gun(gun: WeaponStats, rounds: int) -> void:
 		guns.append(gun)
 		if model:
 			model.prepare(gun)
-	if not _armed:
+	if not _armed and gun == stats: # the one last held, and the hands are bare
+		ammo = rounds
+	if not _armed and not gun in barred:
 		_armed = true
 		_take_up(gun)
 
@@ -423,9 +454,10 @@ func lose_gun(gun: WeaponStats) -> int:
 	guns.erase(gun)
 	_rounds.erase(gun)
 	if gun == stats:
-		_armed = not guns.is_empty()
+		var free := _free()
+		_armed = not free.is_empty()
 		if _armed:
-			_take_up(guns[0])
+			_take_up(free[0])
 	return rounds
 
 

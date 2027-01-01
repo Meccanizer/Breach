@@ -5,6 +5,7 @@ extends Node
 ## the same way. Each computer decides only where its own player is. Without a round it does nothing: free play.
 
 const BlastEffects := preload("res://scripts/blast_effects.gd")
+const Packages := preload("res://scripts/packages.gd")
 
 signal phase_began(now: int)
 signal someone_died(id: int, by: int)
@@ -53,6 +54,8 @@ const ASKS := {
 	&"plant": [TYPE_STRING, TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3],
 	&"set_off": [TYPE_STRING, TYPE_INT],
 	&"medkit": [TYPE_INT, TYPE_BOOL], # request number, start or cancel
+	&"grab": [TYPE_INT], # a package
+	&"put_package": [],
 	# about furniture and small things: SharedThings hears these
 	&"things": [TYPE_INT, TYPE_INT],
 	&"use": [TYPE_INT, TYPE_STRING],
@@ -92,6 +95,7 @@ var _fight_token := 0 ## first sent by the host when Fight starts, never valid d
 var _next_push := 0 # when a window may be pushed again, in milliseconds
 var things: SharedThings ## only in a round with others
 var bodies := {} ## by player: what shows them. Mine is hidden until I fall
+var packages: Packages ## what the attackers are after; only in a round
 var teams := {} ## by player, as the round began
 var _names := {} ## by player, also of those who have left
 
@@ -120,6 +124,7 @@ var _kit_serials := {} ## last request per player, even after it ends
 var _healing := {} ## remaining HP by player, on the host
 var _states := {} ## the newest from everybody
 var _places := {} ## where they started
+var _home := Vector3.ZERO ## where the attackers did
 var _blames := 0 ## whose charge is going off right now
 var _next_number := 1
 var _repeat := 0.0
@@ -151,7 +156,7 @@ func _ready() -> void:
 		make_body = func() -> Node3D: return avatar.new()
 	for what: StringName in ASKS:
 		hears[what] = _on_asked.bind(what)
-	for what: String in ["phase", "people", "shots", "reloads", "blows", "climbs", "door_now", "smokes", "taken", "dropped", "lay_result", "health", "hit", "death", "walls", "planted", "blown", "healing", "went", "lies", "outside", "exposed", "equipment"]:
+	for what: String in ["phase", "people", "shots", "reloads", "blows", "climbs", "door_now", "smokes", "taken", "dropped", "lay_result", "health", "hit", "death", "walls", "planted", "blown", "healing", "went", "lies", "outside", "exposed", "equipment", "packages"]:
 		hears[StringName(what)] = _on_told.bind(StringName("_on_" + what))
 	rifle.owner_number = _me
 	rifle.host_validates = is_host()
@@ -180,6 +185,10 @@ func _begin() -> void:
 	player.global_transform = places[_me]
 	for id: int in teams:
 		_add_body(id, places[id])
+	packages = Packages.new()
+	packages.game = self
+	packages.home = _home
+	add_child(packages)
 	var roles := _roles()
 	role = roles.get(_me, "")
 	pack = Gear.Pack.of_role(role) if role else Gear.Pack.new()
@@ -340,6 +349,7 @@ func _starts() -> Dictionary:
 			here[other] = one
 		if team == session.ATTACKERS:
 			here = here.slice(0, 1)
+			_home = (here[0] as Node3D).global_position if here else player.global_position
 		var ids := _team(team)
 		for i in ids.size():
 			var at: Transform3D = (here[i % here.size()] as Node3D).global_transform if here else player.global_transform
@@ -538,6 +548,8 @@ func _on_asked(from: int, about: Array, what: StringName) -> void:
 		&"loaded":
 			_rules.loaded(from)
 			_say_to(from, &"phase", _phase_now())
+			if packages.placed:
+				_say_to(from, &"packages", [packages.state()])
 		&"me": _hear_state(from, about[0])
 		&"shot": _hear_shot(from, about[0], about[1], about[2], about[3])
 		&"reload": _hear_reload(from, about[0], about[1])
@@ -553,6 +565,8 @@ func _on_asked(from: int, about: Array, what: StringName) -> void:
 		&"plant": _hear_plant(from, about[0], about[1], about[2], about[3])
 		&"set_off": _hear_set_off(from, about[0], about[1])
 		&"medkit": _hear_medkit(from, about[0], about[1])
+		&"grab": packages.grab(from, about[0])
+		&"put_package" when _rules.may_fight(from): packages.drop(from, true)
 		_ when things: things.hear(from, what, about)
 
 
@@ -561,6 +575,7 @@ func _on_asked(from: int, about: Array, what: StringName) -> void:
 func _lead(delta: float) -> void:
 	var before := phase # left() can also finish a round between steps
 	_rules.step(0.0 if timer_frozen and phase != MatchRules.OVER else delta)
+	packages.lead(delta) # one brought home ends the round
 	if _rules.phase() == MatchRules.OVER:
 		timer_frozen = false
 	_repeat -= delta
@@ -621,7 +636,8 @@ func _hear_state(id: int, state: PackedFloat32Array) -> void:
 		state[10] += flags & Gear.HANDS_BITS
 	elif held == "detonator" and _planted.values().any(func(one: Dictionary) -> bool: return one.by == id):
 		state[10] += flags & Gear.HANDS_BITS
-	if not gun_name(int(state[11])) in _packs[id].guns:
+	var shown := gun_name(int(state[11]))
+	if not shown in _packs[id].guns or _barred(id, shown):
 		state[11] = -1
 	_states[id] = state
 	outside.observe(self, id, at) # catch a brief re-entry between host steps
@@ -640,7 +656,7 @@ func _hear_shot(id: int, gun: int, from: Vector3, way: Vector3, dice: int) -> vo
 	var carried: Gear.Pack = _packs[id]
 	if not name in carried.guns:
 		return
-	if _healing.has(id) or not _rules.may_shoot(id) or carried.rounds[name] <= 0 or (
+	if _healing.has(id) or not _rules.may_shoot(id) or _barred(id, name) or carried.rounds[name] <= 0 or (
 			dice < 1 or dice > 0x7fffffff or not is_finite(way.length()) or way.length() < 0.5 or from.distance_to(_place_of(id)) > REACH):
 		# Local prediction ran synchronously just before this request.
 		if id == _me and rifle.stats and rifle.stats.gun == gun:
@@ -658,24 +674,29 @@ func _hear_shot(id: int, gun: int, from: Vector3, way: Vector3, dice: int) -> vo
 	_say(&"shots", [id, gun, from, way, dice])
 
 
+## Somebody who carries a package has only their sidearm.
+func _barred(id: int, gun: String) -> bool:
+	return packages.carries(id) and not gun in Gear.SIDEARMS
+
+
 func _hear_blow(id: int, eye: Vector3, way: Vector3, butt: bool) -> void:
 	var now := Time.get_ticks_msec()
 	if not _rules.may_melee(id) or way.length() < 0.5 or eye.distance_to(_place_of(id)) > REACH or now - _blows.get(id, -10000) < BLOW_PAUSE:
 		return
 	_blows[id] = now
-	butt = butt and not _packs[id].guns.is_empty()
+	butt = butt and _packs[id].guns.any(func(gun: String) -> bool: return not _barred(id, gun))
 	_say(&"blows", [id, butt, world.blow(eye, way.normalized(), butt, id, _rules.may_fight(id))])
 
 
 func _hear_reload(id: int, gun: int, seconds: float) -> void:
-	if gun_name(gun) in _packs[id].guns:
+	if gun_name(gun) in _packs[id].guns and not _barred(id, gun_name(gun)):
 		_say(&"reloads", [id, clampf(seconds, 0.5, 8.0), gun])
 
 
 ## rounds: how many are in the gun now. That tells which magazine it was.
 func _hear_reloaded(id: int, gun: int, rounds: int) -> void:
 	var name := gun_name(gun)
-	if name in _packs[id].guns:
+	if name in _packs[id].guns and not _barred(id, name):
 		_packs[id].reload(name, rounds - mini(_packs[id].rounds[name], Gear.stats_of(name).chamber))
 		_tell_equipment(id)
 
@@ -842,6 +863,7 @@ func hurt(id: int, zone: int, gun: int, damage: float, at: Vector3, way: Vector3
 	if _vitals[id].is_dead():
 		_healing.erase(id)
 		_rules.died(id)
+		packages.drop(id)
 		_drop(_packs[id].contents(), _place_of(id))
 		_packs[id] = Gear.Pack.new()
 		_say(&"death", [id, by, zone, way, gun, at, damage])
@@ -951,6 +973,7 @@ func player_left(id: int) -> void:
 	_healing.erase(id)
 	if admin:
 		admin.forget(id)
+	packages.drop(id)
 	_rules.left(id)
 	_say(&"went", [id])
 
@@ -1172,6 +1195,10 @@ func _on_healing(about: Array) -> void:
 			_clear_medkit()
 
 
+func _on_packages(about: Array) -> void:
+	packages.take_state(about[0])
+
+
 func _on_went(about: Array) -> void:
 	var id: int = about[0]
 	_gone[id] = true
@@ -1209,6 +1236,14 @@ func want(number: int) -> void:
 		if left:
 			loot.drop(left, had, _before(player.global_position, player.rotation.y) + Vector3.UP * 0.5)
 		_on_taken([number, _me, item, rounds, left])
+
+
+func take_package(number: int) -> void:
+	_ask(&"grab", [number])
+
+
+func put_package_down() -> void:
+	_ask(&"put_package", [])
 
 
 ## Requests a drop as soon as the inventory cell is clicked.
