@@ -24,6 +24,7 @@ func run() -> void:
 	await furniture()
 	await edge_lighting()
 	await hallway_decoration()
+	await doors()
 	for map: String in ["hallway", "hallway_sun", "break_in", "break_in_sun", "apartments", "apartments_sun"]:
 		await frames_in_map(map)
 	print("Destruction checks ", "passed" if failures == 0 else "failed")
@@ -156,6 +157,53 @@ func hallway_decoration() -> void:
 	check(not is_instance_valid(note) and not is_instance_valid(board), "Hallway notice board and notes lose their wall mount")
 	check(world.box_kind(rid) == 0, "Destroyed note no longer blocks bullets")
 	manager.queue_free()
+	world.queue_free()
+	await frames(2)
+
+
+## A double door and a glass door: handles that mirror each other, and leaves that go whole at 80 percent, without planks.
+func doors() -> void:
+	var world := GameWorld.new()
+	var props = load("res://scripts/props.gd").new()
+	props.world = world
+	var doors = load("res://scripts/doors.gd").new()
+	doors.world = world
+	doors.props = props
+	var leaves: Array[BreakablePanel] = [Kit.panel(Kit.WOOD, Vector3(0, 0, 0), Vector3.BACK, 1.0, 2.125, 0.06),
+			Kit.panel(Kit.WOOD, Vector3(1, 0, 0), Vector3.BACK, 1.0, 2.125, 0.06),
+			Kit.glass_door(Vector3(3, 0, 0), Vector3.BACK, 1), Kit.glass_door(Vector3(4, 0, 0), Vector3.BACK, 2)]
+	leaves[0].hinge = 1
+	leaves[1].hinge = 2
+	for leaf in leaves:
+		world.add_child(leaf)
+	world.add_child(props)
+	world.add_child(doors)
+	root.add_child(world)
+	await frames(4)
+	for pair: Array in [[leaves[0], leaves[1]], [leaves[2], leaves[3]]]:
+		var width: float = pair[0].columns * Kit.PIECE[pair[0].panel_material]
+		for face in 2:
+			var boxes: Array[AABB] = []
+			for leaf: BreakablePanel in pair:
+				var mesh: MeshInstance3D = doors._handles[leaf][face].get_node("Mesh")
+				boxes.append(leaf.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb())
+			var label := "%s handles, face %d" % [pair[0].panel_material, face]
+			check(absf(boxes[0].position.x - (width - boxes[1].end.x)) < 0.001 and absf(boxes[0].end.x - (width - boxes[1].position.x)) < 0.001, label + " mirror each other")
+			check(absf(boxes[0].position.y - boxes[1].position.y) < 0.001 and absf(boxes[0].position.z - boxes[1].position.z) < 0.001, label + " at one height")
+			# the plate is by the edge that opens, the lever reaches from it towards the hinges
+			check(absf(width - boxes[0].end.x - 0.059) < 0.002 and boxes[0].get_center().x < width - doors.HANDLE_FROM_EDGE, label + " point to the hinges")
+	for leaf: BreakablePanel in [leaves[0], leaves[2]]:
+		var area := Kit.solid_area(leaf)
+		var most := 0.0
+		for i in 400:
+			if leaf.hole_area() >= area - 0.001:
+				break
+			most = leaf.hole_area() / area
+			world.strike(leaf, leaf.to_global(Vector3(0.1 + 0.08 * (i * 7 % 11), 0.2 + 0.13 * (i * 5 % 13), 0)), Vector3.FORWARD, 900)
+			await frames(1)
+		await frames(3)
+		check(leaf.hole_area() >= area - 0.001 and most < 0.8 and most > 0.5, "Door %d went whole, after %.2f gone" % [leaf.panel_material, most])
+		check(doors.handles(leaf) == 0 and props.pieces() == 0, "Door %d left no handle and no planks" % leaf.panel_material)
 	world.queue_free()
 	await frames(2)
 

@@ -9,12 +9,12 @@ const REACH := Props.REACH ## meters from the eye
 const LOOK := 0.75 ## how directly one has to look at the handle, as a cosine, when not at the leaf itself
 const HANDLE_HEIGHT := 1.0
 const HANDLE_FROM_EDGE := 0.08
+const PLATE := 0.049 ## how far the plate is left of the handle mesh's origin; the lever points right from it
 const SPACE := 0.18 ## meters kept free ahead of a moving leaf
 const HEAVY := 45.0 ## kilograms: such a thing bars a door
 const SHOVE := 2.0 ## m/s a door gives to what it runs into
 const STUCK := 0.5 ## m/s: slower than this in spite of the shove, a thing has nowhere to go
-const SLABS := [[0.0, 0.0, 0.5, 0.42], [0.5, 0.0, 0.5, 0.3], [0.0, 0.42, 0.42, 0.58], [0.42, 0.42, 0.58, 0.26], [0.5, 0.68, 0.5, 0.32]] ## what a door falls into: left, low, wide and high, as shares of it
-const USABLE := 0.35 ## a door with a larger share of it gone can't be used
+const USABLE := 0.8 ## a door with a larger share of it gone can't be used; that much and it breaks apart, see core/tuning.h
 
 @export var world: GameWorld
 @export var debris: Debris
@@ -23,6 +23,7 @@ const USABLE := 0.35 ## a door with a larger share of it gone can't be used
 var _doors: Array[BreakablePanel] = []
 var _handles := {} # by door: its handles
 var _frame: ArrayMesh # of every glass door
+var _mirrored: ArrayMesh # the handle with its lever pointing the other way
 var _leaf := BoxShape3D.new()
 var _pushed := {} # by door: what it shoved a moment ago
 var _barred := {} # those that are held up
@@ -209,16 +210,55 @@ func _is_barred(door: BreakablePanel, way: int) -> bool:
 	return barred
 
 
+## On both faces the plate is at the edge that opens and the lever points to the hinges, so that the two
+## leaves of a double door mirror each other.
 func _add_handles(door: BreakablePanel) -> void:
 	var pair: Array[Node3D] = []
+	var to_hinge := -1.0 if door.hinge == 1 else 1.0
+	# on a glass door they sit on the wood, which stands out from the pane
+	var faces := Vector2(_frame.get_aabb().end.z, _frame.get_aabb().position.z) if door.panel_material == Kit.GLASS else Vector2(0, -door.thickness)
 	for front: bool in [true, false]:
 		var handle := Furniture.make("door_handle")
-		handle.position = _handle_spot(door) + Vector3(0, 0, 0.0 if front else -door.thickness)
+		handle.position = _handle_spot(door) + Vector3(PLATE * to_hinge, 0, faces.x if front else faces.y)
 		handle.rotation.y = 0.0 if front else PI
+		if to_hinge != (1.0 if front else -1.0): # turned around, its right is the door's left
+			var mesh: MeshInstance3D = handle.get_node("Mesh")
+			if _mirrored == null:
+				_mirrored = _mirror(mesh.mesh)
+			mesh.mesh = _mirrored
 		door.add_child(handle)
 		pair.append(handle)
 	_handles[door] = pair
 	_light_frame(door)
+
+
+## Left for right. A mirrored node would do as well, but turns its faces inside out in places.
+static func _mirror(mesh: Mesh) -> ArrayMesh:
+	var mirrored := ArrayMesh.new()
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i in vertices.size():
+			vertices[i].x = -vertices[i].x
+			normals[i].x = -normals[i].x
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		if arrays[Mesh.ARRAY_TANGENT] != null:
+			var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+			for i in range(0, tangents.size(), 4):
+				tangents[i] = -tangents[i]
+				tangents[i + 3] = -tangents[i + 3]
+			arrays[Mesh.ARRAY_TANGENT] = tangents
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vertices.size()))
+		for i in range(0, order.size(), 3): # the other way round, to face outwards still
+			var second := order[i + 1]
+			order[i + 1] = order[i + 2]
+			order[i + 2] = second
+		arrays[Mesh.ARRAY_INDEX] = order
+		mirrored.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mirrored.surface_set_material(surface, mesh.surface_get_material(surface))
+	return mirrored
 
 
 func _add_frame(door: BreakablePanel) -> void:
@@ -272,38 +312,18 @@ func _drop_frame(door: BreakablePanel) -> void:
 			debris.throw(door.global_transform * at, door.global_basis.z * randf_range(-1.5, 1.5) + Vector3(randf_range(-0.6, 0.6), randf_range(-0.5, 1), randf_range(-0.6, 0.6)), Kit.WOOD, randf_range(0.07, 0.2))
 
 
-## Too little of it was left to hold together: the rest falls out of the doorway in a few large parts.
-func _fall_apart(door: BreakablePanel, blast: bool) -> void:
-	for handle: Node3D in _handles.get(door, []):
-		handle.queue_free()
-	_handles[door] = []
-	if props == null:
-		return
-	var size := _size(door)
-	for part: Array in SLABS:
-		var slab := MeshInstance3D.new()
-		slab.mesh = BoxMesh.new()
-		slab.mesh.size = Vector3(size.x * part[2] - 0.04, size.y * part[3] - 0.04, door.thickness)
-		slab.material_override = door.face
-		var middle := Vector3(size.x * (part[0] + part[2] / 2), size.y * (part[1] + part[3] / 2), -door.thickness / 2)
-		var way := door.global_basis.z * randf_range(-1.0, 1.0) * (4.0 if blast else 1.0) + door.global_basis.x * randf_range(-0.3, 0.3)
-		props.toss_in(slab, door.global_transform * Transform3D(Basis(), middle), way, 3.0, "wood")
-		slab.free()
-
-
-func _on_pieces_broken(panel: BreakablePanel, places: PackedVector3Array, blast: bool) -> void:
+## So much of a door gone takes the rest with it, see core/tuning.h; it comes down in the same chips as any wall.
+func _on_pieces_broken(panel: BreakablePanel, places: PackedVector3Array, _blast: bool) -> void:
 	if panel.hinge > 0 and panel.panel_material == Kit.GLASS: # the handles are on the frame
 		if panel.hole_area() >= _size(panel).x * _size(panel).y - 0.001:
 			_drop_frame(panel)
 		return
-	if panel.hinge > 0 and panel.hole_area() >= _size(panel).x * _size(panel).y - 0.001:
-		_fall_apart(panel, blast)
-		return
 	if handles(panel) == 0:
 		return
+	var gone := panel.hinge > 0 and panel.hole_area() >= _size(panel).x * _size(panel).y - 0.001
 	var spot := panel.global_transform * _handle_spot(panel)
 	for place in places:
-		if place.distance_to(spot) < 0.09:
+		if gone or place.distance_to(spot) < 0.09:
 			for handle: Node3D in _handles[panel]:
 				handle.queue_free()
 			_handles[panel] = []

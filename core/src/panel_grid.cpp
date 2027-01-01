@@ -207,7 +207,7 @@ void PanelGrid::drop_loose() {
 
 bool PanelGrid::give_way() {
     const int total = cols_ * rows_;
-    if (hinge_ >= 0 && material_ != Material::Glass) {
+    if (hinge_ >= 0) { // wood or glass
         if (100LL * missing() < int64_t(total - left_out_) * tuning::DOOR_BREAK_PERCENT) return false;
     } else if (material_ != Material::Glass || solid_count_ >= total * tuning::GLASS_HOLDS) {
         return false;
@@ -284,7 +284,7 @@ std::vector<Cell> PanelGrid::break_open(Vec2 middle, Vec2 half, uint32_t seed) {
             if (dx * dx * dx * dx + dy * dy * dy * dy < 1) remove(c, r);
         }
     }
-    if (material_ == Material::Glass && removed_.size() > before) remove_all();
+    if (material_ == Material::Glass && hinge_ < 0 && removed_.size() > before) remove_all(); // a door's glass goes by the doors' rule
     // the surface breaks off in patches along the rim
     const float deepest = material_ == Material::Brick ? tuning::BRICK_DENT : material_ == Material::Concrete ? tuning::CONCRETE_DENT : 0;
     static constexpr float WAY[16][2] = {{1, 0}, {.92f, .38f}, {.71f, .71f}, {.38f, .92f}, {0, 1}, {-.38f, .92f}, {-.71f, .71f}, {-.92f, .38f},
