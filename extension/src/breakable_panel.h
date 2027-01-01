@@ -47,6 +47,10 @@ public:
     float hole_area() const { return open_area; } // square meters
     godot::Vector3 hole_center() const;           // of the largest hole, in the world, halfway through the wall
 
+    // Makes it a corner post: the panel is only the box around it, and these meshes, children of it, are what it looks like.
+    // They stay as they are, with their baked light, until something happens to the post, and come back with its repair.
+    void dress(const godot::Array &skins);
+
     core::PanelGrid new_grid() const;
     void show_grid(const core::PanelGrid &grid); // redraws, and collision changes too
     void redraw(const core::PanelGrid &grid);    // only how it looks
@@ -58,7 +62,15 @@ protected:
     void _validate_property(godot::PropertyInfo &property) const;
 
 private:
+    struct Coat {
+        godot::ObjectID node;
+        godot::Ref<godot::Mesh> whole;
+        godot::Ref<godot::ArrayMesh> worn;
+        godot::Transform3D into_panel;
+    };
+
     void redraw_if_ready();
+    void redraw_post(const core::PanelGrid &grid);
     void update_collision(const core::PanelGrid &grid, const std::vector<core::Rect> &rects);
 
     int hinge = 0;         // 1 or 2 makes it a door that hangs on its left or right edge, seen from the front
@@ -73,6 +85,8 @@ private:
     godot::PackedInt32Array gaps; // blocks of pieces that were never there: column, row, width and height of each
 
     godot::Ref<godot::ArrayMesh> panel_mesh;
+    std::vector<Coat> coats;
+    std::vector<core::MeshPart> coat_parts; // the whole ones, seen from the panel
     godot::RID body;
     std::vector<godot::RID> shapes;
     float open_area = 0;

@@ -168,6 +168,8 @@ func _copy_the_map() -> void:
 			if thing.mesh == null:
 				continue
 			if thing is BreakablePanel:
+				if thing.mesh.get_surface_count() == 0: # a corner post, whose skins are its children
+					continue
 				for material: Material in [thing.face, thing.edge]:
 					_copy(thing, material, 0, seen)
 				continue

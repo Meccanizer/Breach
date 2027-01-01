@@ -95,7 +95,65 @@ void BreakablePanel::show_grid(const core::PanelGrid &grid) {
     open_up(grid);
 }
 
+void BreakablePanel::dress(const Array &skins) {
+    coats.clear();
+    coat_parts.clear();
+    for (int i = 0; i < skins.size(); i++) {
+        MeshInstance3D *node = Object::cast_to<MeshInstance3D>(skins[i]);
+        ERR_CONTINUE(!node || node->get_parent() != this || node->get_mesh().is_null() || node->get_mesh()->get_surface_count() != 1);
+        Coat coat{ObjectID(node->get_instance_id()), node->get_mesh(), {}, node->get_transform()};
+        coat.worn.instantiate();
+        const Array arrays = coat.whole->surface_get_arrays(0);
+        const PackedVector3Array pos = arrays[Mesh::ARRAY_VERTEX], normal = arrays[Mesh::ARRAY_NORMAL];
+        const PackedFloat32Array tangent = arrays[Mesh::ARRAY_TANGENT];
+        const PackedVector2Array uv = arrays[Mesh::ARRAY_TEX_UV], uv2 = arrays[Mesh::ARRAY_TEX_UV2];
+        const PackedInt32Array index = arrays[Mesh::ARRAY_INDEX];
+        ERR_CONTINUE(normal.size() != pos.size() || uv.size() != pos.size() || tangent.size() != pos.size() * 4);
+        core::MeshPart part;
+        for (int k = 0; k < pos.size(); k++) {
+            part.pos.push_back(to_core(coat.into_panel.xform(pos[k])));
+            part.normal.push_back(to_core(coat.into_panel.basis.xform(normal[k])));
+            part.tangent.push_back(to_core(coat.into_panel.basis.xform(Vector3(tangent[k * 4], tangent[k * 4 + 1], tangent[k * 4 + 2]))));
+            part.uv.push_back({float(uv[k].x), float(uv[k].y)});
+            part.uv2.push_back(k < uv2.size() ? core::Vec2{float(uv2[k].x), float(uv2[k].y)} : core::Vec2{});
+        }
+        for (int k = 0; k < (index.is_empty() ? pos.size() : index.size()); k++) part.index.push_back(index.is_empty() ? k : index[k]);
+        coats.push_back(coat);
+        coat_parts.push_back(std::move(part));
+    }
+    redraw_if_ready();
+}
+
+void BreakablePanel::redraw_post(const core::PanelGrid &grid) {
+    const bool damaged = core::is_damaged(grid);
+    core::PostMesh built;
+    if (damaged) built = core::build_post(grid, coat_parts);
+    panel_mesh->clear_surfaces();
+    add_surface(panel_mesh, built.edge, edge, true);
+    if (get_mesh() != panel_mesh) set_mesh(panel_mesh);
+    for (size_t i = 0; i < coats.size(); i++) {
+        const Coat &coat = coats[i];
+        MeshInstance3D *node = Object::cast_to<MeshInstance3D>(ObjectDB::get_instance(coat.node));
+        if (!node) continue;
+        if (damaged) {
+            const Transform3D back = coat.into_panel.affine_inverse();
+            core::MeshPart &part = built.coats[i];
+            for (core::Vec3 &p : part.pos) p = to_core(back.xform(to_godot(p)));
+            for (std::vector<core::Vec3> *ways : {&part.normal, &part.tangent})
+                for (core::Vec3 &way : *ways) way = to_core(back.basis.xform(to_godot(way)));
+            coat.worn->clear_surfaces();
+            add_surface(coat.worn, part, Ref<Material>());
+        }
+        const Ref<Mesh> shown = damaged ? Ref<Mesh>(coat.worn) : coat.whole;
+        if (node->get_mesh() != shown) node->set_mesh(shown);
+    }
+}
+
 void BreakablePanel::redraw(const core::PanelGrid &grid) {
+    if (!coats.empty()) {
+        redraw_post(grid);
+        return;
+    }
     core::PanelMesh built = core::build_mesh(grid, {float(texture_offset.x), float(texture_offset.y)});
     if (drawn > 0) { // the slats lie on top of each other, which makes a thicker bundle
         const float top = grid.rows() * grid.piece(), flat = 1 - 0.92f * drawn, thick = 1 + 3 * drawn;
@@ -194,6 +252,7 @@ void BreakablePanel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_hinge"), &BreakablePanel::get_hinge);
     ClassDB::bind_method(D_METHOD("set_start_angle", "value"), &BreakablePanel::set_start_angle);
     ClassDB::bind_method(D_METHOD("get_start_angle"), &BreakablePanel::get_start_angle);
+    ClassDB::bind_method(D_METHOD("dress", "skins"), &BreakablePanel::dress);
     ClassDB::bind_method(D_METHOD("get_drawn"), &BreakablePanel::get_drawn);
     ClassDB::bind_method(D_METHOD("is_away"), &BreakablePanel::is_away);
     ClassDB::bind_method(D_METHOD("hole_area"), &BreakablePanel::hole_area);
