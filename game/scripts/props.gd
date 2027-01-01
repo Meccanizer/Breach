@@ -280,6 +280,22 @@ static func wake(thing: RigidBody3D) -> void:
 	PhysicsServer3D.body_set_state(thing.get_rid(), PhysicsServer3D.BODY_STATE_SLEEPING, false)
 
 
+## What lay on it or leaned against it notices that it is going or changing: a sleeping body would stay in the air.
+static func wake_around(what: RigidBody3D) -> void:
+	if not what.is_inside_tree():
+		return
+	var box := Carry.box_of(what)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = BoxShape3D.new()
+	query.shape.size = box.size + Vector3.ONE * 0.12
+	query.transform = what.global_transform * Transform3D(Basis(), box.get_center())
+	query.collision_mask = 1 | SMALL
+	query.exclude = [what.get_rid()]
+	for hit: Dictionary in what.get_world_3d().direct_space_state.intersect_shape(query, 32):
+		if hit.collider is RigidBody3D and not hit.collider.freeze:
+			wake(hit.collider)
+
+
 ## Hurts one part. When it has had enough it breaks off, and with it whatever it carried.
 func damage(thing: Node3D, part: String, amount: float, at: Vector3, way: Vector3) -> void:
 	var state: State = _states.get(thing)
@@ -568,6 +584,7 @@ func _volume(state: State) -> float:
 
 ## Takes a part off its thing.
 func _strip(state: State, part: String) -> void:
+	wake_around(state.thing)
 	for shape: CollisionShape3D in state.shapes.get(part, []):
 		_forget_box(shape)
 		shape.queue_free()
@@ -589,6 +606,7 @@ func _forget_box(shape: CollisionShape3D) -> void:
 
 
 func _remove(state: State) -> void:
+	wake_around(state.thing)
 	state.thing.queue_free()
 	_forget(state)
 
