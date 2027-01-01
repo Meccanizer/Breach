@@ -1,33 +1,24 @@
 class_name HudLook
-## How everything on the screen looks: enamel cream, oxide red and brass on dark olive plates with slanted ends, thin lines,
-## narrow type, and small signs in Cyrillic as on old machines. The signs only decorate; whatever one must know is in English too.
+## Shared finish for the in-match interface.
 
-const PAPER := Color(0.93, 0.89, 0.78)
-const RED := Color(0.79, 0.25, 0.17)
-const BRASS := Color(0.86, 0.65, 0.29)
-const DARK := Color(0.075, 0.085, 0.062)
-const PLATE := 0.55 ## how solid the plates are
-const SLANT := 0.35 ## how far a slanted end leans, per pixel of height
+const PAPER := Color("#fff1cc")
+const MUTED := Color("#d7cba7")
+const RED := Color("#ff7951")
+const BRASS := Color("#ffbc54")
+const ENAMEL := Color("#f3db9e")
+const DARK := Color("#15160e")
+const SURFACE := Color("#353422")
+const LINE := Color("#978762")
+const EDGE := 18.0
+const ITEM_KEYS := {"smoke": "7", "strip": "5", "charge": "6", "medkit": "H"}
+const TYPE := preload("res://art/type/IBMPlexMono-SemiBold.otf")
 
-## How each magazine is built: its width for its height, how far it curves, and its height compared with the longest.
-const MAGAZINES := {
-	"pistol": [0.36, 0.0, 0.72], "smg": [0.26, 0.0, 1.0], "rifle": [0.36, 0.55, 1.0], "sniper": [0.62, 0.0, 0.55], "shotgun": [0.5, 0.0, 0.75], "carbine": [0.36, 0.3, 1.0],
-	"glock": [0.36, 0.0, 0.72], "deagle": [0.42, 0.0, 0.78], "mp5": [0.26, 0.5, 0.95], "dmr": [0.4, 0.2, 0.75], "lmg": [0.75, 0.0, 0.8], "launcher": [0.5, 0.0, 0.6], "rpk": [0.4, 0.6, 1.0], "bizon": [0.26, 0.0, 1.0], "g36c": [0.36, 0.3, 1.0],
-}
-const SLICES := 10
-
-static var _font: SystemFont
 static var _theme: Theme
+static var _pictures := {}
 
 
-## Comes with Windows; other systems use what is closest. Nothing is shipped with the game.
 static func font() -> Font:
-	if _font == null:
-		_font = SystemFont.new()
-		_font.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial Narrow", "sans-serif"])
-		_font.font_weight = 600
-		_font.font_stretch = 80
-	return _font
+	return TYPE
 
 
 static func theme() -> Theme:
@@ -37,59 +28,123 @@ static func theme() -> Theme:
 	return _theme
 
 
-## A dark plate. lean: how far its left and right ends slant, in pixels at the top; x moves the left end, y the right one.
-static func plate(on: CanvasItem, at: Rect2, lean := Vector2.ZERO, solid := PLATE) -> void:
-	on.draw_colored_polygon(PackedVector2Array([at.position + Vector2(lean.x, 0), Vector2(at.end.x + lean.y, at.position.y), at.end, Vector2(at.position.x, at.end.y)]), Color(DARK, solid))
+static func ui_scale(bounds: Vector2) -> float:
+	return clampf(minf(bounds.x / 1280.0, bounds.y / 800.0), 0.4, 1.25)
 
 
-## A slanted bar, for edges and for things one counts. share: how much of it is filled.
-static func bar(on: CanvasItem, at: Rect2, color: Color, lean := 0.0) -> void:
-	on.draw_colored_polygon(PackedVector2Array([at.position + Vector2(lean, 0), Vector2(at.end.x + lean, at.position.y), at.end, Vector2(at.position.x, at.end.y)]), color)
+static func style(fill: Color, border: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = Color(border, border.a * 0.55)
+	box.border_width_bottom = 1
+	return box
+
+
+## Keep the current drawing transform so text can be rasterized in window pixels.
+static func layout(on: CanvasItem, origin: Vector2, zoom: Vector2) -> void:
+	var transform := Transform2D(0.0, zoom, 0.0, origin)
+	on.set_meta(&"hud_layout", transform)
+	on.draw_set_transform_matrix(transform)
+
+
+## Clipped corners and painted registration stripes from a stamped equipment plate.
+static func plate(on: CanvasItem, rect: Rect2, opacity := 0.56) -> void:
+	var a := rect.position
+	var b := rect.end
+	var cut := minf(9.0, rect.size.y * 0.22)
+	on.draw_colored_polygon(PackedVector2Array([
+		a + Vector2(cut, 0), Vector2(b.x, a.y), b - Vector2(0, cut),
+		b - Vector2(cut, 0), Vector2(a.x, b.y), a + Vector2(0, cut)
+	]), Color(DARK, opacity))
+
+
+static func panel(on: CanvasItem, rect: Rect2, accent := BRASS) -> void:
+	plate(on, rect, 0.76)
+	var start := rect.position + Vector2(12, 0)
+	on.draw_rect(Rect2(start, Vector2(rect.size.x - 12, 2)), Color(accent, 0.65))
+	for i in 3:
+		var at := start + Vector2(4 + i * 8, 2)
+		on.draw_line(at, at + Vector2(-4, 8), Color(RED, 0.9), 4)
+
+
+static func cell(on: CanvasItem, rect: Rect2, strength := 0.0, accent := ENAMEL) -> void:
+	on.draw_rect(rect, Color(accent, 0.045 + strength * 0.14))
+	on.draw_rect(Rect2(rect.position, Vector2(rect.size.x, 1)), Color(LINE, 0.4))
+	if strength > 0:
+		on.draw_rect(Rect2(rect.position, Vector2(4, rect.size.y)), Color(BRASS, strength))
+
+
+static func rule(on: CanvasItem, left: Vector2, width: float) -> void:
+	on.draw_line(left, left + Vector2(width, 0), Color(LINE, 0.7), 1.0)
+
+
+static func fit(text: String, font_size: int, width: float) -> String:
+	if font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
+		return text
+	while text and font().get_string_size(text + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
+		text = text.left(-1)
+	return text + "…"
+
+
+static func keycap(on: CanvasItem, rect: Rect2, text: String, accent := MUTED) -> void:
+	if text.is_empty():
+		return
+	on.draw_rect(rect, Color(accent, 0.13 * accent.a))
+	on.draw_rect(Rect2(rect.position, Vector2(2, rect.size.y)), Color(accent, accent.a * 0.7))
+	write(on, rect.get_center() + Vector2(0, 5), fit(text, 13, rect.size.x - 4), 13, accent, HORIZONTAL_ALIGNMENT_CENTER, false)
+
+
+static func icon(on: CanvasItem, item: String, rect: Rect2, strength := 1.0) -> void:
+	if not _pictures.has(item):
+		var path := "res://art/icons/%s.png" % item
+		_pictures[item] = load(path) if ResourceLoader.exists(path) else null
+	var picture: Texture2D = _pictures[item]
+	if picture == null:
+		return
+	var ratio := picture.get_size()
+	ratio *= minf(rect.size.x / ratio.x, rect.size.y / ratio.y)
+	var at := Rect2(rect.get_center() - ratio / 2.0, ratio)
+	on.draw_texture_rect(picture, Rect2(at.position + Vector2(0, 2), at.size), false, Color(0.02, 0.035, 0.04, strength * 0.7))
+	on.draw_texture_rect(picture, at, false, Color(1, 1, 1, strength))
+
+
+static func motion(on: Node, seconds: float, step: Callable, transition := Tween.TRANS_CUBIC) -> Tween:
+	var tween := on.create_tween().set_trans(transition).set_ease(Tween.EASE_OUT)
+	tween.tween_method(step, 0.0, 1.0, seconds)
+	return tween
+
+
+static func ticks(on: CanvasItem, rect: Rect2, share: float, color: Color, count := 16) -> void:
+	var width := rect.size.x / count
+	for i in count:
+		var at := Rect2(rect.position + Vector2(i * width, 0), Vector2(width - 2, rect.size.y))
+		on.draw_rect(at, Color(LINE, 0.8))
+		at.size.x *= clampf(share * count - i, 0.0, 1.0)
+		if at.size.x > 0.0:
+			on.draw_rect(at, color)
 
 
 ## side: a HORIZONTAL_ALIGNMENT. at is the baseline's left end, or its right end or middle.
 static func write(on: CanvasItem, at: Vector2, text: String, size: int, color := PAPER, side := HORIZONTAL_ALIGNMENT_LEFT, edge := true) -> void:
-	var wide := font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	at.x -= wide if side == HORIZONTAL_ALIGNMENT_RIGHT else wide / 2 if side == HORIZONTAL_ALIGNMENT_CENTER else 0.0
+	if text.is_empty() or color.a <= 0.0:
+		return
+	var transform: Transform2D = on.get_meta(&"hud_layout", Transform2D.IDENTITY)
+	var scale := on.get_window().content_scale_factor
+	var pixels := maxi(1, roundi(size * transform.get_scale().y * scale))
+	var point := (transform * at) * scale
+	var width := font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x
+	if side == HORIZONTAL_ALIGNMENT_RIGHT:
+		point.x -= width
+	elif side == HORIZONTAL_ALIGNMENT_CENTER:
+		point.x -= width * 0.5
+	point = point.round()
+	on.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE / scale)
 	if edge:
-		on.draw_string_outline(font(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(4, size / 7), Color(DARK, 0.6 * color.a))
-	on.draw_string(font(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
-
-
-## A magazine seen from the side with the rounds in it, the top one next to go. at: its top in the middle; high: the height
-## of the longest kind. strength: 0 to 1.
-static func magazine(on: CanvasItem, at: Vector2, high: float, gun: String, rounds: int, strength := 1.0) -> void:
-	var build: Array = MAGAZINES.get(gun, MAGAZINES.smg)
-	var full := maxi(1, Gear.magazine_of(gun))
-	high *= build[2]
-	var pitch := high * 0.95 / full
-	var apart := pitch >= 3.0 # the rounds of smaller ones would only flicker, so they are one block
-	if apart: # whole pixels, so every round looks the same
-		pitch = floorf(pitch)
-		high = pitch * full / 0.95
-	var wide: float = high * build[0]
-	var left := PackedVector2Array()
-	var right := PackedVector2Array()
-	for i in SLICES + 1:
-		var share := float(i) / SLICES
-		var middle := at + Vector2(-build[1] * wide * share * share, high * share)
-		left.append(middle - Vector2(wide / 2, 0))
-		right.append(middle + Vector2(wide / 2, 0))
-	var back := right.duplicate()
-	back.reverse()
-	on.draw_colored_polygon(left + back, Color(DARK, 0.7 * strength))
-	for i in mini(rounds, full):
-		var top := i * pitch + 1.0
-		var share := (top + pitch / 2) / high
-		var half := wide / 2 - maxf(1.5, wide * 0.12)
-		var middle: float = at.x - build[1] * wide * share * share
-		on.draw_rect(Rect2(middle - half, at.y + (roundf(top) if apart else top), half * 2, pitch - maxf(1.0, roundf(pitch * 0.3)) if apart else pitch + 0.3), Color(BRASS, strength))
-	var line := Color(PAPER, 0.85 * strength)
-	var thin := maxf(1.0, high / 60.0)
-	on.draw_polyline(left, line, thin, true)
-	on.draw_polyline(right, line, thin, true)
-	var foot := Vector2(wide * 0.06, 0)
-	on.draw_line(left[-1] - foot, right[-1] + foot, line, thin * 2.5)
+		on.draw_string_outline(TYPE, point, text, 0, -1, pixels, 2, Color(DARK, 0.8 * color.a), 0, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, 1.0)
+	else:
+		on.draw_string(TYPE, point + Vector2.DOWN, text, 0, -1, pixels, Color(DARK, 0.8 * color.a), 0, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, 1.0)
+	on.draw_string(TYPE, point, text, 0, -1, pixels, color, 0, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, 1.0)
+	on.draw_set_transform_matrix(transform)
 
 
 ## The place where one more would fit.

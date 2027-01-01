@@ -66,6 +66,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.pressed and not event.echo and event.physical_keycode == KEY_F1:
 		list.visible = not list.visible
 		reminder.visible = not list.visible
+		var target := list if list.visible else reminder
+		target.modulate.a = 0.0
+		target.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(target, "modulate:a", 1.0 if list.visible else 0.7, 0.24)
 
 
 func _rebuild() -> void:
@@ -79,8 +82,7 @@ func _rebuild() -> void:
 
 func _panel() -> Control:
 	var back := PanelContainer.new()
-	var look := StyleBoxFlat.new()
-	look.bg_color = Color(0.07, 0.07, 0.06, 0.6)
+	var look := HudLook.style(Color(HudLook.DARK, 0.72), HudLook.LINE)
 	look.set_content_margin_all(14)
 	back.add_theme_stylebox_override("panel", look)
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -112,5 +114,8 @@ func _keys(names: Array, does := "") -> HBoxContainer:
 	for key: String in names:
 		caps.add_child(UseHint.cap(Settings.label_for(key)))
 	if does != "":
-		caps.add_child(UseHint.words(does))
+		var description := UseHint.words(does)
+		description.add_theme_color_override("font_outline_color", Color(HudLook.DARK, 0.86))
+		description.add_theme_constant_override("outline_size", 4)
+		caps.add_child(description)
 	return caps

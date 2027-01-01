@@ -14,6 +14,9 @@ var text := ""
 var key := ""
 
 var _spot := Vector3.ZERO ## where the key goes, seen from the thing
+var _shown_hint := ""
+var _entry := 1.0
+var _motion: Tween
 var _glow := {} ## by thing: how much of it shows; several while one fades out
 
 @onready var _key: Label = $Key/Label
@@ -21,6 +24,17 @@ var _glow := {} ## by thing: how much of it shows; several while one fades out
 
 
 ## Call this every frame while something is in reach, and with null when nothing is.
+func _ready() -> void:
+	var finish := HudLook.style(Color(HudLook.DARK, 0.64), HudLook.ENAMEL)
+	finish.content_margin_left = 9
+	finish.content_margin_right = 9
+	finish.content_margin_top = 2
+	finish.content_margin_bottom = 2
+	$Key.add_theme_stylebox_override("panel", finish)
+	_key.add_theme_color_override("font_color", HudLook.ENAMEL)
+	_text.add_theme_color_override("font_color", HudLook.PAPER)
+
+
 func point_at(what: Node3D, spot := Vector3.ZERO, with_key := "", does := "") -> void:
 	thing = what
 	if what == null:
@@ -49,11 +63,19 @@ func _process(delta: float) -> void:
 	var at := thing.to_global(_spot) if thing else Vector3.ZERO
 	visible = thing != null and camera != null and not camera.is_position_behind(at)
 	if not visible:
+		_shown_hint = ""
 		return
+	var signature := key + " " + text
+	if signature != _shown_hint:
+		_shown_hint = signature
+		if _motion:
+			_motion.kill()
+		_entry = 0.0
+		_motion = HudLook.motion(self, 0.23, func(t: float) -> void: _entry = t)
 	_key.text = key
 	_text.text = text
-	modulate.a = _glow[thing] - float(thing.get_meta(ALWAYS, 0.0))
-	position = (camera.unproject_position(at) + Vector2(26, -size.y / 2)).clamp(get_viewport_rect().size * EDGE, get_viewport_rect().size * (Vector2.ONE - EDGE) - size).round()
+	modulate.a = minf(_entry, _glow[thing] - float(thing.get_meta(ALWAYS, 0.0)))
+	position = (camera.unproject_position(at) + Vector2(18 + _entry * 8, -size.y / 2)).clamp(get_viewport_rect().size * EDGE, get_viewport_rect().size * (Vector2.ONE - EDGE) - size).round()
 
 
 func _mark(what: Node3D, amount: float) -> void:
@@ -82,10 +104,7 @@ static func make() -> UseHint:
 static func cap(letter: String, font_size := 16) -> PanelContainer:
 	var key_cap := PanelContainer.new()
 	key_cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var look := StyleBoxFlat.new()
-	look.bg_color = Color(0.07, 0.07, 0.06, 0.55)
-	look.border_color = Color(0.93, 0.90, 0.80, 0.75)
-	look.set_border_width_all(2)
+	var look := HudLook.style(Color(HudLook.DARK, 0.56), HudLook.LINE)
 	look.content_margin_left = 9
 	look.content_margin_right = 9
 	look.content_margin_top = 1

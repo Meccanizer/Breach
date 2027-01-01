@@ -7,7 +7,7 @@ const HEADERS := ["Kills", "Deaths", "Assists"]
 var rect := Rect2()
 
 
-func draw(view: Control, game: Match, bounds: Vector2) -> void:
+func draw(view: Control, game: Match, bounds: Vector2, entry := 1.0) -> void:
 	var session := game.session
 	var sides := [[], []]
 	var count := 0
@@ -16,19 +16,19 @@ func draw(view: Control, game: Match, bounds: Vector2) -> void:
 		if person.get("here", true):
 			sides[game.teams.get(id, person.team)].append(id)
 			count += 1
-	var row := minf(39, floorf((bounds.y - 296) / maxi(1, count)))
-	var x := (bounds.x - WIDTH) / 2 if game.is_dead() else bounds.x - WIDTH - 28
-	rect = Rect2(x, 150, WIDTH, 130 + row * count)
-	HudLook.plate(view, rect, Vector2.ZERO, 0.91)
-	HudLook.bar(view, Rect2(x, 150, 8, 46), HudLook.BRASS)
-	HudLook.write(view, Vector2(x + 22, 183), "Scoreboard", 28)
-	HudLook.write(view, Vector2(x + WIDTH - 18, 181), "Round %d    ·    %s" % [session.round.number, Settings.label_for("Tab")], 18, HudLook.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
-	var y := 196.0
+	var row := minf(39, floorf((bounds.y - 230) / maxi(1, count)))
+	var x := (bounds.x - WIDTH) / 2 if game.is_dead() else bounds.x - WIDTH - HudLook.EDGE + (1.0 - entry) * 18.0
+	rect = Rect2(x, 104, WIDTH, 132 + row * count)
+	HudLook.panel(view, rect, HudLook.ENAMEL)
+	HudLook.write(view, Vector2(x + 18, 139), "SCOREBOARD", 24, HudLook.PAPER, HORIZONTAL_ALIGNMENT_LEFT, false)
+	HudLook.write(view, Vector2(x + WIDTH - 18, 137), "Round %d   ·   %s" % [session.round.number, Settings.label_for("Tab")], 15, HudLook.MUTED, HORIZONTAL_ALIGNMENT_RIGHT, false)
+	HudLook.write(view, Vector2(x + 187, 138), "СЧЁТ", 15, HudLook.BRASS, HORIZONTAL_ALIGNMENT_LEFT, false)
+	var y := 151.0
 	for team in 2:
 		var ids: Array = sides[team]
 		ids.sort()
-		view.draw_rect(Rect2(x, y, WIDTH, 36), Color(HudLook.PAPER, 0.12))
-		HudLook.bar(view, Rect2(x, y, 8, 36), HudLook.RED if team == 0 else HudLook.PAPER)
+		HudLook.cell(view, Rect2(x + 8, y, WIDTH - 16, 33))
+		view.draw_rect(Rect2(x + 8, y + 7, 2, 19), HudLook.RED if team == 0 else HudLook.ENAMEL)
 		HudLook.write(view, Vector2(x + 22, y + 25), "%s   ·   %d" % [RoundHud.SIDES[team], session.score[team]], 21)
 		for col in 3:
 			HudLook.write(view, Vector2(x + COLUMNS[col], y + 24), HEADERS[col], 17, HudLook.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
@@ -38,7 +38,7 @@ func draw(view: Control, game: Match, bounds: Vector2) -> void:
 			var status := "Waiting" if not game.teams.has(id) else "Dead" if game.is_dead(id) else ""
 			var color := HudLook.BRASS if mine else Color(HudLook.PAPER, 0.73 if status else 1.0)
 			if mine:
-				view.draw_rect(Rect2(x, y, WIDTH, row), Color(HudLook.BRASS, 0.13))
+				view.draw_rect(Rect2(x + 9, y, WIDTH - 18, row), Color(HudLook.BRASS, 0.13))
 			var line := y + floorf(row / 2) + 6
 			var player_name: String = session.players[id].name
 			var suffix := " (you)" if mine else ""
