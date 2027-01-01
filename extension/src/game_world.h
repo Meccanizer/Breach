@@ -91,6 +91,7 @@ private:
     void adopt_panels(godot::Node *node);
     void take_in(BreakablePanel *panel);
     void step();
+    void redraw_walls(double delta);
     void announce(const core::Event &event);
     void show_blast(BreakablePanel *panel, const std::vector<uint32_t> &walls, const godot::Vector3 &pos, bool heavy);
     BreakablePanel *panel_for(uint32_t id) const;
@@ -101,8 +102,9 @@ private:
     float speed_scale = 1; // for trying out faster and slower bullets
     std::vector<godot::ObjectID> panels;                 // by panel id - 1
     std::unordered_map<uint64_t, uint32_t> panel_ids;    // by node instance id
-    std::set<uint32_t> changed;                          // walls to redraw this frame
-    std::set<uint32_t> scratched;                        // walls that only look different
+    std::set<uint32_t> changed;                          // walls that have lost pieces in this step
+    std::set<uint32_t> undrawn;                          // and those that don't look like it yet
+    bool stepped = false;                                // since the last frame
     std::set<uint32_t> blasted;                          // and which of them were blown open
     std::vector<float> shown_angles;                     // where each door was last drawn
     uint32_t blasts = 0;

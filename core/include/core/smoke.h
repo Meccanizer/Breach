@@ -1,5 +1,6 @@
 #pragma once
 #include "core/panel_grid.h"
+#include "core/parallel.h"
 #include "core/types.h"
 
 #include <cstdint>
@@ -50,7 +51,7 @@ public:
 
     // When full, the oldest small cloud makes room. like: a larger one added at the same spot, whose free room is known.
     const Puff &add(Puff puff, const World &world, const Puff *like = nullptr);
-    void step(const World &world);
+    void step(const World &world, const Workers &workers = {});
     void cut(Vec3 from, Vec3 to);                    // a bullet flew along here
     void push(Vec3 at, float reach, const World &world); // something exploded here
     // How much of the view between two points is hidden, 0 to 1.

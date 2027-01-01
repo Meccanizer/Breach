@@ -1,4 +1,5 @@
 #pragma once
+#include "core/parallel.h"
 #include "core/types.h"
 
 #include <cstdint>
@@ -36,15 +37,16 @@ public:
     static constexpr int MOST = 2048, MOST_CHUNKS = 512;
 
     void add(Bit bit, const World &world); // when full, the oldest goes
-    void step(const World &world);
+    void step(const World &world, const Workers &workers = {});
     const std::vector<Bit> &small() const { return small_; }
     const std::vector<Bit> &chunks() const { return chunks_; }
 
 private:
     bool move(Bit &b, const World &world) const; // false when there is no place for it
-    void step(std::vector<Bit> &all, const World &world);
+    void step(std::vector<Bit> &all, const World &world, const Workers &workers);
 
     std::vector<Bit> small_, chunks_;
+    std::vector<uint8_t> stays_; // which of them are still there after this step
     size_t oldest_ = 0, oldest_chunk_ = 0;
     uint32_t tick_ = 0, next_ = 1;
 };

@@ -2,6 +2,8 @@
 
 #include "core/world.h"
 
+#include <functional>
+#include <thread>
 #include <algorithm>
 #include <chrono>
 
@@ -194,7 +196,7 @@ TEST_CASE("shooting a wall to pieces clouds the view") {
         r.w.fire(MACHINE_GUN, {-0.5f + 0.04f * i, 1.2f + 0.3f * (i % 3), 4}, {0, 0, 1});
         r.run(0.1f);
     }
-    CHECK_FALSE(r.w.can_see(a, b)); // the dust adds up
+    CHECK(r.w.smoke_between(a, b) > 0.8f); // the dust adds up
     r.run(7);
     CHECK(r.w.smoke_between(a, b) < 0.05f); // and settles
 }
@@ -290,6 +292,33 @@ TEST_CASE("the same smoke happens on every machine") {
     }
     REQUIRE(a.w.smoke().puffs().size() == b.w.smoke().puffs().size());
     for (size_t i = 0; i < a.w.smoke().puffs().size(); i++) CHECK((a.w.smoke().puffs()[i].pos - b.w.smoke().puffs()[i].pos).length() == 0);
+}
+
+TEST_CASE("dust and loose pieces do the same with any number of workers") {
+    Rooms alone, many;
+    many.w.use_workers([](int parts, const std::function<void(int)> &do_part) {
+        std::vector<std::thread> threads;
+        for (int i = 0; i < parts; i++) threads.emplace_back(do_part, i);
+        for (std::thread &one : threads) one.join();
+    });
+    for (Rooms *r : {&alone, &many}) {
+        r->w.pour_smoke({0.4f, 0.1f, 3});
+        for (int i = 0; i < 900; i++) {
+            Bit b;
+            b.form = i % 3 ? Form::Grit : Form::Chunk;
+            b.pos = {0.3f * (i % 7) - 1, 1.5f, 2 + 0.2f * (i % 11)};
+            b.vel = {float(i % 5) - 2, float(i % 4), float(i % 9) - 4};
+            b.life = 0.2f + 0.01f * (i % 200);
+            r->w.throw_bit(b);
+        }
+        r->w.blast(r->wall, {2, 1}, Blast::Strip, 3);
+        r->run(1);
+    }
+    REQUIRE(alone.w.smoke().puffs().size() == many.w.smoke().puffs().size());
+    REQUIRE(alone.w.bits().small().size() == many.w.bits().small().size());
+    REQUIRE(alone.w.bits().small().size() > 200);
+    for (size_t i = 0; i < alone.w.smoke().puffs().size(); i++) CHECK((alone.w.smoke().puffs()[i].pos - many.w.smoke().puffs()[i].pos).length() == 0);
+    for (size_t i = 0; i < alone.w.bits().small().size(); i++) CHECK((alone.w.bits().small()[i].pos - many.w.bits().small()[i].pos).length() == 0);
 }
 
 TEST_CASE("there is a limit, and thick smoke outlives small clouds") {

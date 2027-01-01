@@ -179,6 +179,7 @@ public:
     // A gun with several pellets sends them all; returned is the number of the first.
     uint32_t fire(const BulletDef &def, Vec3 pos, Vec3 dir, float stray = 0, uint32_t seed = 0, uint32_t owner = 0, int kind = -1, int rewind = 0);
     void step(); // advances one TICK
+    void use_workers(Workers workers) { workers_ = std::move(workers); } // for the dust and the loose pieces
     const std::vector<Bullet> &bullets() const { return bullets_; }
     std::vector<Event> take_events(); // hands over and clears
 
@@ -300,6 +301,7 @@ private:
     bool leads_ = false, follows_ = false;
     Smoke smoke_;
     Bits bits_;
+    Workers workers_;
     std::vector<Can> cans_;
     uint32_t next_can_ = 1, next_puff_ = 1;
 

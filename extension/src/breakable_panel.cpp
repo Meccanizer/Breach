@@ -90,7 +90,12 @@ static void add_surface(const Ref<ArrayMesh> &mesh, const core::MeshPart &part, 
     mesh->surface_set_material(mesh->get_surface_count() - 1, material);
 }
 
-void BreakablePanel::show_grid(const core::PanelGrid &grid, bool opened) {
+void BreakablePanel::show_grid(const core::PanelGrid &grid) {
+    redraw(grid);
+    open_up(grid);
+}
+
+void BreakablePanel::redraw(const core::PanelGrid &grid) {
     core::PanelMesh built = core::build_mesh(grid, {float(texture_offset.x), float(texture_offset.y)});
     if (drawn > 0) { // the slats lie on top of each other, which makes a thicker bundle
         const float top = grid.rows() * grid.piece(), flat = 1 - 0.92f * drawn, thick = 1 + 3 * drawn;
@@ -104,8 +109,9 @@ void BreakablePanel::show_grid(const core::PanelGrid &grid, bool opened) {
     const core::Cell size = core::lightmap_size(grid);
     panel_mesh->set_lightmap_size_hint(Vector2i(size.c, size.r));
     if (get_mesh() != panel_mesh) set_mesh(panel_mesh);
-    if (!opened) return; // only scratched
+}
 
+void BreakablePanel::open_up(const core::PanelGrid &grid) {
     const float piece = grid.piece();
     const int open = grid.missing();
     const core::Vec2 middle = core::largest_opening(grid);

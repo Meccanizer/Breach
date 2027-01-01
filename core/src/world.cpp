@@ -800,8 +800,9 @@ void World::step() {
     }
     for (Can &can : cans_) roll(can);
     cans_.erase(std::remove_if(cans_.begin(), cans_.end(), [](const Can &c) { return c.age > tuning::CAN_STAYS; }), cans_.end());
-    smoke_.step(*this);
-    bits_.step(*this);
+    if (!sorted_) sort_panels(); // not by several workers at once
+    smoke_.step(*this, workers_);
+    bits_.step(*this, workers_);
 }
 
 Touch World::touch(Vec3 from, Vec3 delta) const {
@@ -871,7 +872,7 @@ void World::dust(Vec3 at, Vec3 normal, Material m, float gone, float share) {
                 tuning::SHOT_DUST_LIFE + 0.5f * chance(seed, i, 10) + tuning::HEAP_DUST_LIFE * heap);
     }
     const float size = std::min(0.8f, 0.13f + 1.15f * std::sqrt(gone));
-    const int count = 2 + std::min(6, int(gone * 60));
+    const int count = int((2 + std::min(6, int(gone * 60))) * (1 - 0.7f * heap) + 0.5f); // in thick dust nobody sees them
     raise(normal * 3.6f, 0.13f + 0.3f * std::sqrt(gone), tuning::SHOT_DUST_PUFFS * 1.2f * thick, 0.4f);
     for (int i = 0; i < count; i++) {
         const Vec3 way = (normal * (i % 3 == 2 && gone > 0 ? -1.0f : 1.0f) + Vec3{chance(seed, i, 1) * 1.8f - 0.9f, chance(seed, i, 2) * 1.4f - 0.5f, chance(seed, i, 3) * 1.8f - 0.9f}).normalized();

@@ -58,24 +58,28 @@ void fragment() {
 	vec2 p = (floor(UV * across) + 0.5) / across - 0.5; // -0.5 .. 0.5
 	float inside = 1.0 - dot(p, p) * 4.0;
 	if (inside <= 0.0) discard;
-	vec2 q = mat2(vec2(look.y, look.x), vec2(-look.x, look.y)) * p; // the noise turns with the puff
-	float big = texture(lumps, q * 0.42 + state.z).r;
-	float fine = texture(lumps, q * 1.1 - state.z * 3.0 + state.w * 0.15).r;
-	float body = clamp(inside * 1.15 + (big * 0.65 + fine * 0.35 - 0.5) * 1.5, 0.0, 1.35);
 	// Never through a wall: only the free room around the puff. From inside that room the walls themselves hide the
 	// rest, so there it may reach a little past them and shows no straight edge.
 	vec3 eye = INV_VIEW_MATRIX[3].xyz;
 	vec3 past_low = step(eye, low), past_high = step(high, eye);
 	vec3 room = smoothstep(mix(vec3(-0.6), vec3(0.0), past_low), mix(vec3(-0.15), vec3(0.25), past_low), at - low)
 			* smoothstep(mix(vec3(-0.6), vec3(0.0), past_high), mix(vec3(-0.15), vec3(0.25), past_high), high - at);
-	// and no hard line where it meets something
-	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth, SCREEN_UV, 0.0).r, 1.0);
 	float mine = -(VIEW_MATRIX * vec4(at, 1.0)).z;
-	float gap = clamp((-behind.z / behind.w - mine) / min(soft_edge, state.x) + 0.5, 0.0, 1.0);
 	float close = smoothstep(0.1, 0.5, mine / max(state.x, 0.3)); // around the viewer the haze takes over
+	float shown = room.x * room.y * room.z * close;
+	// What can't be seen stops here: many puffs lie over each other, and much of each is too thin for even the first shade.
+	if (shown < 0.004 || state.y * min(inside * 1.15 + 0.75, 1.35) * inside * 1.4 < 0.074) discard;
+	vec2 q = mat2(vec2(look.y, look.x), vec2(-look.x, look.y)) * p; // the noise turns with the puff
+	float big = texture(lumps, q * 0.42 + state.z).r;
+	float fine = texture(lumps, q * 1.1 - state.z * 3.0 + state.w * 0.15).r;
+	float body = clamp(inside * 1.15 + (big * 0.65 + fine * 0.35 - 0.5) * 1.5, 0.0, 1.35);
+	// no hard line where it meets something
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth, SCREEN_UV, 0.0).r, 1.0);
+	float gap = clamp((-behind.z / behind.w - mine) / min(soft_edge, state.x) + 0.5, 0.0, 1.0);
 	float solid = 1.0 - exp(-state.y * body * inside * 1.4);
 	solid = floor(solid * 7.0 + 0.5) / 7.0;
-	ALPHA = solid * room.x * room.y * room.z * gap * close;
+	if (solid <= 0.0) discard;
+	ALPHA = solid * shown * gap;
 	// lit from above, with dark folds between the lumps
 	float above = texture(lumps, (q + vec2(-look.x, look.y) * 0.09) * 0.42 + state.z).r;
 	float shade = 0.5 + p.y * 0.8 + (big - above) * 2.4 + (fine - 0.5) * 0.35;

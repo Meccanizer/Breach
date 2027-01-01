@@ -85,15 +85,13 @@ void Smoke::light(Vec3 around, std::vector<Lamp> lamps) {
     for (Puff &p : puffs_) std::fill(std::begin(p.seen), std::end(p.seen), 0.0f);
 }
 
-void Smoke::step(const World &world) {
+void Smoke::step(const World &world, const Workers &workers) {
     tick_++;
     spread();
-    size_t kept = 0;
-    any_large_ = false;
-    for (size_t i = 0; i < puffs_.size(); i++) {
+    for_each(workers, int(puffs_.size()), [&](int i) {
         Puff &p = puffs_[i];
         p.age += TICK;
-        if (p.age >= p.life) continue;
+        if (p.age >= p.life) return;
         p.grow();
         p.thin = std::max(0.0f, p.thin - TICK / SMOKE_HEALS);
         const uint32_t turn = tick_ + p.seed;
@@ -102,6 +100,12 @@ void Smoke::step(const World &world) {
         const bool often = p.full >= LARGE && !is_dust(p.kind);
         if (often || turn % 3 == 0) look_around(p, int(turn / (often ? 1 : 3) % 6), world);
         if (turn % (often ? 2 : 5) == 0) shine(p, world, turn / (often ? 2 : 5));
+    });
+    size_t kept = 0;
+    any_large_ = false;
+    for (size_t i = 0; i < puffs_.size(); i++) {
+        Puff &p = puffs_[i];
+        if (p.age >= p.life) continue;
         any_large_ |= p.full >= LARGE;
         if (kept != i) puffs_[kept] = p;
         kept++;

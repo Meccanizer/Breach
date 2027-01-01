@@ -52,19 +52,23 @@ void Bits::add(Bit b, const World &world) {
     all[oldest++] = b;
 }
 
-void Bits::step(const World &world) {
+void Bits::step(const World &world, const Workers &workers) {
     tick_++;
-    step(small_, world);
-    step(chunks_, world);
+    step(small_, world, workers);
+    step(chunks_, world, workers);
 }
 
-void Bits::step(std::vector<Bit> &all, const World &world) {
-    size_t kept = 0;
-    for (size_t i = 0; i < all.size(); i++) {
+void Bits::step(std::vector<Bit> &all, const World &world, const Workers &workers) {
+    stays_.resize(all.size());
+    for_each(workers, int(all.size()), [&](int i) {
         Bit &b = all[i];
         b.age += TICK;
-        if (b.age >= b.life || (b.age > 0 && !move(b, world)) || b.pos.y < DEEPEST) continue;
-        if (kept != i) all[kept] = b;
+        stays_[i] = b.age < b.life && (b.age <= 0 || move(b, world)) && b.pos.y >= DEEPEST;
+    });
+    size_t kept = 0;
+    for (size_t i = 0; i < all.size(); i++) {
+        if (!stays_[i]) continue;
+        if (kept != i) all[kept] = all[i];
         kept++;
     }
     all.resize(kept);

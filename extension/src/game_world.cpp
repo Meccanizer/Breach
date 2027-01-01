@@ -4,6 +4,7 @@
 #include "core/noise.h"
 
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/worker_thread_pool.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
 #include <cstring>
@@ -13,14 +14,41 @@
 
 using namespace godot;
 
+// Lets the engine's worker threads do the parts.
+static void share_out(int parts, const std::function<void(int)> &do_part) {
+    WorkerThreadPool *pool = WorkerThreadPool::get_singleton();
+    const auto call = [](void *what, uint32_t part) { (*static_cast<const std::function<void(int)> *>(what))(int(part)); };
+    pool->wait_for_group_task_completion(pool->add_native_group_task(call, const_cast<std::function<void(int)> *>(&do_part), parts, -1, true, "Dust and loose pieces"));
+}
+
 void GameWorld::_notification(int what) {
     if (Engine::get_singleton()->is_editor_hint()) return;
     if (what == NOTIFICATION_READY) {
         adopt_panels(this);
         show_doors();
         set_physics_process(true);
+        set_process(true);
+        world.use_workers(share_out);
     } else if (what == NOTIFICATION_PHYSICS_PROCESS) {
         step();
+    } else if (what == NOTIFICATION_PROCESS) {
+        redraw_walls(get_process_delta_time());
+    }
+}
+
+// The mesh of a shot wall takes as long as the hit itself. At high frame rates it waits for a frame without a physics
+// step, a few milliseconds later, and each wall gets its own; otherwise all of them are drawn at once.
+void GameWorld::redraw_walls(double delta) {
+    constexpr double FAST = 1.0 / 130; // there are frames without a step in between
+    const bool busy = std::exchange(stepped, false);
+    if (undrawn.empty() || (busy && delta < FAST)) return;
+    while (!undrawn.empty()) {
+        const uint32_t id = *undrawn.begin();
+        undrawn.erase(undrawn.begin());
+        BreakablePanel *panel = panel_for(id);
+        if (!panel) continue;
+        panel->redraw(world.panel(id));
+        if (delta < FAST) return;
     }
 }
 
@@ -168,7 +196,7 @@ void GameWorld::apply_changes(const PackedByteArray &bytes) {
             show_blast(panel, walls, panel->get_global_transform().xform(Vector3(change.at.x, change.at.y, z)), change.heavy);
             continue;
         }
-        (world.panel(change.panel).any_removed() ? changed : scratched).insert(change.panel);
+        (world.panel(change.panel).any_removed() ? changed : undrawn).insert(change.panel);
         if (change.type == core::Change::Wrecked) blasted.insert(change.panel);
     }
 }
@@ -195,7 +223,7 @@ void GameWorld::show_blast(BreakablePanel *panel, const std::vector<uint32_t> &w
             changed.insert(id);
             blasted.insert(id);
         } else {
-            scratched.insert(id); // held, but blackened
+            undrawn.insert(id); // held, but blackened
         }
     }
     emit_signal("exploded", panel, world_pos, panel->get_global_transform().basis.get_column(2).normalized(), heavy);
@@ -278,14 +306,13 @@ void GameWorld::step() {
     world.step();
     show_doors();
     for (const core::Event &event : world.take_events()) announce(event);
-    // However many bullets hit a wall this frame, it is redrawn once.
-    const std::set<uint32_t> redraw = std::exchange(changed, {});
-    for (uint32_t id : std::exchange(scratched, {}))
-        if (BreakablePanel *panel = redraw.count(id) ? nullptr : panel_for(id)) panel->show_grid(world.panel(id), false);
-    for (uint32_t id : redraw) {
+    stepped = true;
+    // However many bullets hit a wall in this step, it is opened once.
+    for (uint32_t id : std::exchange(changed, {})) {
         if (BreakablePanel *panel = panel_for(id)) {
             core::PanelGrid &grid = world.panel(id);
-            panel->show_grid(grid);
+            undrawn.insert(id);
+            panel->open_up(grid);
             PackedVector3Array places;
             const Transform3D at = panel->get_global_transform();
             for (const core::Cell &c : grid.take_removed())
@@ -307,7 +334,7 @@ void GameWorld::announce(const core::Event &e) {
             break;
         case core::Event::Fired: emit_signal("bullet_fired", int(e.bullet), pos, normal); break;
         case core::Event::PanelHit:
-            if (e.hit == core::Hit::Mark) scratched.insert(e.panel);
+            if (e.hit == core::Hit::Mark) undrawn.insert(e.panel);
             else if (e.hit != core::Hit::None) changed.insert(e.panel);
             emit_signal("panel_hit", panel_for(e.panel), pos, normal, int(e.hit));
             if (e.ended) emit_signal("bullet_ended", int(e.bullet), pos);
@@ -359,6 +386,7 @@ Color GameWorld::smoke_at(const Vector3 &pos) const {
 
 void GameWorld::draw_smoke(const Ref<MultiMesh> &onto, const Vector3 &eye, const Vector3 &ahead, float fraction) {
     ERR_FAIL_COND(onto.is_null());
+    constexpr float UNSEEN = 0.039f; // thinner than this the shader rounds all of it down to nothing
     constexpr int FLOATS = 20; // 12 for the transform, 4 for the color, 4 of our own
     const int room = onto->get_instance_count();
     const std::vector<core::Puff> &puffs = world.smoke().puffs();
@@ -370,7 +398,7 @@ void GameWorld::draw_smoke(const Ref<MultiMesh> &onto, const Vector3 &eye, const
     order.clear();
     for (int i = 0; i < int(puffs.size()); i++) {
         const float far = (puffs[i].pos - from).dot(way);
-        if (far > -puffs[i].radius) order.push_back({-far, i}); // nothing behind the viewer
+        if (far > -puffs[i].radius && puffs[i].density() * core::tuning::SMOKE_THICK > UNSEEN) order.push_back({-far, i}); // nothing behind the viewer
     }
     std::sort(order.begin(), order.end());
     const int count = std::min(room, int(order.size()));

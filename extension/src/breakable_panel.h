@@ -48,7 +48,9 @@ public:
     godot::Vector3 hole_center() const;           // of the largest hole, in the world, halfway through the wall
 
     core::PanelGrid new_grid() const;
-    void show_grid(const core::PanelGrid &grid, bool opened = true); // redraws; opened: collision changes too
+    void show_grid(const core::PanelGrid &grid); // redraws, and collision changes too
+    void redraw(const core::PanelGrid &grid);    // only how it looks
+    void open_up(const core::PanelGrid &grid);   // only what is solid
 
 protected:
     static void _bind_methods();
