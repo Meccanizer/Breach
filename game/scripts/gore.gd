@@ -84,10 +84,8 @@ func stains() -> int:
 
 # --- what happens to somebody ---
 
-## A bullet or a blast struck this one. lost: health it cost. armored: a helmet or vest took part of it.
-func hit(one: Avatar, zone: int, lost: float, at: Vector3, way: Vector3, armored: bool, gun: int, fatal: bool) -> void:
-	if armored:
-		particles.sparks(at, -way)
+## A bullet or a blast struck this one. lost: health it cost.
+func hit(one: Avatar, zone: int, lost: float, at: Vector3, way: Vector3, _armored: bool, gun: int, fatal: bool) -> void:
 	if not fatal:
 		_bleed(at, way, lost, gun, zone)
 	if one and one.is_visible_in_tree():

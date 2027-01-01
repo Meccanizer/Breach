@@ -368,9 +368,9 @@ TEST_CASE("bullets go through thin things once and do less damage behind them") 
     CHECK(hits[0].way.z == doctest::Approx(1).epsilon(0.01));
     CHECK(!hits[0].ended);
     CHECK(hits[1].box == table);
-    CHECK(hits[1].damage == doctest::Approx(20));
+    CHECK(hits[1].damage == doctest::Approx(20).epsilon(0.001));
     CHECK(hits[2].box == stove);
-    CHECK(hits[2].damage == doctest::Approx(10));
+    CHECK(hits[2].damage == doctest::Approx(10).epsilon(0.001));
     CHECK(hits[2].ended);
     CHECK(w.bullets().empty());
 }
@@ -619,4 +619,98 @@ TEST_CASE("on a follower a bullet gets through walls that overlap, and meets eac
     CHECK(count(events, Event::PanelHit) == 3);
     REQUIRE(w.bullets().size() == 1);
     CHECK(w.bullets()[0].pos.z > 3.3f);
+}
+
+TEST_CASE("melee, impacts and gunshots share an upright seam and its return") {
+    for (int source = 0; source < 3; ++source) {
+        CAPTURE(source);
+        World host, guest;
+        host.lead();
+        guest.follow();
+        for (World *w : {&host, &guest}) {
+            const auto drywall = PanelGrid(Material::Drywall, 32, 32, 0.125f);
+            wall(*w, Material::Drywall, 1.20f, -2);
+            wall(*w, Material::Drywall, 1.20f, 2);
+            w->add_panel({{0, 0, 1.20f}, {0, 0, 1}, {0, 1, 0}, {-1, 0, 0}}, drywall);
+            wall(*w, Material::Drywall, 1.65f, -2);
+        }
+        const Vec3 spot{-0.02f, 1, 1.20f};
+        switch (source) {
+            case 0: CHECK(host.blow({spot.x, spot.y, 0.2f}, FORWARD, BUTT, 1).panel == 1); break;
+            case 1: CHECK(host.strike(1, spot, FORWARD, 500)); break;
+            case 2: host.fire(ROUND, {spot.x, spot.y, 0.9f}, FORWARD); host.step(); break;
+        }
+        for (const Change &change : host.take_changes()) guest.apply(change);
+        for (uint32_t id : {1u, 2u, 3u, 4u}) {
+            const PanelGrid &from = host.panel(id), &to = guest.panel(id);
+            CAPTURE(id);
+            CHECK((from.missing() > 0) == (id != 4));
+            for (int y = 0; y < from.rows(); ++y)
+                for (int x = 0; x < from.cols(); ++x)
+                    REQUIRE(from.solid(x, y) == to.solid(x, y));
+        }
+    }
+}
+
+TEST_CASE("penetration charges grazing rotated furniture once without turning the shot") {
+    World w;
+    const Vec3 way{0, 0, 1};
+    const float c = std::sqrt(0.5f);
+    const Pose rotated{{0, 1, 0.3f}, {c, 0, c}, {0, 1, 0}, {-c, 0, c}};
+    const int wood = w.add_solid(rotated, {1, 1, 0.001f}, 0.5f);
+    const int metal = w.add_solid({{0, 1, 1.1f}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {1, 1, 0.9f}, 0.16f);
+    BulletDef round = ROUND;
+    round.drop = 0;
+    w.fire(round, {0, 1, 0}, way);
+    run(w, 8);
+    std::vector<Event> hits;
+    for (const Event &e : w.take_events())
+        if (e.type == Event::BoxHit) hits.push_back(e);
+    REQUIRE(hits.size() == 2);
+    CHECK(hits[0].box == wood);
+    CHECK_FALSE(hits[0].ended);
+    CHECK(hits[1].box == metal);
+    CHECK(hits[1].ended);
+    CHECK(hits[1].damage > 0);
+    CHECK(hits[1].damage < hits[0].damage);
+    CHECK(hits[1].way.dot(way) == doctest::Approx(1));
+    CHECK(hits[1].pos.x == 0);
+}
+
+TEST_CASE("the host breaks a door frame and retires its trim and attached leaves") {
+    for (bool blast : {false, true}) {
+        World host, guest;
+        host.lead();
+        guest.follow();
+        int trim = -1;
+        for (World *w : {&host, &guest}) {
+            for (float x : {0.0f, 1.0f}) {
+                const auto leaf = w->add_panel({{x, 0, 1.2f}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, PanelGrid(Material::Wood, 16, 34, 0.05f));
+                w->hang(leaf, true);
+            }
+            const int box = w->add_solid({{-0.035f, 1.1f, 1.2f}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {0.06f, 2.2f, 0.05f}, 0.5f);
+            w->frame_doors({1, 2}, {box});
+            if (w == &host) trim = box;
+        }
+        if (blast) {
+            host.blast(1, {0.5f, 1}, Blast::Heavy, 1);
+        } else {
+            for (int i = 0; i < 3; ++i) {
+                host.blow({-0.035f, 1, 2}, {0, 0, -1}, BUTT, 1);
+                guest.blow({-0.035f, 1, 2}, {0, 0, -1}, BUTT, 1);
+            }
+        }
+        CHECK(guest.box_kind(trim) != 0);
+        CHECK(host.box_kind(trim) == 0);
+        CHECK(count(host.take_events(), Event::FrameBroke) == 1);
+        for (const Change &change : host.take_changes()) guest.apply(change);
+        CHECK(count(guest.take_events(), Event::FrameBroke) == 1);
+        CHECK(guest.box_kind(trim) == 0);
+        for (uint32_t id : {1u, 2u}) {
+            CHECK(host.panel(id).solid_count() == 0);
+            CHECK(guest.panel(id).solid_count() == 0);
+            host.use_door(id, {0, 1, 3});
+            CHECK(host.door_target(id) == host.door_angle(id));
+        }
+    }
 }

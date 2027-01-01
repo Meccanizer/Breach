@@ -42,6 +42,10 @@ public:
 
     void add(int id, int team) { match.add(id, core::Team(team ? 1 : 0)); }
     void loaded(int id) { match.loaded(id); }
+    void revive(int id) { match.revive(id); }
+    void adjust_time(float seconds) { match.adjust_time(seconds); }
+    void skip_prep() { match.skip_prep(); }
+    void force_win(int team) { match.force_win(core::Team(team ? 1 : 0)); }
     void died(int id) { match.died(id); }
     void left(int id) { match.left(id); }
     void step(float seconds) { match.step(seconds); }

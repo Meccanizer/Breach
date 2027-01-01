@@ -87,6 +87,8 @@ func _panel() -> Control:
 	rows.add_theme_constant_override("v_separation", 5)
 	_fill(rows, PLAY)
 	var session := get_node_or_null("/root/Session")
+	if session and session.is_host() and not session.round.is_empty():
+		_fill(rows, [[["F8"], "Host controls"]])
 	if OS.is_debug_build() and (session == null or session.round.is_empty()):
 		rows.add_child(UseHint.words("For testing", 0.6))
 		rows.add_child(Control.new())

@@ -84,6 +84,7 @@ var medkit_equipped := false
 var medkit_pending := false
 var healing_left := 0.0 ## seconds remaining at the last host update
 var _kit_request := 0
+var _pending_lays := {} ## requests awaiting a host result, by item
 var _fight_token := 0 ## first sent by the host when Fight starts, never valid during preparation
 var _next_push := 0 # when a window may be pushed again, in milliseconds
 var things: SharedThings ## only in a round with others
@@ -119,6 +120,8 @@ var _places := {} ## where they started
 var _blames := 0 ## whose charge is going off right now
 var _next_number := 1
 var _repeat := 0.0
+var admin: Node
+var timer_frozen := false
 var _going_on := false
 
 
@@ -145,7 +148,7 @@ func _ready() -> void:
 		make_body = func() -> Node3D: return avatar.new()
 	for what: StringName in ASKS:
 		hears[what] = _on_asked.bind(what)
-	for what: String in ["phase", "people", "shots", "reloads", "blows", "climbs", "door_now", "smokes", "taken", "dropped", "health", "hit", "death", "walls", "planted", "blown", "healing", "went", "lies", "outside", "exposed", "equipment"]:
+	for what: String in ["phase", "people", "shots", "reloads", "blows", "climbs", "door_now", "smokes", "taken", "dropped", "lay_result", "health", "hit", "death", "walls", "planted", "blown", "healing", "went", "lies", "outside", "exposed", "equipment"]:
 		hears[StringName(what)] = _on_told.bind(StringName("_on_" + what))
 	rifle.owner_number = _me
 	rifle.host_validates = is_host()
@@ -279,7 +282,10 @@ func may_detonate() -> bool:
 
 
 func _stop() -> void:
+	if admin:
+		admin.cleanup()
 	outside.clear()
+	_pending_lays.clear()
 	_clear_medkit()
 	_healing.clear()
 	_on = false
@@ -393,7 +399,8 @@ func _physics_process(delta: float) -> void:
 	_tick += 1
 	if _tick == 2:
 		player.clear_spawn()
-	time_left = maxf(0.0, time_left - delta)
+	if not timer_frozen:
+		time_left = maxf(0.0, time_left - delta)
 	outside.own_left = maxf(0.0, outside.own_left - delta)
 	# Announce readiness only after the loading cover has released keyboard input.
 	if phase == MatchRules.WAITING and _tick >= 3 and not get_node_or_null("../WarmUp"):
@@ -549,7 +556,9 @@ func _on_asked(from: int, about: Array, what: StringName) -> void:
 
 func _lead(delta: float) -> void:
 	var before := phase # left() can also finish a round between steps
-	_rules.step(delta)
+	_rules.step(0.0 if timer_frozen and phase != MatchRules.OVER else delta)
+	if _rules.phase() == MatchRules.OVER:
+		timer_frozen = false
 	_repeat -= delta
 	if _rules.phase() != before or _repeat <= 0:
 		_repeat = REPEAT
@@ -585,7 +594,7 @@ func _lead(delta: float) -> void:
 
 
 func _phase_now() -> Array:
-	return [_rules.phase(), _rules.time_left(), _rules.winner(), _rules.how(), session.score, _fight_token]
+	return [_rules.phase(), _rules.time_left(), _rules.winner(), _rules.how(), session.score, _fight_token, timer_frozen]
 
 
 func _hear_state(id: int, state: PackedFloat32Array) -> void:
@@ -634,7 +643,8 @@ func _hear_shot(id: int, gun: int, from: Vector3, way: Vector3, dice: int) -> vo
 			rifle.ammo = carried.rounds[name]
 			count_rounds()
 		return
-	carried.rounds[name] -= 1
+	if not admin or not admin.enabled(id, "Ammo"):
+		carried.rounds[name] -= 1
 	var rtt := 0
 	if id != _me and multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		var peer: ENetPacketPeer = multiplayer.multiplayer_peer.get_peer(id)
@@ -668,12 +678,16 @@ func _hear_reloaded(id: int, gun: int, rounds: int) -> void:
 
 func _hear_lay(id: int, item: String, rounds: int) -> void:
 	var carried: Gear.Pack = _packs[id]
-	if not may_interact(id) or not (Gear.is_gun(item) or Gear.gun_of(item) or carried.items.has(item)):
+	if not loot or not may_interact(id) or _healing.has(id) or not (Gear.is_gun(item) or Gear.gun_of(item) or carried.items.has(item)):
+		_say_to(id, &"lay_result", [item, rounds, false])
 		return
-	var left: int = carried.rounds.get(item, -1) if Gear.is_gun(item) else rounds
-	if carried.lay_down(item, rounds):
+	var left: int = carried.rounds.get(item, -1) if Gear.is_gun(item) else rounds if Gear.gun_of(item) else -1
+	var accepted := carried.lay_down(item, rounds)
+	if accepted:
+		var at := _before(_place_of(id), _states[id][4] if _states.has(id) else 0.0)
+		_drop([[item, left]], at, id, true)
 		_tell_equipment(id)
-		_drop([[item, left]], _before(_place_of(id), _states[id][4] if _states.has(id) else 0.0), id)
+	_say_to(id, &"lay_result", [item, rounds, accepted])
 
 
 ## A step ahead of somebody, unless a wall is in between.
@@ -780,16 +794,18 @@ static func _makes_room(carried: Gear.Pack, item: String, in_hand: int) -> Strin
 
 
 ## by: who put it down on purpose, 0 when it fell from the dead.
-func _drop(what: Array, at: Vector3, by := 0) -> void:
+func _drop(what: Array, at: Vector3, by := 0, settle := false) -> void:
 	if loot == null or what.is_empty():
 		return
 	var there := []
 	for i in what.size():
 		var turn := i * TAU / what.size()
 		var place := at + Vector3(cos(turn), 0, sin(turn)) * (0.26 if what.size() > 1 else 0.0) + Vector3.UP * 0.5
-		there.append([what[i][0], what[i][1], place, loot.drop(what[i][0], what[i][1], place)])
+		var number: int = loot.drop(what[i][0], what[i][1], place, -1, settle)
+		var placement: Variant = loot.node_of(number).global_transform if settle else place
+		there.append([what[i][0], what[i][1], placement, number])
 		if teams.get(by, session.DEFENDERS) == session.ATTACKERS:
-			_ours[there[-1][3]] = true
+			_ours[number] = true
 	session.tell(0, &"dropped", [there, teams.get(by, session.DEFENDERS) == session.ATTACKERS])
 
 
@@ -809,7 +825,7 @@ func _on_body_hit(id: int, zone: int, gun: int, damage: float, at: Vector3, way:
 
 ## gun: -1 for a blast. far: meters the bullet flew.
 func hurt(id: int, zone: int, gun: int, damage: float, at: Vector3, way: Vector3, by: int, far := 10.0, shot := 0) -> void:
-	if not _vitals.has(id) or not _rules.can_be_hurt(id):
+	if not _vitals.has(id) or not _rules.can_be_hurt(id) or (admin and admin.enabled(id, "God")):
 		return
 	if _rules.phase() == MatchRules.FIGHT and id != by and teams.get(by, -1) == teams[id] and _team(teams[id]).size() > MOST_SHOWN_ROLES:
 		return
@@ -923,6 +939,8 @@ func player_left(id: int) -> void:
 		return
 	_drop(_packs[id].contents() if not _gone.has(id) else [], _place_of(id))
 	_healing.erase(id)
+	if admin:
+		admin.forget(id)
 	_rules.left(id)
 	_say(&"went", [id])
 
@@ -937,6 +955,7 @@ func _on_phase(about: Array) -> void:
 	how = about[3]
 	session.score = about[4]
 	_fight_token = about[5]
+	timer_frozen = about.size() > 6 and about[6]
 	if phase != before:
 		outside.clear()
 		if phase not in [MatchRules.LOOTING, MatchRules.FIGHT]:
@@ -1044,7 +1063,10 @@ func _on_taken(about: Array) -> void:
 
 func _on_dropped(about: Array) -> void:
 	for one: Array in about[0]:
-		loot.drop(one[0], one[1], one[2], one[3])
+		if one[2] is Transform3D:
+			loot.place_drop(one[0], one[1], one[3], one[2])
+		else:
+			loot.drop(one[0], one[1], one[2], one[3])
 		if about[1]:
 			_ours[one[3]] = true
 
@@ -1179,25 +1201,63 @@ func want(number: int) -> void:
 		_on_taken([number, _me, item, rounds, left])
 
 
-## Puts a gun, a magazine with this many rounds or an item on the floor. False when I have none.
+## Requests a drop as soon as the inventory cell is clicked.
 func lay_down(item: String, rounds := -1) -> bool:
-	if medkit_equipped or item == "medkit" and medkit_pending:
+	if not loot or medkit_equipped or item == "medkit" and medkit_pending:
 		return false
-	if _on and (not may_move() or scouting()) or not (Gear.is_gun(item) or Gear.gun_of(item) or pack.items.has(item)):
+	if _on and (not may_move() or scouting()):
 		return false
-	var left: int = pack.rounds.get(item, -1) if Gear.is_gun(item) else rounds
+	var gun := item if Gear.is_gun(item) else Gear.gun_of(item)
+	if gun and rifle.is_armed() and Gear.stats_of(gun) == rifle.stats and rifle.has_reload_in_progress():
+		return false
+	if Gear.is_gun(item):
+		if not item in pack.guns or _pending_lays.has(item):
+			return false
+	elif gun:
+		if not rounds in pack.magazines.get(gun, []):
+			return false
+	elif not has_item(item):
+		return false
+	if _on:
+		_pending_lays[item] = int(_pending_lays.get(item, 0)) + 1
+		_ask(&"lay", [item, rounds])
+	else:
+		var left: int = rifle.rounds_in(Gear.stats_of(item)) if Gear.is_gun(item) else rounds if gun else -1
+		if not _finish_lay(item, rounds):
+			return false
+		var at := _before(player.global_position, player.rotation.y) + Vector3.UP * 0.5
+		loot.drop(item, left, at, -1, true)
+	return true
+
+
+func _on_lay_result(about: Array) -> void:
+	var item: String = about[0]
+	var pending: int = _pending_lays.get(item, 0)
+	if pending > 1:
+		_pending_lays[item] = pending - 1
+	else:
+		_pending_lays.erase(item)
+	if about[2]:
+		_finish_lay(item, about[1])
+
+
+func _finish_lay(item: String, rounds: int) -> bool:
 	if not pack.lay_down(item, rounds):
 		return false
 	if Gear.is_gun(item):
 		rifle.lose_gun(Gear.stats_of(item))
 	elif Gear.gun_of(item):
 		rifle.lose_magazine(Gear.stats_of(Gear.gun_of(item)), rounds)
-	if _on:
-		_ask(&"lay", [item, rounds])
-	else:
-		loot.drop(item, left, _before(player.global_position, player.rotation.y) + Vector3.UP * 0.5)
 	carries_changed.emit()
 	return true
+
+
+func gun_drop_pending(gun: int) -> bool:
+	return _pending_lays.has(gun_name(gun))
+
+
+func reload_drop_pending(gun: int) -> bool:
+	return gun_drop_pending(gun) or _pending_lays.has("ammo_" + gun_name(gun))
 
 
 ## For trying things out in free play: every gun, the best vest and full magazines.
@@ -1258,7 +1318,7 @@ func threw_smoke(from: Vector3, speed: Vector3) -> void:
 
 
 func has_item(item: String) -> bool:
-	return pack.items.get(item, 0) > 0
+	return pack.items.get(item, 0) > _pending_lays.get(item, 0)
 
 
 ## Those that stick to walls now. item: "strip" or "charge", or "" for both.

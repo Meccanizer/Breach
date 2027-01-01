@@ -852,7 +852,7 @@ func _on_used(about: Array) -> void:
 func _on_broke(about: Array) -> void:
 	var one: One = _all.get(about[0])
 	_next = about[4]
-	if one and one.state.parts.has(about[1]):
+	if one and (about[1] == "" or one.state.parts.has(about[1])):
 		_is_replaying = true
 		props._break(one.state, about[1], about[2], about[3])
 		_is_replaying = false

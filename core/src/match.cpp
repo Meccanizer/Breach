@@ -51,6 +51,24 @@ void Match::check(Win how) {
     else if (attackers == 0) win(Team::Defenders, how);
 }
 
+void Match::revive(int id) {
+    if (phase_ == Phase::Over) return;
+    if (Player *one = find(id)) one->alive = true;
+}
+
+void Match::adjust_time(float seconds) {
+    if (phase_ != Phase::Waiting && phase_ != Phase::Over)
+        left_ = std::clamp(left_ + seconds, 0.f, 36000.f);
+}
+
+void Match::skip_prep() {
+    if (phase_ == Phase::Countdown || phase_ == Phase::Looting) enter(Phase::Fight, fight_);
+}
+
+void Match::force_win(Team team) {
+    if (phase_ != Phase::Waiting && phase_ != Phase::Over) win(team, Win::None);
+}
+
 void Match::died(int id) {
     Player *one = find(id);
     if (!one || !one->alive || phase_ == Phase::Waiting) return;

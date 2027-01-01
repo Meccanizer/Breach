@@ -1,6 +1,7 @@
 #include "game_world.h"
 
 #include "convert.h"
+#include "core/panel_mesh.h"
 #include "core/noise.h"
 
 #include <godot_cpp/classes/engine.hpp>
@@ -241,6 +242,31 @@ void GameWorld::draw_up(BreakablePanel *blind, float share) {
     blind->show_grid(world.panel(id));
 }
 
+void GameWorld::repair(BreakablePanel *panel) {
+    const uint32_t id = id_of(panel);
+    if (!id) return;
+    changed.erase(id);
+    scratched.erase(id);
+    blasted.erase(id);
+    world.panel(id) = panel->new_grid();
+    panel->show_grid(world.panel(id));
+    emit_signal("panel_opened", panel);
+}
+
+PackedInt32Array GameWorld::solid_tiles(BreakablePanel *panel) {
+    PackedInt32Array result;
+    const uint32_t id = id_of(panel);
+    if (id && !panel->is_away()) {
+        for (const auto &rect : core::solid_rects(world.panel(id))) {
+            result.push_back(rect.c);
+            result.push_back(rect.r);
+            result.push_back(rect.w);
+            result.push_back(rect.h);
+        }
+    }
+    return result;
+}
+
 void GameWorld::wreck(BreakablePanel *panel) {
     const uint32_t id = id_of(panel);
     if (!id || !world.panel(id).solid_count()) return;
@@ -261,6 +287,20 @@ void GameWorld::retire(BreakablePanel *panel) {
     grid.remove_all();
     grid.take_removed();
     panel->show_grid(grid);
+}
+
+void GameWorld::frame_doors(const Array &leaves, const PackedInt32Array &boxes) {
+    std::vector<uint32_t> doors;
+    std::vector<int> solids;
+    for (int i = 0; i < leaves.size(); ++i) {
+        const uint32_t id = id_of(Object::cast_to<BreakablePanel>(leaves[i]));
+        if (id && world.is_door(id)) doors.push_back(id);
+    }
+    for (int i = 0; i < boxes.size(); ++i)
+        if (world.box_kind(boxes[i]) == 2) solids.push_back(boxes[i]);
+    if (doors.empty() || solids.empty()) return;
+    frame_leaves[doors.front()] = doors;
+    world.frame_doors(std::move(doors), std::move(solids));
 }
 
 int GameWorld::add_box(const AABB &box) { return world.add_box(to_core(box.position), to_core(box.get_end())); }
@@ -305,15 +345,24 @@ void GameWorld::announce(const core::Event &e) {
             changed.insert(e.panel);
             emit_signal("board_broke", panel_for(e.panel), pos, to_godot(e.way));
             break;
+        case core::Event::FrameBroke:
+            for (uint32_t leaf : frame_leaves.at(e.panel))
+                if (world.panel(leaf).any_removed()) {
+                    changed.insert(leaf);
+                    blasted.insert(leaf);
+                }
+            emit_signal("door_frame_broke", panel_for(e.panel), to_godot(e.way));
+            break;
         case core::Event::Fired: emit_signal("bullet_fired", int(e.bullet), pos, normal); break;
         case core::Event::PanelHit:
             if (e.hit == core::Hit::Mark) scratched.insert(e.panel);
             else if (e.hit != core::Hit::None) changed.insert(e.panel);
+            emit_signal("bullet_contact", int(e.bullet), pos, e.ended);
             emit_signal("panel_hit", panel_for(e.panel), pos, normal, int(e.hit));
             if (e.ended) emit_signal("bullet_ended", int(e.bullet), pos);
             break;
         case core::Event::BoxHit:
-            emit_signal("box_hit", pos, normal, e.box, e.damage, to_godot(e.way));
+            if (world.box_serial(e.box) == e.box_serial) emit_signal("box_hit", pos, normal, e.box, e.damage, to_godot(e.way));
             if (e.ended) emit_signal("bullet_ended", int(e.bullet), pos);
             break;
         case core::Event::BodyHit:
@@ -490,6 +539,8 @@ void GameWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("remove_body", "id"), &GameWorld::remove_body);
     ClassDB::bind_method(D_METHOD("lead"), &GameWorld::lead);
     ClassDB::bind_method(D_METHOD("follow"), &GameWorld::follow);
+    ClassDB::bind_method(D_METHOD("repair", "panel"), &GameWorld::repair);
+    ClassDB::bind_method(D_METHOD("solid_tiles", "panel"), &GameWorld::solid_tiles);
     ClassDB::bind_method(D_METHOD("take_changes"), &GameWorld::take_changes);
     ClassDB::bind_method(D_METHOD("apply_changes", "bytes"), &GameWorld::apply_changes);
     ClassDB::bind_method(D_METHOD("panel_number", "panel"), &GameWorld::panel_number);
@@ -513,6 +564,7 @@ void GameWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("hold_door", "door", "held"), &GameWorld::hold_door);
     ClassDB::bind_method(D_METHOD("door_angle", "door"), &GameWorld::door_angle);
     ClassDB::bind_method(D_METHOD("door_turns", "door"), &GameWorld::door_turns);
+    ClassDB::bind_method(D_METHOD("frame_doors", "leaves", "boxes"), &GameWorld::frame_doors);
     ClassDB::bind_method(D_METHOD("add_box", "box"), &GameWorld::add_box);
     ClassDB::bind_method(D_METHOD("move_box", "id", "box"), &GameWorld::move_box);
     ClassDB::bind_method(D_METHOD("add_solid", "middle", "size", "keeps"), &GameWorld::add_solid);
@@ -549,9 +601,11 @@ void GameWorld::_bind_methods() {
     ADD_SIGNAL(MethodInfo("lock_broken", PropertyInfo(Variant::OBJECT, "door"), pos, PropertyInfo(Variant::VECTOR3, "way")));
     ADD_SIGNAL(MethodInfo("board_broke", panel, pos, PropertyInfo(Variant::VECTOR3, "way")));
     ADD_SIGNAL(MethodInfo("bullet_fired", id, pos, PropertyInfo(Variant::VECTOR3, "direction")));
+    ADD_SIGNAL(MethodInfo("bullet_contact", PropertyInfo(Variant::INT, "bullet"), pos, PropertyInfo(Variant::BOOL, "stopped")));
     ADD_SIGNAL(MethodInfo("panel_hit", panel, pos, normal, PropertyInfo(Variant::INT, "hit"))); // 1 mark, 2 opened, 3 shattered
     ADD_SIGNAL(MethodInfo("panel_opened", panel));
     ADD_SIGNAL(MethodInfo("body_hit", PropertyInfo(Variant::INT, "body"), PropertyInfo(Variant::INT, "zone"), PropertyInfo(Variant::INT, "gun"), PropertyInfo(Variant::FLOAT, "damage"), pos, PropertyInfo(Variant::VECTOR3, "way"), PropertyInfo(Variant::INT, "owner"), PropertyInfo(Variant::FLOAT, "far"), PropertyInfo(Variant::INT, "shot")));
+    ADD_SIGNAL(MethodInfo("door_frame_broke", panel, PropertyInfo(Variant::VECTOR3, "way")));
     ADD_SIGNAL(MethodInfo("pieces_broken", panel, PropertyInfo(Variant::PACKED_VECTOR3_ARRAY, "places"), PropertyInfo(Variant::BOOL, "blast")));
     ADD_SIGNAL(MethodInfo("exploded", panel, pos, normal, PropertyInfo(Variant::BOOL, "heavy")));
     ADD_SIGNAL(MethodInfo("door_used", panel, PropertyInfo(Variant::BOOL, "opens")));

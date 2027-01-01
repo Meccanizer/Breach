@@ -97,10 +97,12 @@ func _cover_windows() -> void:
 		for i: int in [0, 1, 2, 0, 2, 3]:
 			var uv: Vector2 = corners[i]
 			tool.set_uv(uv)
-			tool.add_vertex(at * Vector3(uv.x, uv.y, -one.pane.thickness * 0.5))
+			tool.add_vertex(at * Vector3(uv.x, uv.y, -one.pane.thickness - 0.002))
 	var look := ShaderMaterial.new()
 	look.shader = load("res://shaders/barrier.gdshader")
 	look.set_shader_parameter("fade_with_distance", false)
+	look.set_shader_parameter("opaque", true)
+	look.render_priority = -1 # transparent glass is drawn over the prep backing
 	_stripes = MeshInstance3D.new()
 	_stripes.name = "PreparationStripes"
 	_stripes.mesh = tool.commit()
@@ -114,6 +116,10 @@ func _cover_windows() -> void:
 
 func _sync_phase(game: Match) -> void:
 	if game.is_on():
+		var look := _stripes.material_override as ShaderMaterial
+		var attacker := game.my_team() == int(game.session.ATTACKERS)
+		look.set_shader_parameter("opaque", attacker)
+		look.render_priority = -1 if attacker else 1
 		show_preparation(game.phase)
 
 
@@ -121,8 +127,6 @@ func show_preparation(phase: int) -> void:
 	if _stripes:
 		var preparing := phase in [MatchRules.WAITING, MatchRules.COUNTDOWN, MatchRules.LOOTING]
 		_stripes.visible = preparing
-		for one in _all:
-			one.pane.visible = not preparing and not one.gone
 
 
 func _add(pane: BreakablePanel, frames: Array[Node], linings: Array[Node]) -> void:
@@ -347,6 +351,29 @@ func _on_exploded(panel: BreakablePanel, at: Vector3, _normal: Vector3, heavy: b
 
 
 ## Not at once: the world is in the middle of telling what broke.
+## A repaired pane, frame and lining belong to the same opening.
+func restore(panel: BreakablePanel) -> bool:
+	for one in _all:
+		if panel not in one.panels():
+			continue
+		_doomed.erase(one)
+		one.gone = false
+		for part in one.lining:
+			part.show()
+		for part in one.panels():
+			world.repair(part)
+		return true
+	return false
+
+
+func repair_support(panel: BreakablePanel) -> void:
+	for one in _all:
+		if one.holds.has(panel):
+			one.holds.clear()
+			one.full = 0
+			_find_walls(one)
+
+
 func _doom(one: Opening) -> void:
 	if not one in _doomed:
 		_doomed.append(one)
@@ -363,8 +390,7 @@ func _fall_out(one: Opening) -> void:
 			var at := Vector3(along, one.size.y * (i % 2), 0) if along < one.size.x else Vector3(one.size.x * (i % 2), along - one.size.x, 0)
 			debris.throw(one.pane.global_transform * at, one.pane.global_basis.z * randf_range(-3, 3) + Vector3(randf_range(-1, 1), randf_range(0, 2), randf_range(-1, 1)), Kit.WOOD, randf_range(0.06, 0.16))
 	for part in one.lining:
-		part.queue_free()
-	one.lining.clear()
+		part.hide() # kept for host repairs
 	fell_out.emit(one)
 
 
