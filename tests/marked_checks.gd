@@ -68,24 +68,23 @@ func defender() -> void:
 	var game = scene.game
 	var hud = scene.round_hud
 	look(OPEN, INSIDE + Vector3.UP * 1.5)
-	hud.big.text = ""
-	hud.small.text = ""
+	hud.say("", "", 0.0)
 	game.outside.observe(game, 1, OPEN)
 	game.outside.own_left = 1.6
 	await frames(2)
-	check(hud.warning.text == "Get back inside: marked in 2", "Warning: " + hud.warning.text)
+	check(hud.warning_text == "Get back inside: marked in 2", "Warning: " + hud.warning_text)
 	await capture("marked_warning")
 	game.outside.observe(game, 1, OPEN, 3.0)
 	await frames(2)
-	check(hud.warning.text == "You are marked: attackers can see you", "Marked: " + hud.warning.text)
+	check(hud.warning_text == "You are marked: attackers can see you", "Marked: " + hud.warning_text)
 	await capture("marked_told")
 	game.outside.observe(game, 1, INSIDE)
 	await frames(2)
-	check(hud.warning.text == "", "Cleared inside")
+	check(hud.warning_text == "", "Cleared inside")
 	game.outside.observe(game, 1, OPEN, 3.0)
 	game._on_death([1, 2, 0, Vector3.FORWARD, 0, OPEN, 100.0])
 	await frames(2)
-	check(hud.warning.text == "", "Cleared on death")
+	check(hud.warning_text == "", "Cleared on death")
 
 
 func attacker() -> void:
@@ -99,8 +98,7 @@ func attacker() -> void:
 	loadout.take("rifle")
 	body.show_equipment(loadout.appearance())
 	scene.rifle.hide()
-	scene.round_hud.big.text = ""
-	scene.round_hud.small.text = ""
+	scene.round_hud.say("", "", 0.0)
 	var spot := OPEN + Vector3(0, 0, -3)
 	stand.call(spot, 1.0)
 	look(OPEN, spot + Vector3.UP * 1.0)

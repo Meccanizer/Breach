@@ -142,7 +142,7 @@ func run() -> void:
 	check(game.phase == MatchRules.OVER and game.how == MatchRules.TIME and session.score == [0, 1], "One time win")
 	check(not play.rifle.held_back and not game.may_fight(), "Surviving player can shoot without opening other actions")
 	var final_stats: Dictionary = session.stats.duplicate(true)
-	var banner: String = play.round_hud.big.text
+	var banner: String = play.round_hud.banner_title
 	shoot(3, true)
 	hit(3, 4)
 	check(game.is_dead(4), "Over allows large-team friendly fire")
@@ -153,7 +153,7 @@ func run() -> void:
 	game._lead(0.5)
 	check(game.winner == 1 and game.how == MatchRules.TIME and session.score == [0, 1], "Over elimination leaves winner, reason and score unchanged")
 	check(session.stats == final_stats and session.stats[2].deaths == 1, "Only competitive deaths count")
-	check(play.round_hud.big.text == banner, "Over death preserves winner banner")
+	check(play.round_hud.banner_title == banner, "Over death preserves winner banner")
 	play.queue_free()
 	await process_frame
 	await process_frame

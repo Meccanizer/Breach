@@ -2,6 +2,7 @@
 
 | In the game                                                                                                          | Made from                                                                                                                                              | Author            | Licence |
 | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- | ------- |
+| `game/art/type/` | IBM Plex Mono SemiBold | IBM Corp. | [SIL Open Font License 1.1](game/art/type/OFL.txt) |
 | `game/art/akm/` (model and pictures, changed: cut into parts, scaled, repainted)                                     | [AKM](https://opengameart.org/content/akm)                                                                                                             | LonesomeDucky     | CC0     |
 
 | `game/art/ak47/` (model, pictures and animations, changed: cut into parts, scaled, repainted, retargeted) | ARC9 FA:S 2 AK-47, a GMod addon of Firearms: Source 2 assets | Confirmed | Reuse permission found |
