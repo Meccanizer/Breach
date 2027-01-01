@@ -453,7 +453,7 @@ func _my_state() -> PackedFloat32Array:
 
 static func _read_state(state: PackedFloat32Array) -> Dictionary:
 	return {"pos": Vector3(state[1], state[2], state[3]), "yaw": state[4], "pitch": state[5], "velocity": Vector3(state[6], state[7], state[8]),
-			"hand_item": Gear.HANDS[(int(state[10]) >> 4) & 3], "height": state[9], "medkit": int(state[10]) & 4 != 0, "healing": int(state[10]) & 8 != 0,
+			"hand_item": Gear.in_hand(int(state[10])), "height": state[9], "medkit": int(state[10]) & 4 != 0, "healing": int(state[10]) & 8 != 0,
 			"in_air": int(state[10]) & 1 != 0, "torch": int(state[10]) & 2 != 0, "gun": int(state[11]),
 			"lean": clampf(state[12], -1.0, 1.0), "twist": clampf(state[13], -1.0, 1.0)}
 
@@ -610,16 +610,16 @@ func _hear_state(id: int, state: PackedFloat32Array) -> void:
 		return
 	# Never take a client's word for active treatment.
 	var flags := int(state[10])
-	var held: String = Gear.HANDS[(flags >> 4) & 3]
+	var held: String = Gear.in_hand(flags)
 	state[10] = flags & 3
 	if _healing.has(id):
 		state[10] += 12
 	elif flags & 4 and _packs[id].items.has("medkit"):
 		state[10] += 4
-	elif held in CHARGES and _packs[id].items.has(held):
-		state[10] += flags & 48
+	elif (held in CHARGES or held == "smoke") and _packs[id].items.has(held):
+		state[10] += flags & Gear.HANDS_BITS
 	elif held == "detonator" and _planted.values().any(func(one: Dictionary) -> bool: return one.by == id):
-		state[10] += flags & 48
+		state[10] += flags & Gear.HANDS_BITS
 	if not gun_name(int(state[11])) in _packs[id].guns:
 		state[11] = -1
 	_states[id] = state

@@ -14,7 +14,7 @@ const GUN := 66.0 ## heights
 const MAGAZINE := 108.0
 const ITEM := 60.0
 const GAP := 8.0
-const KEYS := {"smoke": "T", "strip": "5", "charge": "6", "medkit": "H"}
+const KEYS := {"smoke": "7", "strip": "5", "charge": "6", "medkit": "H"}
 
 var game: Match
 var rifle: Rifle
@@ -165,7 +165,7 @@ func _draw_cell(cell: Dictionary, lit: bool) -> void:
 			if item:
 				var gun := Gear.gun_of(item)
 				var middle := rect.get_center().x
-				HudLook.magazine(self, Vector2(middle + (5.0 if gun == "rifle" else 0.0), rect.position.y + 9), 56, gun, cell.rounds)
+				HudLook.magazine(self, Vector2(middle + (5.0 if gun in ["rifle", "carbine"] else 0.0), rect.position.y + 9), 56, gun, cell.rounds)
 				HudLook.write(self, Vector2(middle, rect.end.y - 23), str(cell.rounds), 18, HudLook.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 				HudLook.write(self, Vector2(middle, rect.end.y - 7), Gear.title_of(gun).get_slice(" ", 0), 14, Color(HudLook.PAPER, 0.7), HORIZONTAL_ALIGNMENT_CENTER)
 		"item":

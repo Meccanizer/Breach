@@ -19,7 +19,7 @@ static func make(item: String) -> ChargeModel:
 ## Moving things aren't in the bake: they get their light from light_like().
 static func dress(mesh: MeshInstance3D) -> void:
 	mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	mesh.layers = MovingLights.LAYER
+	mesh.layers = MovingLights.LAYER | 2 # which throws a shadow in the sun, see SunShade
 
 
 static func light_like(mesh: MeshInstance3D, world: GameWorld, place: Vector3) -> void:

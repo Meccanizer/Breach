@@ -74,7 +74,7 @@ func run() -> void:
 	scene.hold_charge("charge")
 	await steps(3)
 	check(scene.charge_hands.is_out(), "Charge is out")
-	press(KEY_E)
+	press(KEY_F)
 	await steps(50)
 	check(scene.doors.is_open(door), "Charge out: opens")
 	check(scene.charge_hands.is_out(), "and the charge stays out")
@@ -86,7 +86,7 @@ func run() -> void:
 
 	check(game.equip_medkit(), "Medkit is out")
 	await steps(3)
-	press(KEY_E)
+	press(KEY_F)
 	await steps(50)
 	check(scene.doors.is_open(door), "Medkit out: opens")
 	check(game.medkit_equipped, "and the medkit stays out")
@@ -106,7 +106,7 @@ func run() -> void:
 	thing.freeze = true
 	thing.global_position = player.camera.global_position + player.aim_dir() * 0.4
 	await steps(3)
-	press(KEY_E)
+	press(KEY_F)
 	await steps(50)
 	check(scene.doors.is_open(door), "Carrying: opens, seen past what is carried")
 	check(scene.carry.thing == thing and scene.carry._doing == 2, "and it is not set down")

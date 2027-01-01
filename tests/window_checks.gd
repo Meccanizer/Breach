@@ -61,8 +61,8 @@ func run() -> void:
 		var at: Vector3 = one.pane.to_global(Vector3(0.4, 0.75, 0))
 		var hit := world.blow(at + from * 0.8, -from, butt, 0)
 		check(hit.get("wall") == Kit.GLASS, "Off-center melee reaches pane %d" % one.number)
-	await physics_frame
-	await physics_frame
+	for frame in 10: # meshes are redrawn on a later frame
+		await process_frame
 	for one in panes:
 		check(is_equal_approx(one.pane.hole_area(), 4.0) and one.pane.mesh.get_surface_count() == 0, "Whole pane shattered %d" % one.number)
 		check(one.frame.hole_area() == 0 and one.boards[0].hole_area() == 0 and not one.gone, "Separate frame and board remain")

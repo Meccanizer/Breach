@@ -43,6 +43,7 @@ const GUNS := {
 	0: ["res://art/pistol/pistol.glb", "res://data/pistol.tres", Vector3(0.0, -0.05, 0.27)],
 	1: ["res://art/smg/smg.glb", "res://data/smg.tres", Vector3(0.0, -0.01, 0.05)],
 	2: ["res://art/ak47/ak47.glb", "res://data/rifle.tres", Vector3.ZERO],
+	3: ["res://art/m4a1/m4a1.glb", "res://data/m4a1.tres", Vector3.ZERO],
 	4: ["res://art/sniper/sniper.glb", "res://data/sniper.tres", Vector3.ZERO],
 	5: ["res://art/shotgun/shotgun.glb", "res://data/shotgun.tres", Vector3.ZERO],
 }

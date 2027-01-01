@@ -8,18 +8,18 @@ const ACTIONS := {
 	KEY_W: "Forward", KEY_S: "Back", KEY_A: "Left", KEY_D: "Right",
 	KEY_SHIFT: "Sprint", KEY_ALT: "Walk quietly", KEY_SPACE: "Jump / climb",
 	KEY_C: "Crouch", KEY_CTRL: "Crouch (alternate)", KEY_Z: "Prone",
-	KEY_Q: "Lean left", KEY_E: "Use / lean right", KEY_TAB: "Inventory / scoreboard",
+	KEY_Q: "Lean left", KEY_E: "Lean right", KEY_TAB: "Inventory / scoreboard",
 	-MOUSE_BUTTON_LEFT: "Fire / place / treat", -MOUSE_BUTTON_RIGHT: "Aim / detonate",
 	-MOUSE_BUTTON_WHEEL_UP: "Previous weapon", -MOUSE_BUTTON_WHEEL_DOWN: "Next weapon",
-	KEY_R: "Reload", KEY_V: "Melee", KEY_F: "Flashlight", KEY_T: "Smoke",
-	KEY_G: "Next charge", KEY_H: "Draw medkit", KEY_X: "Drop", KEY_Y: "Carry furniture",
+	KEY_R: "Reload", KEY_V: "Melee", KEY_F: "Open / use / pick up", KEY_T: "Carry furniture",
+	KEY_G: "Next charge / tip furniture", KEY_H: "Draw medkit", KEY_X: "Drop",
 	KEY_1: "Weapon 1", KEY_2: "Weapon 2", KEY_3: "Weapon 3", KEY_4: "Weapon 4",
-	KEY_5: "Small charge", KEY_6: "Heavy charge"
+	KEY_5: "Small charge", KEY_6: "Heavy charge", KEY_7: "Smoke grenade"
 }
 # The wheel emits a pulse. Actions polled while held need a button or key.
 const WHEEL := [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN]
-const PULSES := [KEY_SPACE, KEY_Z, KEY_R, KEY_V, KEY_F, KEY_T, KEY_G, KEY_H, KEY_X, KEY_Y,
-	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
+const PULSES := [KEY_SPACE, KEY_Z, KEY_R, KEY_V, KEY_F, KEY_T, KEY_G, KEY_H, KEY_X,
+	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7]
 var sensitivity := 1.0
 var ads_multiplier := 1.0
 var invert_y := false

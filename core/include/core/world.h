@@ -191,6 +191,11 @@ public:
     // What stops something small that moves from here by delta. Holes let it through.
     Touch touch(Vec3 from, Vec3 delta) const;
     bool lets_light(Vec3 a, Vec3 b) const; // glass and furniture do, walls don't
+    // Whether the sun can reach any of this box: looks from points this far apart on the sides that face it. Doors, boards,
+    // blinds and furniture don't count, because they move.
+    bool sun_reaches(Vec3 low, Vec3 high, Vec3 to_sun, float apart) const;
+    // The same for many at once: low and high corner of each. Uses the workers.
+    std::vector<uint8_t> sun_reaches(const std::vector<Vec3> &corners, Vec3 to_sun, float apart) const;
     // How freely sound gets from a to b: 1 with nothing between, less through a pane or around an edge, 0 through walls
     // alone. Furniture doesn't count. Looks along at most 12 lines, however much stands there.
     float openness(Vec3 a, Vec3 b) const;
@@ -293,7 +298,8 @@ private:
     bool meets(uint32_t panel, uint32_t other, Area &where) const;
     bool fly(Bullet &b); // one tick; false when the bullet has ended
     bool fly_straight(Bullet &b, float time);
-    enum class Meets { All, Building, Opaque }; // the building is all but furniture; opaque is that without glass
+    enum class Meets { All, Building, Opaque, Fixed }; // the building is all but furniture; opaque is that without glass; fixed is that without what opens
+    bool opens(uint32_t panel) const; // lets the sun through at some time without breaking, or always
     Contact first_contact(Vec3 pos, Vec3 delta, const Bullet *by = nullptr, Meets meets = Meets::All) const;
     void check_box(int id, Vec3 pos, Vec3 delta, Contact &best, const Bullet *by) const;
     void hurt_frame(int box, float damage, Vec3 pos, Vec3 way);

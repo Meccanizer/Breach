@@ -11,7 +11,7 @@ const ABOVE := 12.0 ## pixels between the lowest one and the ammo bar
 const FAINT := 0.5 ## how solid the others are
 const OUT := 22.0 ## pixels the chosen one comes further in
 const EASE := 12.0 ## how fast that changes, per second
-const KEYS := {"smoke": "T", "strip": "5", "charge": "6", "medkit": "H"}
+const KEYS := {"smoke": "7", "strip": "5", "charge": "6", "medkit": "H"}
 
 var game: Match
 var rifle: Rifle

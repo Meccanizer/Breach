@@ -693,6 +693,8 @@ std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_
         uint32_t id;
         Vec2 middle, reach;
         float through; // meters of wall between the charge and its openings
+        Vec2 half;     // of the opening a post beside it tears on; {0, 0} for a post, and where there is none
+        int like;      // for a post, whose opening it took, in this list; -1: its own
     };
     std::vector<Reached> reached;
     std::vector<uint8_t> known(panels_.size(), 0);
@@ -708,19 +710,45 @@ std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_
         const Vec2 half = panel(wall).blast_half(kind);
         return half.x > 0 ? half : tuning::CRAWL_HOLE * 0.5f;
     };
+    // A post breaks as part of the wall's hole: each of its pieces by where it lies along that wall and how high. Past the
+    // wall's end, up to a post's width counts as the end itself, so all its faces meet the hole's edge at the same heights.
+    // Returns the middle of the opening as seen on the post.
+    const auto tear_on = [&](uint32_t post, const Reached &wall) {
+        PanelGrid &next = panel(post);
+        const Pose on = pose(post), of = pose(wall.id);
+        const float width = box_width(panel(wall.id));
+        const Vec3 spot = to_local(on, of.origin + of.right * wall.middle.x + of.up * wall.middle.y - on.origin);
+        const Vec2 mark{std::clamp(spot.x, 0.0f, box_width(next)), spot.y};
+        next.blast_on(mark, {wall.middle, wall.half, panel(wall.id).blast_rim(), panel(wall.id).piece()}, seed, [&](Vec2 at) {
+            const Vec3 l = to_local(of, on.origin + on.right * at.x + on.up * at.y - on.normal * (next.thickness() / 2) - of.origin);
+            const float past = l.x - std::clamp(l.x, 0.0f, width);
+            return Vec2{l.x - std::clamp(past, -0.25f, 0.25f), l.y};
+        });
+        return mark;
+    };
+    // The opening whose edge a post takes over: the struck wall's where it touches that one, else that of the wall before it.
+    const auto like = [&](uint32_t post, size_t from) {
+        Area where;
+        if (!panel(post).is_post()) return -1;
+        if (reached[0].half.x > 0 && meets(id, post, where)) return 0;
+        return reached[from].half.x > 0 ? int(from) : reached[from].like;
+    };
     // The opening goes on over the seam to the walls that stand in line.
-    const auto go_on = [&](const Reached from, const std::vector<std::pair<uint32_t, Vec2>> &beside) {
+    const auto go_on = [&](const size_t start, const std::vector<std::pair<uint32_t, Vec2>> &beside) {
+        const Reached from = reached[start];
         for (const auto &[other, low] : beside) {
             PanelGrid &next = panel(other);
             const Vec2 middle = from.middle, reach = from.reach;
             if (known[other - 1] || middle.x + reach.x < low.x || middle.y + reach.y < low.y || middle.x - reach.x > low.x + box_width(next) || middle.y - reach.y > low.y + box_height(next)) continue;
             known[other - 1] = 1;
             const int before = next.solid_count();
-            next.blast_beside(middle - low, kind, seed);
+            const int taken = like(other, start);
+            if (taken >= 0) tear_on(other, reached[taken]);
+            else next.blast_beside(middle - low, kind, seed);
             const Vec2 at{std::clamp(middle.x - low.x, 0.0f, box_width(next)), std::clamp(middle.y - low.y, 0.0f, box_height(next))};
             blast_dust(other, at, (before - next.solid_count()) * next.piece() * next.piece());
             if (next.solid_count() < before) release(other, pose(other).normal * -1);
-            reached.push_back({other, middle - low, reach, from.through});
+            reached.push_back({other, middle - low, reach, from.through, next.is_post() ? Vec2{} : next.beside_half(kind), taken});
         }
     };
 
@@ -733,8 +761,8 @@ std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_
     release(id, pose(id).normal * -1);
     blast_dust(id, center, (whole - grid.solid_count()) * grid.piece() * grid.piece());
     const Vec2 half = grid.blast_half(kind), rim{grid.blast_rim(), grid.blast_rim()};
-    reached.push_back({id, half.x > 0 ? grid.blast_middle(center, half, all) : center, half_of(id) + rim, 0});
-    go_on(reached[0], beside);
+    reached.push_back({id, half.x > 0 ? grid.blast_middle(center, half, all) : center, half_of(id) + rim, 0, grid.is_post() ? Vec2{} : half, -1});
+    go_on(0, beside);
 
     // Any number of walls can come together at a corner or a junction, each at its end or somewhere along it. From every
     // wall that was opened the blast goes on into those that touch it at the opening, and so on around the junction.
@@ -763,16 +791,39 @@ std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_
             const Vec3 on = to_local(face, charge - face.origin);
             Area seam;
             if (!meets(other, from.id, seam)) continue;
-            const Vec2 size = half_of(other);
-            const Vec2 middle{std::clamp(on.x, seam.low.x, seam.high.x), next.blast_middle({on.x, on.y}, size, wide).y};
+            const int taken = like(other, i);
+            const Vec2 size = taken >= 0 ? reached[taken].half : half_of(other);
+            Vec2 middle{std::clamp(on.x, seam.low.x, seam.high.x), next.blast_middle({on.x, on.y}, size, wide).y};
             known[other - 1] = 1;
             const int before = next.solid_count();
-            next.blast_beside(middle, kind, seed);
+            if (taken >= 0) middle = tear_on(other, reached[taken]);
+            else next.blast_beside(middle, kind, seed);
             blast_dust(other, {std::clamp(middle.x, 0.0f, box_width(next)), std::clamp(middle.y, 0.0f, box_height(next))},
                 (before - next.solid_count()) * next.piece() * next.piece());
             if (next.solid_count() < before) release(other, face.normal * -1);
-            reached.push_back({other, middle, size + Vec2{next.blast_rim(), next.blast_rim()}, through});
-            go_on(Reached(reached.back()), further);
+            reached.push_back({other, middle, size + Vec2{next.blast_rim(), next.blast_rim()}, through, next.is_post() ? Vec2{} : next.beside_half(kind), taken});
+            go_on(reached.size() - 1, further);
+        }
+    }
+    // A charge on a post itself: the posts there open as far as the walls around them did.
+    if (grid.is_post())
+        for (const Reached &post : reached) {
+            if (!panel(post.id).is_post()) continue;
+            const int before = panel(post.id).solid_count();
+            for (const Reached &wall : reached)
+                if (wall.half.x > 0) tear_on(post.id, wall);
+            if (panel(post.id).solid_count() < before) release(post.id, pose(post.id).normal * -1);
+        }
+    // Crumbs at a wall's end lean on the post there. Where it has opened they fall.
+    for (const Reached &wall : reached) {
+        PanelGrid &end = panel(wall.id);
+        if (end.is_post() || door(wall.id) || end.is_frame() || end.material() == Material::Glass || end.material() == Material::Blind) continue;
+        for (const Reached &post : reached) {
+            Area where;
+            if (!panel(post.id).is_post() || !panel(post.id).missing() || !meets(wall.id, post.id, where)) continue;
+            const float x = (where.low.x + where.high.x) / 2;
+            if (x < 0.25f) end.drop_end(false);
+            else if (x > box_width(end) - 0.25f) end.drop_end(true);
         }
     }
     if (!follows_) blast_frames(charge, source.normal, id, kind);
@@ -969,7 +1020,38 @@ Touch World::touch(Vec3 from, Vec3 delta) const {
     return touch;
 }
 
+bool World::opens(uint32_t id) const {
+    const Material m = panels_[id - 1].grid.material();
+    return m == Material::Glass || m == Material::Blind || door(id) || is_board(id);
+}
+
 bool World::lets_light(Vec3 a, Vec3 b) const { return first_contact(a, b - a, nullptr, Meets::Opaque).t > 1; }
+
+bool World::sun_reaches(Vec3 low, Vec3 high, Vec3 to_sun, float apart) const {
+    constexpr float FAR = 80;
+    const float lo[3] = {low.x, low.y, low.z}, hi[3] = {high.x, high.y, high.z}, sun[3] = {to_sun.x, to_sun.y, to_sun.z};
+    for (int axis = 0; axis < 3; axis++) {
+        if (std::abs(sun[axis]) < 0.01f) continue;
+        const int u = (axis + 1) % 3, v = (axis + 2) % 3;
+        const int across = int(std::ceil((hi[u] - lo[u]) / apart)), up = int(std::ceil((hi[v] - lo[v]) / apart));
+        for (int i = 0; i <= across; i++)
+            for (int j = 0; j <= up; j++) {
+                float at[3];
+                at[axis] = sun[axis] > 0 ? hi[axis] : lo[axis];
+                at[u] = across ? lo[u] + (hi[u] - lo[u]) * i / across : lo[u];
+                at[v] = up ? lo[v] + (hi[v] - lo[v]) * j / up : lo[v];
+                if (first_contact({at[0], at[1], at[2]}, to_sun * FAR, nullptr, Meets::Fixed).t > 1) return true;
+            }
+    }
+    return false;
+}
+
+std::vector<uint8_t> World::sun_reaches(const std::vector<Vec3> &corners, Vec3 to_sun, float apart) const {
+    if (!sorted_) sort_panels(); // not by several workers at once
+    std::vector<uint8_t> reached(corners.size() / 2);
+    for_each(workers_, int(reached.size()), [&](int i) { reached[i] = sun_reaches(corners[i * 2], corners[i * 2 + 1], to_sun, apart); });
+    return reached;
+}
 
 float World::openness(Vec3 a, Vec3 b) const {
     const Vec3 delta = b - a;
@@ -1261,7 +1343,7 @@ World::Contact World::first_contact(Vec3 pos, Vec3 delta, const Bullet *by, Meet
         for (int id : box_cubes_[here])
             if (!(meets != Meets::All && boxes_[id].thing)) check_box(id, pos, delta, best, by);
         for (uint32_t id : cubes_[here])
-            if (!(by && std::find(by->passing.begin(), by->passing.end(), id) != by->passing.end()) && !(meets == Meets::Opaque && panels_[id - 1].grid.material() == Material::Glass)) check_panel(id, pos, delta, best);
+            if (!(by && std::find(by->passing.begin(), by->passing.end(), id) != by->passing.end()) && !(meets == Meets::Opaque && panels_[id - 1].grid.material() == Material::Glass) && !(meets == Meets::Fixed && opens(id))) check_panel(id, pos, delta, best);
         const int axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : (next[1] < next[2] ? 1 : 2);
         if (next[axis] > t1 || best.t < next[axis]) return best;
         cell[axis] += way[axis];

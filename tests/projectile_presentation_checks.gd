@@ -53,10 +53,27 @@ func run() -> void:
 		if DisplayServer.get_name() != "headless":
 			check(pose.origin.is_equal_approx(expected), "Slug nose follows the simulated segment")
 			check((-pose.basis.z.normalized()).is_equal_approx(along), "Slug points along its simulated step")
-		check(trail[0].distance_to(trail[1]) <= bullets.TRAIL + 0.001, "Wake stays short")
+		var drawn_radius: float = load("res://scripts/retro_view.gd").visual_radius(bullets.RADIUS, camera.global_position.distance_to(expected), camera.fov)
+		check(trail[0].distance_to(trail[1]) <= maxf(bullets.TRAIL, drawn_radius * bullets.LONG) + 0.001, "Wake stays short")
+		check(trail[0].distance_to(trail[1]) <= shot.start.distance_to(expected) + 0.001, "Wake does not reach behind the start")
 	var wake: PackedVector3Array = bullets._tails.multimesh.mesh.get_faces()
 	check(wake.size() == 36, "Wake is a six-sided mesh")
-	check(bullets._cores.multimesh.mesh.get_aabb().size.z > 5.0, "Slug has a pointed nose and body")
+	var slug: AABB = bullets._cores.multimesh.mesh.get_aabb()
+	check(slug.position.z == 0.0 and slug.size.z > 2.5 * slug.size.x, "Slug is slim, with its nose at the simulated point")
+	var retro = load("res://scripts/retro_view.gd")
+	var near: float = retro.visual_radius(bullets.RADIUS, 0.5, 75.0)
+	var far: float = retro.visual_radius(bullets.RADIUS, 50.0, 75.0)
+	check(is_equal_approx(near, bullets.RADIUS) and far > retro.visual_radius(bullets.RADIUS, 10.0, 75.0), "Far bullets are drawn larger")
+
+	world.set_process(false)
+	world.set_physics_process(false)
+	bullets._shots.clear()
+	bullets._clock = 10.0
+	bullets._flown = [[muzzle, muzzle + Vector3.FORWARD, 0.01, bullets._clock]]
+	bullets._process(0.1)
+	check(bullets.drawn() == 0 and bullets._tails.multimesh.visible_instance_count == 1, "The trail stays when the bullet is gone")
+	bullets._process(bullets.LINGER)
+	check(bullets._tails.multimesh.visible_instance_count == 0, "And fades away")
 
 	var spark_count: int = particles.count_of(particles.SPARK)
 	var drop_count: int = particles.count_of(particles.DROP)

@@ -222,3 +222,125 @@ TEST_CASE("a blast leaves walls alone that it doesn't reach") {
         CHECK(t.w.panel(cover).missing() == 0);
     }
 }
+
+namespace {
+// A corner of the break-in house: a wall on either side of it, and the three faces of the post between them.
+struct Corner {
+    World w;
+    uint32_t wall, beside;
+    std::vector<uint32_t> posts;
+    Corner() {
+        wall = w.add_panel({{10.92f, 0, -9.16f}, {-1, 0, 0}, {0, 1, 0}, {0, 0, -1}}, PanelGrid(Material::Drywall, 52, 54, 0.125f));
+        beside = w.add_panel({{11.08f, 0, -9.04f}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, PanelGrid(Material::Drywall, 55, 54, 0.125f));
+        post({10.956f, 0, -9.055f}, {-0.709f, 0, -0.705f}, 0.1f);
+        post({11.047f, 0, -9.055f}, {-0.717f, 0, 0.697f}, 0.1f);
+        post({11.003f, 0, -9.099f}, {1, 0, -0.007f}, 0.14f);
+    }
+    void post(Vec3 middle, Vec3 right, float thick) {
+        PanelGrid grid(Material::Brick, 2, 27, thick);
+        grid.stand_as_post();
+        const Vec3 normal{-right.z, 0, right.x};
+        posts.push_back(w.add_panel({middle - right * 0.125f + normal * (thick / 2), right, {0, 1, 0}, normal}, grid));
+    }
+    // Where the gap in this column begins, seen from the ceiling and from the floor: meters from the floor.
+    float top(uint32_t id, int c) {
+        const PanelGrid &g = w.panel(id);
+        int r = g.rows();
+        while (r > 0 && g.solid(c, r - 1)) r--;
+        return r * g.piece();
+    }
+    float bottom(uint32_t id, int c) {
+        const PanelGrid &g = w.panel(id);
+        int r = 0;
+        while (r < g.rows() && g.solid(c, r)) r++;
+        return r * g.piece();
+    }
+};
+
+// Nothing hangs in the air and nothing is left standing one piece wide.
+bool sound_post(const PanelGrid &g) {
+    for (int c = 0; c < g.cols(); c++)
+        for (int r = 0; r < g.rows(); r++) {
+            if (!g.solid(c, r)) continue;
+            if (!g.solid(c - 1, r) && !g.solid(c + 1, r)) return false;
+            bool up = true, down = true; // the posts here are two wide, so a piece holds on through its own column
+            for (int k = r; k < g.rows(); k++) up &= g.solid(c, k);
+            for (int k = r; k >= 0; k--) down &= g.solid(c, k);
+            if (!up && !down) return false;
+        }
+    return true;
+}
+}
+
+TEST_CASE("a corner post breaks along the edge of the hole in the wall, and the same on both peers") {
+    for (float away : {0.15f, 0.35f, 0.5f}) // further off, the hole only grazes the seam
+        for (bool back : {false, true})
+            for (uint32_t seed = 1; seed <= 20; seed++) {
+                Corner host, guest;
+                host.w.lead();
+                guest.w.follow();
+                host.w.blast(host.wall, {away - 0.08f, 1.2f}, Blast::Strip, seed * 7919, back);
+                for (const auto &change : host.w.take_changes()) guest.w.apply(change);
+                CAPTURE(away);
+                CAPTURE(seed);
+                for (uint32_t post : host.posts) {
+                    CHECK(sound_post(host.w.panel(post)));
+                    CHECK(host.w.panel(post).to_bits() == guest.w.panel(post).to_bits());
+                    for (int c = 0; c < 2; c++) {
+                        CHECK(std::abs(host.top(post, c) - host.top(host.wall, 0)) <= 0.25f);
+                        CHECK(std::abs(host.bottom(post, c) - host.bottom(host.wall, 0)) <= 0.25f);
+                    }
+                }
+            }
+}
+
+TEST_CASE("no crumbs of a wall are left in the air beside an opened post") {
+    for (float away : {0.35f, 0.5f, 0.65f})
+        for (uint32_t seed = 1; seed <= 20; seed++) {
+            Corner corner;
+            corner.w.blast(corner.wall, {away - 0.08f, 1.2f}, Blast::Strip, seed * 7919);
+            for (uint32_t id : {corner.wall, corner.beside}) {
+                PanelGrid grid = corner.w.panel(id);
+                const int before = grid.solid_count();
+                grid.drop_end(false); // the end the post stands at
+                CAPTURE(away);
+                CAPTURE(seed);
+                CHECK(grid.solid_count() == before);
+            }
+        }
+}
+
+TEST_CASE("a post stays whole when the hole stops short of it") {
+    for (uint32_t seed = 1; seed <= 20; seed++) {
+        Corner corner;
+        corner.w.blast(corner.wall, {1.2f, 1.2f}, Blast::Strip, seed * 7919);
+        for (uint32_t post : corner.posts) CHECK(corner.w.panel(post).missing() == 0);
+    }
+}
+
+TEST_CASE("a charge on a corner post opens it as far as the walls around it") {
+    for (uint32_t seed = 1; seed <= 20; seed++)
+        for (int face = 0; face < 3; face++) {
+            Corner corner;
+            corner.w.blast(corner.posts[face], {0.125f, 1.2f}, Blast::Strip, seed * 7919);
+            const float highest = std::max(corner.top(corner.wall, 0), corner.top(corner.beside, 0));
+            CAPTURE(seed);
+            CAPTURE(face);
+            CHECK(highest > 1.9f);
+            for (uint32_t post : corner.posts) {
+                CHECK(sound_post(corner.w.panel(post)));
+                for (int c = 0; c < 2; c++) CHECK(std::abs(corner.top(post, c) - highest) <= 0.25f);
+            }
+        }
+}
+
+TEST_CASE("shots leave no part of a post hanging from its sides") {
+    PanelGrid post(Material::Brick, 4, 27, 0.2f);
+    post.stand_as_post();
+    for (int c = 0; c < 4; c++) { post.remove(c, 8); post.remove(c, 11); }
+    post.hit({0.06f, 0.06f}, RIFLE, false, 1); // any damage looks for loose pieces
+    for (int k = 0; k < 8 && post.solid(0, 9); k++) post.hit({0.31f, 1.69f}, SNIPER, false, k);
+    CHECK_FALSE(post.solid(0, 9));
+    CHECK_FALSE(post.solid(3, 10));
+    CHECK(post.solid(0, 20));
+}

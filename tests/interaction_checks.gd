@@ -96,7 +96,7 @@ func target(item: String, rounds := -1) -> int:
 func looting() -> void:
 	var gun = scene.rifle
 	var kit := target("medkit")
-	press(KEY_E)
+	press(KEY_F)
 	press(KEY_H)
 	check(not scene.loot.item_of(kit) and game.medkit_equipped and not gun.is_armed(), "Unarmed kit pickup and draw")
 	press(KEY_H)
@@ -104,16 +104,16 @@ func looting() -> void:
 	check(not game.medkit_equipped and not gun.holding and not gun.is_armed(), "Unarmed restoration")
 	for item in ["pistol", "medkit", "smg", "pistol"]:
 		var number := target(item, 9)
-		press(KEY_E)
+		press(KEY_F)
 		check(not scene.loot.item_of(number) and not gun.is_hand_away(), "Same-press pickup " + item)
 	check(game.pack.magazines.pistol == [9] and game.pack.guns.size() == 2, "Rapid armed and unarmed grabs plus ammo")
 	gun._process(0.36)
 	var empty := target("pistol", 0)
-	press(KEY_E)
+	press(KEY_F)
 	check(scene.loot.item_of(empty) == "pistol", "Empty duplicate stays")
 	scene.loot.take(empty)
 	var swap := target("rifle", 8)
-	press(KEY_E)
+	press(KEY_F)
 	check(not scene.loot.item_of(swap) and game.pack.guns == ["smg", "rifle"] and game.pack.rounds.rifle == 8, "Swap gun in hand")
 	check(game.pack.to_data() == game._packs[1].to_data(), "Authoritative pack")
 	var stale := target("sniper", 3)
@@ -122,21 +122,21 @@ func looting() -> void:
 	scene.loot.take(stale)
 	gun._process(0.36)
 	var full := target("ammo_smg", 5)
-	press(KEY_E)
+	press(KEY_F)
 	var extra := target("ammo_smg", 3)
-	press(KEY_E)
+	press(KEY_F)
 	check(not scene.loot.item_of(full) and scene.loot.item_of(extra) and game.pack.count_magazines() == 2, "Capacity enforced")
 	scene.loot.take(extra)
 	gun.strike(0.5)
 	var missed := target("medkit")
-	press(KEY_E)
+	press(KEY_F)
 	gun._process(0.55)
 	scene._physics_process(0.016)
-	check(scene.loot.item_of(missed) == "medkit", "Occupied hand does not replay E")
+	check(scene.loot.item_of(missed) == "medkit", "Occupied hand does not replay F")
 	scene.loot.take(missed)
 	check(not gun.is_busy(), "Ready before timed pickup")
 	var ready := target("medkit")
-	press(KEY_E)
+	press(KEY_F)
 	check(not scene.loot.item_of(ready) and not gun.is_busy(), "Armed pickup, no recovery")
 	var race := target("smoke")
 	game._places[2] = scene.player.global_position
@@ -159,8 +159,8 @@ func cabinet_keypress() -> void:
 	scene.props.adopt(thing)
 	var state = scene.props.state_of(thing)
 	await physics_frame
-	press(KEY_E)
-	check(state.goal.door_l == 1.0 and not scene.rifle.is_hand_away(), "Armed E starts cabinet immediately")
+	press(KEY_F)
+	check(state.goal.door_l == 1.0 and not scene.rifle.is_hand_away(), "Armed F starts cabinet immediately")
 	scene.props._open_further(state, 1.0 / 60.0)
 	check(state.turned.door_l > 0, "Motion on first tick")
 	scene.props._open_further(state, 0.124)
@@ -234,6 +234,52 @@ func wheel() -> void:
 	gun.guns.pop_back()
 	gun.guns.remove_at(1)
 	gun._process(0.4)
+
+
+func tick(times: int) -> void:
+	for i in times:
+		scene.charge_hands._physics_process(0.02)
+		scene.charge_hands._process(0.02)
+	scene._physics_process(0.016)
+
+
+func smoke(fights: bool) -> void:
+	var hands = scene.charge_hands
+	if not fights:
+		game._packs[1].items.erase("strip")
+		game.pack.items.erase("strip")
+		for pack in [game._packs[1], game.pack]:
+			pack.items.smoke = 2
+	var thrown: int = scene.world.smoke_cans().size()
+	press(KEY_T)
+	press(KEY_F)
+	check(hands.item == "" and scene.world.smoke_cans().size() == thrown, "T and F throw nothing")
+	press(KEY_7)
+	tick(20)
+	check(hands.item == "smoke" and scene.rifle.stowed and game.hand_item == "smoke", "7 takes smoke in hand, the gun is away")
+	check(hands._models.smoke.is_visible_in_tree() and not hands._detonator.visible, "and it can be seen")
+	game._states.erase(1) # the clock stands still here, and a state of the same time counts as overtaken
+	game._hear_state(1, game._my_state())
+	check(game._read_state(game._states[1]).hand_item == "smoke", "The host passes on what is in the hand")
+	scene.place_charge()
+	tick(15)
+	if not fights:
+		check(game.pack.items.smoke == 2 and hands.item == "smoke", "No throw before the fight")
+		press(KEY_7)
+		tick(1)
+		check(hands.item == "" and not scene.rifle.stowed, "7 puts it away")
+		return
+	check(game.pack.items.smoke == 1 and game._packs[1].items.smoke == 1, "Left click throws one")
+	scene.place_charge()
+	tick(5)
+	check(game.pack.items.smoke == 1, "Not two at once")
+	tick(60)
+	check(hands.item == "smoke", "The next one comes up")
+	scene.place_charge()
+	tick(40)
+	check(not game.has_item("smoke") and hands.item == "" and not scene.rifle.stowed, "After the last one the gun comes back")
+	press(KEY_7)
+	check(hands.item == "", "None left, none in hand")
 
 
 func treatment() -> void:
@@ -330,7 +376,9 @@ func run() -> void:
 	await cabinet_keypress()
 	cupboards()
 	wheel()
+	smoke(false)
 	game._lead(game.time_left + 0.1)
+	smoke(true)
 	treatment()
 	scene.queue_free()
 	await process_frame

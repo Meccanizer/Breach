@@ -1,25 +1,32 @@
 class_name BulletView
 extends Node3D
-## Draws a copper-jacketed slug and a short tapered wake along its last simulated step.
+## Draws every bullet in the air as a tracer: a slim, pointed, bright slug with a short red trail. Where it hits, the trail stays for a moment and fades.
 
-const RADIUS := 0.0045 ## meters
-const WAKE_RADIUS := 0.0055
-const TRAIL := 0.16 ## meters
-const COPPER := Color(0.60, 0.33, 0.18)
-const LEAD := Color(0.29, 0.26, 0.23)
-const WAKE := Color(0.82, 0.63, 0.42, 0.23)
+const RADIUS := 0.0032 ## meters; far away it is drawn larger so it never disappears
+const FAR_SIZE := 0.6 ## of the smallest size other things are drawn at far away
+const SLIM := 1.7 ## how much longer than a real bullet it is drawn
+const WIDE := 1.4 ## times the drawn radius: the trail starts a little wider than the slug
+const TRAIL := 1.3 ## meters, never reaching back past where the bullet started
+const LONG := 75.0 ## times the drawn radius: far away the trail grows with the slug, or it would hide inside it
+const NOSE_TO_BASE := 5.6 ## of the slug mesh, in radii
+const COLOR := Color(1.0, 0.16, 0.04)
+const LINGER := 0.45 ## seconds the trail takes to fade once the bullet is gone
 const MOST := 512
 
 
 ## One bullet as it is drawn. The world moves it 60 times a second; between those steps it glides from `from` to `to`.
 class Shot:
+	var start: Vector3
 	var from: Vector3
 	var to: Vector3
 	var ended := -1 ## the step in which it hit something; it is still shown on its way there
 	var drawn := false
 	var direction := Vector3.FORWARD
+	var length := 0.0 ## of its trail, when last drawn
+	var radius := RADIUS
 
 	func _init(at: Vector3) -> void:
+		start = at
 		from = at
 		to = at
 
@@ -28,14 +35,16 @@ class Shot:
 
 var _cores: MultiMeshInstance3D
 var _tails: MultiMeshInstance3D
+var _flown: Array = [] ## trails of bullets that are gone, oldest first: [tail, head, radius, when]
+var _clock := 0.0
 var _shots := {} ## Shot by bullet id
 var _trails: Array = []
 
 
 func _ready() -> void:
 	top_level = true
-	_cores = _set_up(_make_slug(), _slug_material())
-	_tails = _set_up(_make_wake(), _wake_material())
+	_cores = _set_up(_make_slug(), _plain(false))
+	_tails = _set_up(_make_wake(), _plain(true))
 	if world:
 		world.bullet_fired.connect(_on_fired)
 		world.bullet_ended.connect(_on_ended)
@@ -77,6 +86,7 @@ func _physics_process(_delta: float) -> void:
 		var shot: Shot = _shots[id]
 		if shot.ended >= 0 and Engine.get_physics_frames() > shot.ended and shot.drawn:
 			_shots.erase(id)
+			_flown.append([shot.to - shot.from.direction_to(shot.to) * shot.length, shot.to, shot.radius, _clock])
 	var ids := world.bullet_ids()
 	var places := world.bullet_positions()
 	for i in ids.size():
@@ -100,22 +110,13 @@ func _set_up(mesh: Mesh, material: Material) -> MultiMeshInstance3D:
 	return view
 
 
-func _slug_material() -> StandardMaterial3D:
+func _plain(see_through: bool) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.metallic = 0.45
-	material.roughness = 0.55
-	material.emission_enabled = true
-	material.emission = Color(0.24, 0.13, 0.065)
-	material.emission_energy_multiplier = 0.12
-	return material
-
-
-func _wake_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.vertex_color_use_as_albedo = true
+	material.disable_fog = true
+	if see_through:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return material
 
 
@@ -130,19 +131,17 @@ func _make_slug() -> ArrayMesh:
 		var nose_b := Vector3(b.x, b.y, 0) * 0.26
 		var shoulder_a := Vector3(a.x, a.y, 2.35)
 		var shoulder_b := Vector3(b.x, b.y, 2.35)
-		var heel_a := Vector3(a.x * 0.9, a.y * 0.9, 5.6)
-		var heel_b := Vector3(b.x * 0.9, b.y * 0.9, 5.6)
-		tool.set_color(COPPER)
+		var heel_a := Vector3(a.x * 0.9, a.y * 0.9, NOSE_TO_BASE)
+		var heel_b := Vector3(b.x * 0.9, b.y * 0.9, NOSE_TO_BASE)
+		tool.set_color(Color.WHITE)
 		for vertex: Vector3 in [
 			Vector3.ZERO, nose_a, nose_b,
 			nose_a, shoulder_a, shoulder_b, nose_a, shoulder_b, nose_b,
 			shoulder_a, heel_a, heel_b, shoulder_a, heel_b, shoulder_b,
 		]:
 			tool.add_vertex(vertex)
-		tool.set_color(LEAD)
-		for vertex: Vector3 in [Vector3.BACK * 5.6, heel_b, heel_a]:
+		for vertex: Vector3 in [Vector3.BACK * NOSE_TO_BASE, heel_b, heel_a]:
 			tool.add_vertex(vertex)
-	tool.generate_normals()
 	return tool.commit()
 
 
@@ -156,18 +155,21 @@ func _make_wake() -> ArrayMesh:
 		tool.set_color(Color.WHITE)
 		tool.add_vertex(Vector3(a.x, a.y, 0))
 		tool.set_color(Color(1, 1, 1, 0))
-		tool.add_vertex(Vector3(a.x * 0.1, a.y * 0.1, 1))
-		tool.add_vertex(Vector3(b.x * 0.1, b.y * 0.1, 1))
+		tool.add_vertex(Vector3(a.x * 0.35, a.y * 0.35, 1))
+		tool.add_vertex(Vector3(b.x * 0.35, b.y * 0.35, 1))
 		tool.set_color(Color.WHITE)
 		tool.add_vertex(Vector3(a.x, a.y, 0))
 		tool.set_color(Color(1, 1, 1, 0))
-		tool.add_vertex(Vector3(b.x * 0.1, b.y * 0.1, 1))
+		tool.add_vertex(Vector3(b.x * 0.35, b.y * 0.35, 1))
 		tool.set_color(Color.WHITE)
 		tool.add_vertex(Vector3(b.x, b.y, 0))
 	return tool.commit()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_clock += delta
+	while not _flown.is_empty() and _clock - _flown[0][3] > LINGER:
+		_flown.pop_front()
 	var camera := get_viewport().get_camera_3d()
 	if world == null or camera == null:
 		return
@@ -188,16 +190,32 @@ func _process(_delta: float) -> void:
 		shot.drawn = true
 		var way := shot.from.direction_to(shot.to)
 		var at := shot.from.lerp(shot.to, part)
-		var length := minf(TRAIL, shot.from.distance_to(at))
 		if way == Vector3.ZERO:
 			way = shot.direction
-		var radius := minf(RADIUS * 1.5, RetroView.visual_radius(RADIUS, eye.distance_to(at), view_angle))
+		var radius := maxf(RADIUS, RetroView.visual_radius(0.0, eye.distance_to(at), view_angle) * FAR_SIZE)
+		var length := minf(maxf(TRAIL, radius * LONG), shot.start.distance_to(at))
+		var base := radius * NOSE_TO_BASE * SLIM # the trail starts behind the slug
 		var turned := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.99 else Vector3.RIGHT)
-		_cores.multimesh.set_instance_transform(i, Transform3D(turned.scaled_local(Vector3.ONE * radius), at))
-		_cores.multimesh.set_instance_color(i, Color.WHITE)
-		_tails.multimesh.set_instance_transform(i, Transform3D(turned.scaled_local(Vector3(WAKE_RADIUS, WAKE_RADIUS, maxf(length, 0.0001))), at))
-		_tails.multimesh.set_instance_color(i, WAKE if length > 0.0 else Color.TRANSPARENT)
+		_cores.multimesh.set_instance_transform(i, Transform3D(turned.scaled_local(Vector3(radius, radius, radius * SLIM)), at))
+		_cores.multimesh.set_instance_color(i, COLOR.lerp(Color.WHITE, 0.55))
+		shot.length = length
+		shot.radius = radius
+		_draw_trail(i, at - way * length, at - way * minf(base, length), radius, 1.0)
 		_trails.append([at - way * length, at])
 		i += 1
 	_cores.multimesh.visible_instance_count = i
+	for one: Array in _flown:
+		if i >= MOST:
+			break
+		_draw_trail(i, one[0], one[1], one[2], 1.0 - (_clock - one[3]) / LINGER)
+		i += 1
 	_tails.multimesh.visible_instance_count = i
+
+
+func _draw_trail(i: int, tail: Vector3, head: Vector3, radius: float, left: float) -> void:
+	var way := tail.direction_to(head)
+	if way == Vector3.ZERO:
+		way = Vector3.FORWARD
+	var turned := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.99 else Vector3.RIGHT)
+	_tails.multimesh.set_instance_transform(i, Transform3D(turned.scaled_local(Vector3(radius * WIDE, radius * WIDE, maxf(tail.distance_to(head), 0.0001))), head))
+	_tails.multimesh.set_instance_color(i, Color(COLOR.lerp(Color.WHITE, 0.15), left))

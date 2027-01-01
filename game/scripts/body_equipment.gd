@@ -69,8 +69,6 @@ func update(items: int) -> void:
 	for vest in ["vest_light", "vest_heavy"]:
 		if has(vest):
 			_attach(vest, "Chest", Vector3(0, 0.052, 0.128), FRONT)
-	if has("smoke"):
-		_attach("smoke", "Hips", Vector3(0.195, 0.02, 0.065), UPRIGHT)
 	if has("plank"):
 		_attach("plank", "Chest", Vector3(0.17, -0.085, -0.21), UPRIGHT)
 	var slot := 0
@@ -94,7 +92,7 @@ func has(item: String) -> bool:
 func present(hand: String) -> void:
 	if _body.medkit:
 		hand = "medkit"
-	elif hand in Match.CHARGES and not has(hand):
+	elif (hand in Match.CHARGES or hand == "smoke") and not has(hand):
 		hand = ""
 	var gun := _body.gun if not hand else -1
 	if _body._gun_node:
@@ -118,6 +116,11 @@ func present(hand: String) -> void:
 	if has("medkit"):
 		_attach("medkit", "Hips", Vector3(0.02, 0.02, -0.149), BACK)
 		models.medkit.visible = hand != "medkit"
+	if has("smoke"):
+		if hand == "smoke":
+			_attach("smoke", "Grip", Vector3(0, -0.02, -0.05), UPRIGHT)
+		else:
+			_attach("smoke", "Hips", Vector3(0.195, 0.02, 0.065), UPRIGHT)
 	for item in Match.CHARGES:
 		if has(item):
 			if item == hand:

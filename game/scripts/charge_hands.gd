@@ -1,17 +1,23 @@
 class_name ChargeHands
 extends Node3D
 ## The first-person view of a medkit or charge. Left click sticks a charge to a breakable surface; from then on its detonator is there too, and
-## right click sets off all charges of this kind. The small and the heavy one are two items. The gun is put away meanwhile.
+## right click sets off all charges of this kind. The small and the heavy one are two items. A smoke grenade is taken in hand the same way, and
+## left click throws it. The gun is put away meanwhile.
 
 signal placed(item: String)
 signal detonated(item: String)
+signal thrown ## a smoke grenade leaves the hand
 signal picked(item: String) ## comes up from the belt
 signal told(text: String)
 
 const RAISE := 0.3 ## seconds
 const PLACE := Vector2(0.16, 0.5) ## until it sticks, and until the next one can go up
+const THROW := Vector2(0.2, 1.2) ## until it leaves the hand, and until the next one can be thrown
+const NEXT := 0.5 ## seconds after the click at which the next one comes up
 const PRESS := Vector2(0.10, 0.45) ## until the switch is down, and until the detonator is back
 const CHARGE_AT := Vector3(-0.02, -0.20, -0.50) ## seen from the eye
+const SMOKE_AT := Vector3(0.15, -0.17, -0.44)
+const SWING := Vector3(0.04, 0.10, 0.16) ## back, before it goes forward
 const DETONATOR_AT := Vector3(0.17, -0.25, -0.44)
 const AWAY := Vector3(0.03, -0.30, 0.10) ## where both come from
 const PUSH := Vector3(0.0, 0.10, -0.30)
@@ -22,7 +28,7 @@ const SWITCH_DOWN := 1.35 ## radians
 @export var rifle: Rifle
 
 var game: Match
-var item := "" ## "strip", "charge" or "" while the gun is out
+var item := "" ## "strip", "charge", "smoke" or "" while the gun is out
 var wall_ahead: Callable ## () -> {collider, position, normal}, or nothing in reach
 
 var _charge := Node3D.new()
@@ -66,6 +72,17 @@ func _ready() -> void:
 		model.hide()
 		_charge.add_child(model)
 		_models[which] = model
+	var can := MeshInstance3D.new()
+	var look := Loot._model("smoke")
+	can.name = "Smoke"
+	can.mesh = look.mesh
+	can.material_override = look.look
+	can.basis = Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, PI / 2 - 0.15) # it lies on its side in a drawer
+	can.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ChargeModel.dress(can)
+	can.hide()
+	_charge.add_child(can)
+	_models.smoke = can
 	hide()
 
 
@@ -85,7 +102,11 @@ func is_out() -> bool:
 
 ## One is in the hand and can go onto a breakable surface.
 func has_charge() -> bool:
-	return is_out() and _placing < 0.0 and game.has_item(item) and (not game.is_on() or game.may_plant())
+	return is_out() and item != "smoke" and _placing < 0.0 and game.has_item(item) and (not game.is_on() or game.may_plant())
+
+
+func has_smoke() -> bool:
+	return item == "smoke" and (_placing < 0.0 or _placing > NEXT) and available(item)
 
 
 func has_detonator() -> bool:
@@ -97,6 +118,8 @@ func can_detonate() -> bool:
 
 
 func available(what: String) -> bool:
+	if what == "smoke": # as many as one likes while nothing is at stake
+		return not game.is_on() or game.has_item(what)
 	return what in Match.CHARGES and (game.has_item(what) or game.charges(true, what) > 0)
 
 
@@ -125,6 +148,12 @@ func drop() -> void:
 
 ## Left click.
 func place() -> void:
+	if item == "smoke":
+		if game.is_on() and not game.may_fight():
+			told.emit("Smoke has to wait for the fight")
+		elif _placing < 0.0 and _up >= 1.0 and has_smoke():
+			_placing = 0.0
+		return
 	if not has_charge() or _pressing >= 0.0:
 		return
 	if wall_ahead.call():
@@ -153,6 +182,9 @@ func _physics_process(delta: float) -> void:
 	_since_placed += delta
 	if not is_out():
 		return
+	if item == "smoke":
+		_swing(delta)
+		return
 	if _placing >= 0.0:
 		var before := _placing
 		_placing += delta
@@ -179,6 +211,18 @@ func _physics_process(delta: float) -> void:
 		drop()
 
 
+func _swing(delta: float) -> void:
+	if _placing >= 0.0:
+		var before := _placing
+		_placing += delta
+		if before < THROW.x and _placing >= THROW.x:
+			thrown.emit()
+		elif _placing >= THROW.y:
+			_placing = -1.0
+	if (_placing < 0.0 or _placing > NEXT) and not available(item):
+		drop()
+
+
 ## The last one was placed a moment ago; the host's answer is still on its way.
 func _is_waiting() -> bool:
 	return _since_placed < 1.0
@@ -198,6 +242,9 @@ func _process(delta: float) -> void:
 		return
 	if not visible or not is_out():
 		return
+	if item == "smoke":
+		_show_smoke(delta)
+		return
 	var left: bool = game.pack.items.get(item, 0) > 0
 	var goes := _placing >= 0.0 and _placing < PLACE.x
 	_up = move_toward(_up, 1.0 if goes or left and _placing < 0.0 else 0.0, delta / RAISE)
@@ -216,3 +263,21 @@ func _process(delta: float) -> void:
 	if Engine.get_process_frames() % 6 == 0 or _up < 0.3:
 		for mesh: MeshInstance3D in [_models[item], _detonator, _switch]:
 			ChargeModel.light_like(mesh, rifle.world, rifle.camera.global_position)
+
+
+func _show_smoke(delta: float) -> void:
+	transform = rifle.hands_sway()
+	var goes := _placing >= 0.0 and _placing < THROW.x
+	if _placing >= THROW.x and _placing < NEXT:
+		_up = 0.0
+	else:
+		_up = move_toward(_up, 1.0, delta / RAISE)
+	for which: String in _models:
+		_models[which].visible = which == "smoke" and _up > 0.0
+	_detonator.hide()
+	_charge.position = SMOKE_AT + AWAY * (1.0 - smoothstep(0.0, 1.0, _up))
+	if goes:
+		var along := _placing / THROW.x
+		_charge.position += SWING * sin(along * PI) + PUSH * 1.4 * smoothstep(0.5, 1.0, along)
+	if Engine.get_process_frames() % 6 == 0 or _up < 0.3:
+		ChargeModel.light_like(_models.smoke, rifle.world, rifle.camera.global_position)

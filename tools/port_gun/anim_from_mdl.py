@@ -62,11 +62,14 @@ g, old = Glb(gun["out"] + ".glb"), Glb(gun["old"])
 bone = {b["name"]: i for i, b in enumerate(mdl.bones)}
 bind = mdl_anim.bind()
 idle = mdl_anim.pose("idle", 0)
-F = bone["ak_frame"]
+F = bone[gun.get("frame", "ak_frame")]
+PARTS = gun.get("parts", PARTS)
+# an assembled gun's meshes were placed against the frame bone itself
+frame_bind = np.eye(4) if "assembly" in gun else bind[F]
 M = np.eye(4)
 M[:3, :3] = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]]) * gun["scale"]
 M[:3, 3] = gun["move"]
-W = M @ bind[F] @ np.linalg.inv(idle[F]) # from the animation's space to the game's
+W = M @ frame_bind @ np.linalg.inv(idle[F]) # from the animation's space to the game's
 turn = W[:3, :3] / gun["scale"]
 names = [n.get("name") for n in g.j["nodes"]]
 rest_t = {n["name"]: np.array(n.get("translation", [0, 0, 0]), float) for n in g.j["nodes"]}
@@ -127,10 +130,10 @@ def posed(P, rolls):
     out = {}
     point = lambda name: (W @ P[bone[name]])[:3, 3]
     way = lambda name: turn @ P[bone[name]][:3, :3]
-    G = W @ P[F] @ np.linalg.inv(bind[F]) @ np.linalg.inv(M) # how the gun moved
+    G = W @ P[F] @ np.linalg.inv(frame_bind) @ np.linalg.inv(M) # how the gun moved
     out["Gun"] = (G[:3, 3], G[:3, :3])
     for part, name in PARTS.items():
-        d = lambda Q: bind[F] @ np.linalg.inv(Q[F]) @ Q[bone[name]] @ np.linalg.inv(bind[bone[name]]) # the part against the gun
+        d = lambda Q: frame_bind @ np.linalg.inv(Q[F]) @ Q[bone[name]] @ np.linalg.inv(bind[bone[name]]) # the part against the gun
         E = M @ d(P) @ np.linalg.inv(d(idle)) @ np.linalg.inv(M)
         out[part] = (E[:3, :3] @ rest_t[part] + E[:3, 3], E[:3, :3])
     for side, S in (("left", "L"), ("right", "R")):
@@ -224,12 +227,33 @@ def rebased(clip, t):
     return out
 
 
+def whole(key_of, t, clip):
+    """A node of an old clip as a 4x4."""
+    m = np.eye(4)
+    m[:3, :3] = quat_matrix(held(clip, key_of, "rotation", t))
+    m[:3, 3] = held(clip, key_of, "translation", t)
+    return m
+
+
+def carried(clip, t):
+    """The old clip moves the gun; both arms go with it as one piece, so the hands never leave it."""
+    moved = whole("Gun", t, clip) @ np.linalg.inv(whole("Gun", 0, "idle"))
+    out = dict(stand)
+    for node in ("Gun", "left_upper_arm", "right_upper_arm"):
+        m = np.eye(4)
+        m[:3, :3] = quat_matrix(stand[(node, "rotation")])
+        m[:3, 3] = stand[(node, "translation")]
+        m = moved @ m
+        out[(node, "translation")], out[(node, "rotation")] = m[:3, 3], to_quat(m[:3, :3])
+    return out
+
+
 clips = {"RESET": [(0.0, stand), (0.1, stand)]}
 for name in ("idle", "walk", "sprint", "dry_fire", "push_door"):
     length = max(t[-1] for t, _ in before[name].values())
     frames = []
     for t in np.linspace(0, length, int(round(length * RATE)) + 1):
-        p = rebased(name, t)
+        p = carried(name, t) if name in ("idle", "walk", "sprint") else rebased(name, t)
         if name == "idle": # the shooting finger lies along the guard, as before
             for key in before[name]:
                 if key[0].startswith("right_index"):

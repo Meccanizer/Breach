@@ -242,3 +242,17 @@ TEST_CASE("a guest's door breaks apart with the host's") {
     }
     CHECK(guest.w.panel(guest.door).solid_count() == 0);
 }
+
+TEST_CASE("the sun reaches what is behind a door, as it may open, but behind a wall only through a hole") {
+    Doorway d;
+    const uint32_t wall = d.w.add_panel({{5, 0, 5}, {-1, 0, 0}, {0, 1, 0}, {0, 0, -1}}, PanelGrid(Material::Wood, 16, 32, 0.05f));
+    const Vec3 to_sun{0, 0, 1};
+    auto reached = [&](float x) { return d.w.sun_reaches({x - 0.1f, 0.9f, 2}, {x + 0.1f, 1.1f, 2.2f}, to_sun, 0.1f); };
+    CHECK(reached(0.5f));
+    CHECK_FALSE(reached(4.5f));
+    CHECK(d.w.sun_reaches({4.4f, 0.9f, 7}, {4.6f, 1.1f, 7.2f}, to_sun, 0.1f)); // in front of it
+    const std::vector<Vec3> both{{0.4f, 0.9f, 2}, {0.6f, 1.1f, 2.2f}, {4.4f, 0.9f, 2}, {4.6f, 1.1f, 2.2f}};
+    CHECK(d.w.sun_reaches(both, to_sun, 0.1f) == std::vector<uint8_t>{1, 0});
+    d.w.wreck(wall);
+    CHECK(reached(4.5f));
+}

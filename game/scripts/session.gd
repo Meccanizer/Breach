@@ -13,7 +13,7 @@ signal round_begins(round: Dictionary)
 const PORT := 24565
 const PORTS := 10 ## tries this many from there on
 const MOST := 32
-const PROTOCOL := "r8/" ## playtest controls and map selection, and furniture is carried and put down
+const PROTOCOL := "r9/" ## a smoke grenade shows in the hand; playtest controls and map selection, and furniture is carried and put down
 const TRY_TIME := 3.0 ## seconds for each address
 const PATIENCE := 600.0 ## seconds a guest waits for the host to type in the answer
 const CALL_TIME := 90.0 ## seconds the host calls out to a guest
@@ -94,6 +94,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_close_steam() # first: the router may take seconds, and Steam shows the game as running until then
 	_close_router()
 
 
@@ -128,6 +129,21 @@ func _setup_steam() -> void:
 	var index := args.find("+connect_lobby")
 	if index >= 0 and index + 1 < args.size():
 		_steam_invited.call_deferred(int(args[index + 1]), 0)
+
+
+## Tells Steam that the game is over, so that it doesn't go on showing it as running.
+func _close_steam() -> void:
+	if not steam_ready:
+		return
+	if steam_lobby:
+		steam.leaveLobby(steam_lobby)
+		steam_lobby = 0
+	if _steam_active and multiplayer.multiplayer_peer: # its connections need Steam to close
+		multiplayer.multiplayer_peer.close()
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	_steam_active = false
+	steam_ready = false
+	steam.steamShutdown()
 
 
 func host_steam(public := true) -> bool:

@@ -26,6 +26,7 @@ BreakablePanel::~BreakablePanel() {
 core::PanelGrid BreakablePanel::new_grid() const {
     core::PanelGrid grid(core::Material(CLAMP(material, 0, 5)), columns, rows, thickness);
     for (int i = 0; i + 3 < gaps.size(); i += 4) grid.leave_out({gaps[i], gaps[i + 1], gaps[i + 2], gaps[i + 3]});
+    if (!coats.empty()) grid.stand_as_post();
     return grid;
 }
 

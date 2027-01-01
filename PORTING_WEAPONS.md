@@ -11,7 +11,7 @@ This repository is public and every game change pushed to main publishes a playe
 * A CC label on Sketchfab proves little. Skip models whose text says "ripped", or that carry a game's name.
 * Look for separate magazine, bolt and trigger pieces, and 5,000 to 20,000 triangles. 4K textures are fine, they get reduced.
 
-For a compiled Source model (`.mdl`, `.vvd`, `.vtx` and its `.vtf` pictures), `tools/port_gun/from_mdl.py` does steps 2 to 4 up to `build_gun.py` without Blender; `ak47.json` is the example. Then run `build_gun.py` on the same folder, and `anim_from_mdl.py` to bring the model's own hand and gun movements onto the game's arms.
+For a compiled Source model (`.mdl`, `.vvd`, `.vtx` and its `.vtf` pictures), `tools/port_gun/from_mdl.py` does steps 2 to 4 up to `build_gun.py` without Blender; `ak47.json` is the example. A gun that comes as several models, one per part, lists them under `"assembly"` with their places; `m4a1.json` is that example. Then run `build_gun.py` on the same folder, and `anim_from_mdl.py` to bring the model's own hand and gun movements onto the game's arms.
 
 ## 2. Cut it into parts
 

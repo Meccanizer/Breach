@@ -10,6 +10,8 @@ extends GameWorld
 ## Lighting version two: the sun is a live light with shadows, so it pours through new holes by itself.
 var frames := {} ## by the first attached door
 
+var shade: SunShade ## only with a live sun
+
 var live_sun := false:
 	set(value):
 		if value != live_sun:
@@ -23,6 +25,7 @@ var live_sun := false:
 		$MovingLights.sun_is_live = value
 		if value:
 			_sharpen($Sun)
+			_shade()
 
 
 ## A sun with a width gets a grainy rim around each shadow, and one map for the whole yard is so coarse that walls and things
@@ -32,6 +35,17 @@ static func _sharpen(sun: DirectionalLight3D) -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.shadow_bias = 0.1
 	sun.shadow_normal_bias = 4.0
+
+
+## What is in the shade anyway stays out of the sun's shadow maps.
+func _shade() -> void:
+	if shade:
+		return
+	shade = SunShade.new()
+	shade.name = "SunShade"
+	shade.world = self
+	shade.sun = $Sun
+	add_child.call_deferred(shade)
 
 
 ## Bind one bake per room, before props sample probes or WarmUp draws the map.
@@ -127,9 +141,22 @@ func _frame_box(body: StaticBody3D, low: Vector3, high: Vector3) -> int:
 
 func _drop_door_frame(door: BreakablePanel, _way: Vector3) -> void:
 	for trim: Node3D in frames.get(door, []):
+		if shade and trim is MeshInstance3D:
+			shade.opened(_spots(trim.global_transform * trim.get_aabb()))
 		trim.hide()
 		trim.queue_free()
 	frames.erase(door)
+
+
+## Points all over a box, close enough together for SunShade.
+func _spots(box: AABB) -> PackedVector3Array:
+	var spots := PackedVector3Array()
+	var steps := Vector3i((box.size / SunShade.BEAM).ceil())
+	for x in steps.x + 1:
+		for y in steps.y + 1:
+			for z in steps.z + 1:
+				spots.append(box.position + box.size * Vector3(x, y, z) / Vector3(steps.max(Vector3i.ONE)))
+	return spots
 
 
 func _light_breach(panel: BreakablePanel, places: PackedVector3Array, _blast: bool) -> void:

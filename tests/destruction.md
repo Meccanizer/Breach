@@ -2,6 +2,7 @@
 
 - Melee, bullets, and thrown impacts use the same wall-junction geometry as charges. Small impacts keep their original scale and material limits. The host sends the affected wall cells through the existing reliable destruction channel.
 - Exposed wall edges can sample both sides of the existing lightmap and nearby baked probes. The wall faces keep their original charts. The dining table, piano, mailboxes, and stacked furniture have geometry corrections with their original baked UV layout. The Hallway jambs meet the header without overlapping it.
+- A corner post breaks as part of the hole in the wall the charge is on: its gap meets the edge of that hole at the same heights, only floor and ceiling hold it, and nothing one piece wide is left. A charge on the post itself opens it as far as the walls around it.
 - Rugs, doormats, and wall carpets lose the portions spanning broken panels. Rigid wall hangings and ceiling fixtures come loose when their mounts fail. The Hallway fixtures and notes disappear when their backing is destroyed.
 - Shot or melee damage can break a door frame. A charge on its leaf or a nearby exposed blast can also destroy it. The frame collision and attached leaves are removed on both peers. Frame damage uses protocol r6.
 - Thin wood, plastic, and fabric pass more bullet energy than thick materials. Thick metal can stop rounds. Penetration preserves the heading, and shots lose speed and damage along longer or glancing paths. Nearby charges can break multi-part furniture at its joints.

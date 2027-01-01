@@ -1,8 +1,13 @@
 """Steps 1 and 2 for a gun that comes as a compiled Source model: no Blender needed.
   python tools/port_gun/from_mdl.py <gun.json> <model without .mdl> <materials folder with .vtf> <out folder>
 Writes what build_gun.py reads: parts.glb, split by the model's bones, and its pictures.
+A gun put together from several models (the json has "assembly") takes the animation model as <model> and the folder that
+holds models/ and materials/ as the second path. Each entry of "assembly" is {"model", "at", "part"}: "at" is its place
+against the frame bone; without one the model shares the animation model's bones and stands as its idle clip has it.
 """
 import json
+import os
+import re
 import struct
 import sys
 
@@ -21,38 +26,76 @@ turn = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float) # Source: barrel -Y, 
 
 
 def vtf(name):
-    b = open("%s/%s.vtf" % (materials, name), "rb").read()
+    path = "%s/%s.vtf" % (materials, name) if "/" not in name else "%s/materials/%s.vtf" % (materials, name)
+    b = open(path, "rb").read()
     w, h = struct.unpack_from("<HH", b, 16)
     assert struct.unpack_from("<i", b, 52)[0] == 15, "only DXT5: " + name
     return Image.frombytes("RGBA", (w, h), b[-w * h:], "bcn", 3).convert("RGB") # the largest size comes last
 
 
+def picture_of(texture):
+    """The .vtf that the model's material names, for a model whose pictures lie in several folders."""
+    count, at = struct.unpack_from("<2i", mdl.m, 212)
+    for i in range(count):
+        vmt = "%s/materials/%s%s.vmt" % (materials, mdl.S(mdl.I(mdl.m, at + 4 * i)).replace("\\", "/"), texture)
+        if os.path.exists(vmt):
+            return re.search(r'\$basetexture"?\s+"([^"]+)"', open(vmt, encoding="latin1").read(), re.I)[1].replace("\\", "/")
+    raise SystemExit("no material for " + texture)
+
+
 names = gun["textures"] # name -> true for steel
-tiles = {n: (i % 2, i // 2) for i, n in enumerate(names)}
-color, metal = Image.new("RGB", (TILE * 2, TILE * 2)), Image.new("L", (TILE * 2, TILE * 2))
-for n, (a, b) in tiles.items():
-    picture = vtf(n)
-    color.paste(picture, (a * TILE, b * TILE))
-    metal.paste(255 if names[n] else 0, (a * TILE, b * TILE, a * TILE + picture.width, b * TILE + picture.height))
-color.save(out + "/color.png")
-metal.save(out + "/metal.png")
-for name, value in (("normal", (128, 128, 255)), ("rough", (150, 150, 150)), ("open", (255, 255, 255))):
-    Image.new("RGB", color.size, value).save("%s/%s.png" % (out, name))
+across = int(np.ceil(np.sqrt(len(names))))
+tiles = {n: (i % across, i // across) for i, n in enumerate(names)}
+pictures = {}
+
+found = {}
+
+
+def collect(stand, part, offset):
+    """Sorts the loaded model's triangles by the game's part. stand: where each bone's vertices go."""
+    for group, models in mdl.parts():
+        if group in gun.get("skip", []):
+            continue
+        for texture, faces in models[gun.get("choose", {}).get(group, 0)][1]:
+            pictures.setdefault(texture, picture_of(texture) if "assembly" in gun else texture)
+            bone = mdl.V["b"][faces[:, 0], 0]
+            for k in np.unique(bone):
+                name = part or gun["bones"].get(mdl.bones[k]["name"], "Rifle")
+                if name:
+                    d = stand[k].copy()
+                    d[:3, 3] += offset
+                    found.setdefault(name, []).append((texture, faces[bone == k], d, mdl.V[faces[bone == k]]))
+
 
 # Every part where the model's standing clip has it: the file's own pose may differ, as the magazine does here
 bind = mdl_anim.bind()
 idle = mdl_anim.pose("idle", 0)
-frame = next(i for i, b in enumerate(mdl.bones) if b["name"] == "ak_frame")
-stand = [bind[frame] @ np.linalg.inv(idle[frame]) @ idle[i] @ np.linalg.inv(bind[i]) for i in range(len(bind))]
+names_of = [b["name"] for b in mdl.bones]
+frame = names_of.index(gun.get("frame", "ak_frame"))
+if "assembly" in gun:
+    held = {n: np.linalg.inv(idle[frame]) @ idle[i] for i, n in enumerate(names_of)}
+    for piece in gun["assembly"]:
+        mdl.load("%s/%s" % (materials, piece["model"]))
+        if "at" in piece:
+            collect([np.eye(4)] * len(mdl.bones), piece.get("part", "Rifle"), np.array(piece["at"], float))
+        else:
+            rest = mdl_anim.bind()
+            collect([held.get(b["name"], np.eye(4)) @ np.linalg.inv(rest[i]) for i, b in enumerate(mdl.bones)], None, 0)
+else:
+    collect([bind[frame] @ np.linalg.inv(idle[frame]) @ idle[i] @ np.linalg.inv(bind[i]) for i in range(len(bind))], None, 0)
 
-found = {}
-for group, models in mdl.parts():
-    for texture, faces in models[gun.get("choose", {}).get(group, 0)][1]:
-        bone = mdl.V["b"][faces[:, 0], 0]
-        for k in np.unique(bone):
-            part = gun["bones"].get(mdl.bones[k]["name"], "Rifle")
-            if part:
-                found.setdefault(part, []).append((texture, faces[bone == k], stand[k]))
+missing = set(pictures) - set(names)
+assert not missing, "textures not in the json: %s" % sorted(missing)
+side = TILE * across
+color, metal = Image.new("RGB", (side, side)), Image.new("L", (side, side))
+for n, (a, b) in tiles.items():
+    picture = vtf(pictures[n]).resize((TILE, TILE), Image.LANCZOS) # a wide picture keeps its corners' spots this way
+    color.paste(picture, (a * TILE, b * TILE))
+    metal.paste(255 if names[n] else 0, (a * TILE, b * TILE, (a + 1) * TILE, (b + 1) * TILE))
+color.save(out + "/color.png")
+metal.save(out + "/metal.png")
+for name, value in (("normal", (128, 128, 255)), ("rough", (150, 150, 150)), ("open", (255, 255, 255))):
+    Image.new("RGB", color.size, value).save("%s/%s.png" % (out, name))
 
 chunks, views, accessors, meshes, nodes = bytearray(), [], [], [], []
 
@@ -68,14 +111,17 @@ def add(values, kind, component, target):
 
 for part, pieces in found.items():
     place, normal, spot, index, at = [], [], [], [], 0
-    for texture, faces, d in pieces:
-        corners, local = np.unique(faces, return_inverse=True)
-        v = mdl.V[corners]
+    for texture, faces, d, corners_of in pieces:
+        v = corners_of.reshape(-1) # their own model's corners: another may be loaded by now
+        # A picture that repeats: each triangle is moved back onto it as a whole. Corners are shared where that agrees.
+        turns = np.repeat(np.floor(corners_of["uv"].mean(1)), 3, 0)
+        _, first, local = np.unique(np.column_stack([faces.reshape(-1), turns]), axis=0, return_index=True, return_inverse=True)
+        v, uv = v[first], v["uv"][first] - turns[first]
         place.append((v["pos"] @ d[:3, :3].T + d[:3, 3]) @ turn.T * scale + move)
         normal.append(v["nor"] @ d[:3, :3].T @ turn.T)
-        spot.append((np.clip(v["uv"], 0, 1) + tiles[texture]) / 2)
+        spot.append((np.clip(uv, 0, 1) + tiles[texture]) / across)
         index.append(local.reshape(-1, 3)[:, ::-1] + at) # Source winds the other way round
-        at += len(corners)
+        at += len(first)
     place, normal, spot = (np.concatenate(a).astype(np.float32) for a in (place, normal, spot))
     index = np.concatenate(index).astype(np.uint32).reshape(-1, 1)
     print(part, len(index) // 3, place.min(0).round(3), place.max(0).round(3))

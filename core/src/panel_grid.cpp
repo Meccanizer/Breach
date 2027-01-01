@@ -188,9 +188,9 @@ void PanelGrid::drop_loose() {
         if (!blind) reach(c, 0);
         reach(c, rows_ - 1);
     }
-    for (int r = 0; r < rows_ && !blind; r++) {
-        if (!door || hinge_ == 0) reach(0, r);
-        if (!door || hinge_ > 0) reach(cols_ - 1, r);
+    for (int r = 0; r < rows_ && !blind && !post_; r++) {
+        if ((!door || hinge_ == 0) && free_end_ != 0) reach(0, r);
+        if ((!door || hinge_ > 0) && free_end_ != cols_ - 1) reach(cols_ - 1, r);
     }
     for (size_t i = 0; i < queue.size(); i++) {
         const int c = queue[i] % cols_, r = queue[i] / cols_;
@@ -203,6 +203,12 @@ void PanelGrid::drop_loose() {
     for (int r = 0; r < rows_; r++)
         for (int c = 0; c < cols_; c++)
             if (!held[index(c, r)]) remove(c, r);
+}
+
+void PanelGrid::drop_end(bool right) {
+    free_end_ = right ? cols_ - 1 : 0;
+    drop_loose();
+    free_end_ = -1;
 }
 
 bool PanelGrid::give_way() {
@@ -251,14 +257,17 @@ std::vector<Cell> PanelGrid::blast(Vec2 center, Blast kind, uint32_t seed, Area 
     return break_open(blast_middle(center, half, within), half, seed);
 }
 
+Vec2 PanelGrid::beside_half(Blast kind) const {
+    const Vec2 half = blast_half(kind);
+    if (half.x > 0 || material_ == Material::Concrete) return half;
+    return tuning::DOORWAY * 0.5f; // only the wall that was hit itself is blown away whole
+}
+
 std::vector<Cell> PanelGrid::blast_beside(Vec2 middle, Blast kind, uint32_t seed) {
-    Vec2 half = blast_half(kind);
+    const Vec2 half = beside_half(kind);
     if (half.x == 0) {
-        if (material_ == Material::Concrete) {
-            blacken(middle, tuning::CRAWL_HOLE * 0.4f);
-            return {};
-        }
-        half = tuning::DOORWAY * 0.5f; // only the wall that was hit itself is blown away whole
+        blacken(middle, tuning::CRAWL_HOLE * 0.4f);
+        return {};
     }
     return break_open(middle, half, seed);
 }
@@ -269,18 +278,29 @@ void PanelGrid::blacken(Vec2 middle, Vec2 half) {
 }
 
 std::vector<Cell> PanelGrid::break_open(Vec2 middle, Vec2 half, uint32_t seed) {
+    return tear_out(middle, {middle, half, blast_rim(), piece()}, seed, [](Vec2 at) { return at; });
+}
+
+std::vector<Cell> PanelGrid::blast_on(Vec2 mark, const Hole &hole, uint32_t seed, const std::function<Vec2(Vec2)> &onto) {
+    return tear_out(mark, hole, seed, onto);
+}
+
+std::vector<Cell> PanelGrid::tear_out(Vec2 mark, const Hole &hole, uint32_t seed, const std::function<Vec2(Vec2)> &onto) {
+    const Vec2 half = hole.half, middle = mark;
     blacken(middle, half);
-    const bool on_floor = !slab_ && middle.y - half.y <= 0.01f;
+    const bool on_floor = !slab_ && hole.middle.y - half.y <= 0.01f;
     // A rounded box whose rim wanders in and out.
     const size_t before = removed_.size();
     const float p = piece();
     for (int r = 0; r < rows_; r++) {
         for (int c = 0; c < cols_; c++) {
-            const float x = (c + 0.5f) * p, y = (r + 0.5f) * p;
-            const float out = blast_rim() * (0.65f * wander(seed, (x - middle.x) * 4, (y - middle.y) * 4) + 0.35f * chance(seed + 1, c, r));
-            const float dx = std::max(0.0f, std::abs(x - middle.x) - out) / half.x;
-            float dy = std::max(0.0f, std::abs(y - middle.y) - out) / half.y;
-            if (on_floor && y < middle.y) dy *= 0.5f; // as wide at the bottom as in the middle
+            const Vec2 at = onto({(c + 0.5f) * p, (r + 0.5f) * p});
+            const float x = at.x - hole.middle.x, y = at.y - hole.middle.y;
+            const float out = hole.rim * (0.65f * wander(seed, x * 4, y * 4) +
+                0.35f * chance(seed + 1, int(std::floor(at.x / hole.piece)), int(std::floor(at.y / hole.piece))));
+            const float dx = std::max(0.0f, std::abs(x) - out) / half.x;
+            float dy = std::max(0.0f, std::abs(y) - out) / half.y;
+            if (on_floor && y < 0) dy *= 0.5f; // as wide at the bottom as in the middle
             if (dx * dx * dx * dx + dy * dy * dy * dy < 1) remove(c, r);
         }
     }
@@ -297,9 +317,16 @@ std::vector<Cell> PanelGrid::break_open(Vec2 middle, Vec2 half, uint32_t seed) {
             if (at.x > -size && at.y > -size && at.x < cols_ * p + size && at.y < rows_ * p + size) dent(at, size, deepest * 0.8f, deepest, back == 1);
         }
     }
+    if (post_) drop_slivers();
     drop_loose();
     give_way();
     return std::vector<Cell>(removed_.begin() + before, removed_.end());
+}
+
+void PanelGrid::drop_slivers() {
+    for (int r = 0; r < rows_ && cols_ > 1; r++)
+        for (int c = 0; c < cols_; c++)
+            if (solid(c, r) && !solid(c - 1, r) && !solid(c + 1, r)) remove(c, r);
 }
 
 std::vector<uint8_t> PanelGrid::to_bits() const {

@@ -1,0 +1,300 @@
+{
+  "source": "M4A1 assembled from ARC9 EFT parts (weapons/arc9/darsu_eft), supplied locally",
+  "scale": 0.0254,
+  "move": [
+    0,
+    0,
+    0.305
+  ],
+  "textures": {
+    "weapon_colt_m4a1_556x45_LOD0": true,
+    "weapon_colt_m4a1_556x45_bolt_LOD0": true,
+    "reciever_ar15_colt_m4a1_std_LOD0": true,
+    "handguard_ar15_colt_m4_length_std_LOD0": true,
+    "handguard_ar15_kac_ris_LOD0": true,
+    "barrel_ar15_370mm_LOD0": true,
+    "muzzle_ar15_colt_usgi_a2_556x45_LOD0": true,
+    "gas_block_ar15_colt_m4_front_sight_gas_block_std_LOD0": true,
+    "charge_ar15_colt_charging_handle_LOD0": true,
+    "stock_ar15_high_standart_m4ss_LOD0": true,
+    "stock_ar15_magpul_moe_carbine_LOD0": true,
+    "pistolgrip_ar15_colt_a2_LOD0": true,
+    "mag_stanag_colt_ar15_std_556x45_30_LOD0": true,
+    "556fakebullets": true,
+    "eft_ironsight_m4carry": true
+  },
+  "bones": {
+    "weapon_bolt": "Bolt",
+    "weapon_trigger": "Trigger",
+    "weapon_selector": "Selector"
+  },
+  "old": "game/art/rifle/rifle.glb",
+  "old_pictures": "game/art/rifle/rifle",
+  "keep": [
+    "Cartridge",
+    "Switch"
+  ],
+  "keep_pieces": {
+    "box": [
+      [
+        -0.06,
+        -0.02,
+        -0.47
+      ],
+      [
+        -0.015,
+        0.04,
+        -0.34
+      ]
+    ]
+  },
+  "out": "game/art/m4a1/m4a1",
+  "plastic_magazine": false,
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "rough.png",
+    "metal": "metal.png",
+    "open": "open.png"
+  },
+  "boxes": [
+    [
+      [
+        -0.026,
+        -0.014,
+        -0.366
+      ],
+      [
+        0.01,
+        0.006,
+        -0.352
+      ]
+    ]
+  ],
+  "nodes": {
+    "Muzzle": [
+      0,
+      -0.002,
+      -0.535
+    ],
+    "Ejector": [
+      0.018,
+      0,
+      -0.12
+    ]
+  },
+  "clips": {
+    "reload": {
+      "from": "reload0"
+    },
+    "reload_empty": {
+      "from": "reload_empty0"
+    },
+    "fire": {
+      "from": "fire",
+      "seconds": 0.3,
+      "strength": 0.3
+    },
+    "raise": {
+      "from": "draw"
+    },
+    "lower": {
+      "from": "holster"
+    }
+  },
+  "frame": "weapon",
+  "assembly": [
+    {
+      "model": "models/weapons/arc9/darsu_eft/c_m4a1"
+    },
+    {
+      "model": "models/weapons/arc9/darsu_eft/mods/reciever_ar15_colt_m4a1_std",
+      "at": [
+        0,
+        -16.51,
+        -0.96
+      ],
+      "part": "Rifle"
+    },
+    {
+      "model": "models/weapons/arc9/darsu_eft/mods/handguard_ar15_colt_m4_length_std",
+      "at": [
+        0,
+        -16.51,
+        -0.07
+      ],
+      "part": "Rifle"
+    },
+    {
+      "model": "models/weapons/arc9/darsu_eft/mods/handguard_ar15_colt_m4_length_std_bottom",
+      "at": [
+        0,
+        -16.51,
+        -0.07
+      ],
+      "part": "Rifle"
+    },
+    {
+      "model": "models/weapons/arc9/darsu_eft/mods/barrel_ar15_370mm",
+      "at": [
+        0,
+        -16.51,
+        -0.07
+      ],
+      "part": "Rifle"
+    },
+    {
+      "model": "models/weapons/arc9/darsu_eft/mods/muzzle_ar15_colt_usgi_a2_556x45",
+      "at": [
+        0,
+        -31.21,
+        -0.07
+      ],
+      "part": "Rifle"
+    },
+    {
+      "model": "models/weapons/arc9/darsu_eft/mods/gas_block_ar15_colt_m4_front_sight_gas_block_std",
+      "at": [
+        0,
+        -24.31,
+        -0.07
+      ],
+      "part": "Rifle"
+    },
+    {
+      "model": "models/weapons/arc9/darsu_eft/mods/charge_ar15_colt_charging_handle",
+      "at": [
+        0,
+        -9.21,
+        0.72
+      ],
+      "part": "Rifle"
+    },
+    {
+      "model": "models/weapons/arc9/darsu_eft/mods/stock_ar15_colt_stock_tube_std",
+      "at": [
+        0,
+        -8.79,
+        -0.07
+      ],
+      "part": "Rifle"
+    },
+    {
+      "model": "models/weapons/arc9/darsu_eft/mods/stock_ar15_magpul_moe_carbine",
+      "at": [
+        0,
+        -4.29,
+        -0.77
+      ],
+      "part": "Rifle"
+    },
+    {
+      "model": "models/weapons/arc9/darsu_eft/mods/pistolgrip_ar15_colt_a2",
+      "at": [
+        0,
+        -11.24,
+        -2.03
+      ],
+      "part": "Rifle"
+    },
+    {
+      "model": "models/weapons/arc9/darsu_eft/mods/mag_stanag_colt_ar15_std_556x45_30",
+      "at": [
+        0,
+        -16.14,
+        -0.46
+      ],
+      "part": "Magazine"
+    },
+    {
+      "model": "models/weapons/arc9_eft_shared/atts/ironsight/eft_rearsight_m4carry",
+      "at": [
+        0,
+        -11.11,
+        1.39
+      ],
+      "part": "Rifle"
+    }
+  ],
+  "skip": [
+    "patrons"
+  ],
+  "parts": {
+    "Bolt": "weapon_bolt",
+    "Magazine": "mod_magazine",
+    "Trigger": "weapon_trigger",
+    "Selector": "weapon_selector"
+  },
+  "gun_sounds": {
+    "shot_mg_1": [
+      "m4_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_mg_2": [
+      "m4_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_mg_3": [
+      "m4_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_mg_4": [
+      "m4_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "far_mg_1": [
+      "m4_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_mg_1": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_mg_1": [
+      null,
+      0.05,
+      null
+    ],
+    "far_mg_2": [
+      "m4_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_mg_2": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_mg_2": [
+      null,
+      0.05,
+      null
+    ],
+    "mag_out_mg": [
+      "m4_magout.wav",
+      1.0,
+      null
+    ],
+    "mag_out_empty_mg": [
+      "m4_magout_empty.wav",
+      1.0,
+      null
+    ],
+    "mag_in_mg": [
+      "m4_magin.wav",
+      1.0,
+      null
+    ],
+    "rack_mg": [
+      "m4_boltcatch.wav",
+      1.0,
+      null
+    ]
+  }
+}

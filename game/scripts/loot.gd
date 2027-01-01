@@ -31,7 +31,7 @@ const TABLES := {"dining_table": "top", "coffee_table": "top", "stool": "seat", 
 	"cutting_table": "top", "radio_table": "top"} ## things may lie openly on these
 const BESIDE_THESE: Array[String] = ["dining_table", "coffee_table", "sofa_bed", "armchair", "wardrobe", "wall_unit", "iron_bed", "bookshelf", "crate", "workbench", "tool_cabinet", "stove", "fridge", "nightstand", "kitchen_cabinet",
 	"hay_bales", "cart", "potato_bin", "wine_rack", "stacked_furniture", "tool_bench", "bar_counter"] ## and on the floor next to these
-const OPEN := {"ammo": 4.0, "pistol": 1.7, "smg": 1.5, "shotgun": 0.9, "rifle": 0.9, "sniper": 0.4, "helmet": 1.0, "vest_light": 1.0, "medkit": 0.4, "smoke": 0.3, "strip": 0.1} ## how often each lies openly
+const OPEN := {"ammo": 4.0, "pistol": 1.7, "smg": 1.5, "shotgun": 0.9, "rifle": 0.9, "carbine": 0.9, "sniper": 0.4, "helmet": 1.0, "vest_light": 1.0, "medkit": 0.4, "smoke": 0.3, "strip": 0.1} ## how often each lies openly
 ## Room for what is too long for a drawer. Such places are not counted among the containers.
 const LONG := {
 	"wardrobe": [{"behind": "door_m", "on": "base", "box": [0.133, 0.81, -0.02, 0.114, 1.4, 0.44], "stands": true}], # between the coats and the shelves

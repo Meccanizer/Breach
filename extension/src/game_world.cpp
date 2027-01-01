@@ -412,6 +412,16 @@ PackedVector3Array GameWorld::smoke_cans() const {
 
 float GameWorld::smoke_between(const Vector3 &a, const Vector3 &b) const { return world.smoke_between(to_core(a), to_core(b)); }
 
+bool GameWorld::sun_reaches(const AABB &box, const Vector3 &to_sun, float apart) const {
+    return world.sun_reaches(to_core(box.position), to_core(box.get_end()), to_core(to_sun), apart);
+}
+PackedByteArray GameWorld::sun_reaches_each(const PackedVector3Array &corners, const Vector3 &to_sun, float apart) const {
+    std::vector<core::Vec3> all;
+    for (const Vector3 &corner : corners) all.push_back(to_core(corner));
+    PackedByteArray reached;
+    for (uint8_t one : world.sun_reaches(all, to_core(to_sun), apart)) reached.push_back(one);
+    return reached;
+}
 float GameWorld::openness(const Vector3 &a, const Vector3 &b) const { return world.openness(to_core(a), to_core(b)); }
 bool GameWorld::is_clear(const Vector3 &a, const Vector3 &b) const { return world.lets_light(to_core(a), to_core(b)); }
 bool GameWorld::can_see(const Vector3 &a, const Vector3 &b) const { return world.can_see(to_core(a), to_core(b)); }
@@ -608,6 +618,8 @@ void GameWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("smoke_cans"), &GameWorld::smoke_cans);
     ClassDB::bind_method(D_METHOD("smoke_count"), &GameWorld::smoke_count);
     ClassDB::bind_method(D_METHOD("smoke_between", "a", "b"), &GameWorld::smoke_between);
+    ClassDB::bind_method(D_METHOD("sun_reaches", "box", "to_sun", "apart"), &GameWorld::sun_reaches);
+    ClassDB::bind_method(D_METHOD("sun_reaches_each", "corners", "to_sun", "apart"), &GameWorld::sun_reaches_each);
     ClassDB::bind_method(D_METHOD("openness", "a", "b"), &GameWorld::openness);
     ClassDB::bind_method(D_METHOD("is_clear", "a", "b"), &GameWorld::is_clear);
     ClassDB::bind_method(D_METHOD("can_see", "a", "b"), &GameWorld::can_see);

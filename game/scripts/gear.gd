@@ -5,19 +5,22 @@ class_name Gear
 const MOST_GUNS := 2
 const MOST_KINDS := 2 ## of items, any number of each
 
-const HANDS := ["", "strip", "charge", "detonator"]
-const GUNS: Array[String] = ["pistol", "smg", "rifle", "sniper", "shotgun"]
+const HANDS := ["", "strip", "charge", "detonator", "smoke"]
+const HANDS_BITS := 7 << 4 ## where that stands in the flags of a player's state
+const GUNS: Array[String] = ["pistol", "smg", "rifle", "sniper", "shotgun", "carbine"]
 const ITEMS := {
 	"pistol": {"title": "Pistol", "stats": "res://data/pistol.tres", "magazine": 15},
 	"smg": {"title": "SMG", "stats": "res://data/smg.tres", "magazine": 25},
 	"rifle": {"title": "AKM", "stats": "res://data/rifle.tres", "magazine": 30},
 	"sniper": {"title": "Sniper rifle", "stats": "res://data/sniper.tres", "magazine": 5},
 	"shotgun": {"title": "Shotgun", "stats": "res://data/shotgun.tres", "magazine": 6},
+	"carbine": {"title": "M4A1", "stats": "res://data/m4a1.tres", "magazine": 30},
 	"ammo_pistol": {"title": "Magazine, pistol", "gun": "pistol"},
 	"ammo_smg": {"title": "Magazine, SMG", "gun": "smg"},
 	"ammo_rifle": {"title": "Magazine, AKM", "gun": "rifle"},
 	"ammo_sniper": {"title": "Magazine, sniper rifle", "gun": "sniper"},
 	"ammo_shotgun": {"title": "Shells", "gun": "shotgun"}, # a carton takes the room of a magazine
+	"ammo_carbine": {"title": "Magazine, M4A1", "gun": "carbine"},
 	"helmet": {"title": "Helmet"},
 	"vest_light": {"title": "Light vest", "vest": 1}, # as Vitals.vest_kind counts
 	"vest_heavy": {"title": "Heavy vest", "vest": 2},
@@ -32,14 +35,19 @@ const ITEMS := {
 const POUCHES: Array[int] = [2, 4, 6]
 ## magazines counts the one in the gun too.
 const ROLES := {
-	"leader": {"title": "Leader", "gun": "rifle", "magazines": 6, "helmet": true, "vest": 2, "items": {"smoke": 2, "strip": 1}},
+	"leader": {"title": "Leader", "gun": "carbine", "magazines": 6, "helmet": true, "vest": 2, "items": {"smoke": 2, "strip": 1}},
 	"breacher": {"title": "Breacher", "gun": "shotgun", "magazines": 6, "helmet": true, "vest": 1, "items": {"strip": 5, "charge": 2}},
 	"marksman": {"title": "Marksman", "gun": "sniper", "magazines": 6, "helmet": false, "vest": 1, "items": {"smoke": 1}},
-	"rifleman": {"title": "Rifleman", "gun": "rifle", "magazines": 6, "helmet": true, "vest": 1, "items": {}},
+	"rifleman": {"title": "Rifleman", "gun": "carbine", "magazines": 6, "helmet": true, "vest": 1, "items": {}},
 	"point": {"title": "Point trooper", "gun": "smg", "magazines": 6, "helmet": false, "vest": 1, "items": {}},
 }
 const FILL_UP: Array[String] = ["leader", "point", "breacher", "rifleman", "marksman"]
 const THEN: Array[String] = ["rifleman", "point"] ## over and over
+
+
+static func in_hand(flags: int) -> String:
+	var number := (flags & HANDS_BITS) >> 4
+	return HANDS[number] if number < HANDS.size() else ""
 
 
 static func title_of(item: String) -> String:

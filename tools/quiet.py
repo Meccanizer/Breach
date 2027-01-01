@@ -64,6 +64,7 @@ def main() -> int:
     kernel.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
     kernel.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
 
+    os.environ["BREACH_QUIET"] = "1" # no Steam, no router: a test must not show up as a game being played
     desktop = user.CreateDesktopW(DESKTOP, None, None, 0, GENERIC_ALL, None)
     if not desktop:
         raise ctypes.WinError(ctypes.get_last_error())

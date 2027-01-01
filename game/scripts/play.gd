@@ -2,20 +2,17 @@ extends Node3D
 ## The playable map: connects the player's gun to the world.
 
 const THROW := 9.5 ## m/s
-const THROW_PAUSE := 1.2 ## seconds between two throws
 const HEALING := 0.45 ## and while using a medkit
 const LEDGE_KEY := Vector3(-0.42, 0.12, 0) ## where the key to climb shows, from the middle of the edge: clear of the gun
 const BESIDE_DRAWER := 0.03 ## meters: loot this far beside where one looks no longer comes before a shut drawer right there
 const TURN_AGAIN := Vector2(0.35, 0.09) ## seconds the key is held until furniture turns on by itself, and between two steps
 const REMIND := 2.0 ## seconds the key to set a thing down shows after picking it up
 
-var _throw_wait := 0.0
 var _opening := false
 var _door: BreakablePanel ## the hand is on its way to this one
 var _prop := {} ## or to this
 var _ledge := {} ## what one could climb over from here, see Vault.find
 var _next_look := 0 ## fixed steps until looking for one again
-var _leans_right := false ## the key for that was pressed with nothing to use in reach
 var _was_changing := false
 var _clicked := false ## the left mouse button, one step ago
 var _right_clicked := false
@@ -59,6 +56,7 @@ func _ready() -> void:
 	charge_hands.told.connect($Hud.notice)
 	charge_hands.picked.connect(func(_item: String) -> void: $Sounds.at("bump_cloth", player.camera.global_position, 0.6))
 	charge_hands.placed.connect(func(_item: String) -> void: $Sounds.at("bump_plastic", player.camera.global_position + player.aim_dir(), 0.8))
+	charge_hands.thrown.connect(throw_smoke)
 	charge_hands.detonated.connect(func(_item: String) -> void: $Sounds.at("smoke_pin", player.camera.global_position))
 	haul.world = world
 	haul.props = props
@@ -177,7 +175,6 @@ func _trace_controls() -> void:
 func _physics_process(delta: float) -> void:
 	if game.is_on() and game.session.trace_controls:
 		_trace_controls()
-	_throw_wait -= delta
 	if _reaching() and not rifle.is_hand_away(): # an intervening gun change interrupted the clip
 		_clear_reach()
 	player.nod = rifle.model.head_turn
@@ -187,7 +184,7 @@ func _physics_process(delta: float) -> void:
 	if charge_hands.is_out() and (_carries() or game.medkit_equipped or watcher.on or player.held or game.is_on() and not game.may_plant()):
 		charge_hands.drop()
 	rifle.holding = _carries() or game.medkit_equipped or charge_hands.is_out()
-	game.hand_item = charge_hands.item if charge_hands.has_charge() else "detonator" if charge_hands.has_detonator() else ""
+	game.hand_item = charge_hands.item if charge_hands.has_charge() or charge_hands.has_smoke() else "detonator" if charge_hands.has_detonator() else ""
 	player.hands_full = _carries() or game.medkit_equipped or rifle.is_busy()
 	player.steady = rifle.aim
 	player.run_speed = rifle.run_speed()
@@ -198,7 +195,7 @@ func _physics_process(delta: float) -> void:
 	rifle.unsteady = player.is_in_air()
 	rifle.pace = player.velocity
 	_look_for_ledges()
-	$Hud.hotbar.in_use = "medkit" if game.medkit_equipped else "smoke" if _throw_wait > THROW_PAUSE - 0.5 else charge_hands.item
+	$Hud.hotbar.in_use = "medkit" if game.medkit_equipped else charge_hands.item
 	_show_what_can_be_used()
 	if player.use_keyboard:
 		rifle.aiming = not game.medkit_equipped and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Settings.pressed(-MOUSE_BUTTON_RIGHT)
@@ -219,7 +216,7 @@ func _physics_process(delta: float) -> void:
 			detonate_charge()
 		_clicked = click
 		_right_clicked = rifle.aiming
-		var leans := float(_leans_right and Settings.pressed(KEY_E)) - float(Settings.pressed(KEY_Q))
+		var leans := float(Settings.pressed(KEY_E)) - float(Settings.pressed(KEY_Q))
 		player.wants_lean = leans if not (watcher.on or _carries()) else 0.0
 	if player.is_changing() != _was_changing: # a hand on the floor, down and up again
 		_was_changing = player.is_changing()
@@ -251,13 +248,12 @@ func _command(event: InputEvent) -> void:
 	var action := KEY_F11 if event is InputEventKey and event.physical_keycode == KEY_F11 else Settings.action_for(event)
 	if round_hud.pause.visible or watcher.on and action not in [KEY_TAB, KEY_F11]:
 		return
-	if action == KEY_E and push_door():
-		_leans_right = false
+	if action == KEY_F and push_door():
 		return
 	if haul.is_busy() and action not in [KEY_TAB, KEY_C, KEY_CTRL, KEY_F11]:
 		_command_furniture(action)
 		return
-	if game.medkit_equipped and action in [KEY_R, KEY_T, KEY_F, KEY_V, KEY_E]:
+	if game.medkit_equipped and action in [KEY_R, KEY_T, KEY_F, KEY_V]:
 		return
 	match action:
 		-MOUSE_BUTTON_LEFT:
@@ -277,26 +273,21 @@ func _command(event: InputEvent) -> void:
 			put_charge_away()
 			rifle.reload()
 		KEY_TAB: show_inventory(not inventory.visible)
-		KEY_F: torch.toggle()
-		KEY_T: throw_smoke()
+		KEY_F: use()
+		KEY_T: take_furniture()
 		KEY_V:
 			if game.is_on() and not game.may_melee():
 				return
 			carry.drop()
 			charge_hands.drop()
 			melee.strike()
-		KEY_E: # leans to the right while aiming, or where there is nothing to use
-			var target := {} if rifle.aiming or carry.is_busy() else _meant(player.camera.global_position, player.aim_dir())
-			_leans_right = rifle.aiming or not carry.is_busy() and target.is_empty()
-			if not _leans_right:
-				use(target)
 		KEY_Z: lie_down(not player.wants_prone)
 		KEY_C, KEY_CTRL: player.wants_prone = false
 		KEY_5: hold_charge("strip")
 		KEY_6: hold_charge("charge")
+		KEY_7: hold_charge("smoke")
 		KEY_G: hold_charge("charge" if charge_hands.item == "strip" or not charge_hands.available("strip") else "strip")
 		KEY_X: drop_held()
-		KEY_Y: take_furniture()
 		KEY_H when game.is_on():
 			if game.medkit_equipped:
 				game.cancel_medkit()
@@ -327,7 +318,6 @@ func _draw_medkit() -> void:
 		rifle.aiming = false
 		rifle.holding = true
 		_release_primary = Settings.pressed(-MOUSE_BUTTON_LEFT)
-		_leans_right = false
 
 
 func lie_down(on: bool) -> void:
@@ -348,14 +338,14 @@ func show_inventory(on: bool) -> void:
 		player.release_mouse()
 
 
-## Inventory selection draws a gun, charge or kit. Magazines and smoke are used directly.
+## Inventory selection draws a gun, charge, smoke grenade or kit. Magazines are used directly.
 func _use_carried(item: String, rounds: int) -> void:
 	if _reaching() or haul.is_busy():
 		return
 	if item == "medkit":
 		_draw_medkit()
 		return
-	if game.medkit_equipped and not (Gear.is_gun(item) or item in Match.CHARGES):
+	if game.medkit_equipped and not (Gear.is_gun(item) or item in Match.CHARGES or item == "smoke"):
 		return
 	carry.drop()
 	if Gear.is_gun(item) or Gear.gun_of(item):
@@ -370,9 +360,7 @@ func _use_carried(item: String, rounds: int) -> void:
 			$Hud.notice("Take the gun for it in hand first")
 	else: # these need a place to go to, so one has to look around
 		inventory.close()
-		if item == "smoke":
-			throw_smoke()
-		elif item in Match.CHARGES and charge_hands.item != item:
+		if (item in Match.CHARGES or item == "smoke") and charge_hands.item != item:
 			hold_charge(item)
 
 
@@ -393,7 +381,7 @@ func drop_held() -> void:
 	elif rifle.is_busy():
 		return
 	elif charge_hands.is_out():
-		if charge_hands.has_charge():
+		if charge_hands.has_charge() or charge_hands.has_smoke() and game.has_item("smoke"):
 			var item: String = charge_hands.item
 			put_charge_away()
 			game.lay_down(item)
@@ -412,18 +400,12 @@ func _on_fired(_muzzle: Transform3D) -> void:
 	flash.fire()
 
 
-## Lobs a smoke can from the left hand.
+## Lobs the smoke can in hand.
 func throw_smoke() -> void:
 	if haul.is_busy() or game.is_on() and not (game.may_fight() and game.has_item("smoke")):
 		return
-	if _throw_wait <= 0:
-		carry.drop()
-		put_charge_away()
-	if _throw_wait > 0 or rifle.is_busy():
-		return
-	_throw_wait = THROW_PAUSE
 	var view := player.camera.global_basis
-	var hand := player.camera.global_position + view * Vector3(-0.22, -0.12, -0.35)
+	var hand := player.camera.global_position + view * Vector3(0.15, -0.10, -0.35)
 	var speed := -view.z * THROW + view.y * THROW * 0.28 + player.velocity
 	world.throw_smoke(hand, speed)
 	$Sounds.at("smoke_pin", hand)
@@ -431,7 +413,7 @@ func throw_smoke() -> void:
 		game.threw_smoke(hand, speed)
 
 
-## Takes a charge in hand: "strip" is the small one, "charge" the heavy one. The same key puts it away again.
+## Takes a charge or a smoke grenade in hand: "strip" is the small charge, "charge" the heavy one. The same key puts it away again.
 func hold_charge(item: String) -> void:
 	if haul.is_busy() or watcher.on or player.held or rifle.reloading or rifle.is_hand_away() or melee.is_striking() or game.is_on() and not game.may_plant():
 		return
@@ -444,7 +426,7 @@ func put_charge_away() -> void:
 	charge_hands.drop()
 
 
-## Sticks the charge in hand to the wall ahead.
+## Sticks the charge in hand to the wall ahead, or throws the smoke grenade.
 func place_charge() -> void:
 	charge_hands.place()
 
@@ -522,7 +504,7 @@ func _move_door(door: BreakablePanel, opening: bool) -> void:
 
 
 func _point_at_door(door: BreakablePanel) -> void:
-	hint.point_at(door, doors.handle_spot(door) if door else Vector3.ZERO, "E", "Close" if door and doors.is_open(door) else "Open")
+	hint.point_at(door, doors.handle_spot(door) if door else Vector3.ZERO, "F", "Close" if door and doors.is_open(door) else "Open")
 
 
 func _show_what_can_be_used() -> void:
@@ -534,7 +516,7 @@ func _show_what_can_be_used() -> void:
 		hint.point_at(haul.spot, Vector3.ZERO, "Click", haul_text())
 		return
 	if carry.is_busy(): # a reminder, then it is out of the way
-		hint.point_at(carry.thing if carry.since < REMIND else null, Vector3.ZERO, "E", "Set down")
+		hint.point_at(carry.thing if carry.since < REMIND else null, Vector3.ZERO, "F", "Set down")
 		return
 	if game.medkit_equipped or watcher.on or player.held:
 		hint.point_at(null)
@@ -545,7 +527,7 @@ func _show_what_can_be_used() -> void:
 		if charge_hands.can_detonate():
 			action += ", " + Settings.label_for("Right click") + " to detonate"
 		if pushed:
-			action += ", %s to %s the door" % [Settings.label_for("E"), "close" if doors.is_open(pushed) else "open"]
+			action += ", %s to %s the door" % [Settings.label_for("F"), "close" if doors.is_open(pushed) else "open"]
 		hint.point_at(wall.get("collider"), wall.collider.to_local(wall.position) if wall else Vector3.ZERO, "Click", action)
 		return
 	if player.scouting or not rifle.can_loot():
@@ -559,11 +541,11 @@ func _show_what_can_be_used() -> void:
 	var heavy := haul.in_reach(eye, player.aim_dir()) if _may_haul() else null
 	for what: String in ["item", "loose", "prop"]:
 		if meant.has(what):
-			var also := ", %s to carry" % Settings.label_for("Y") if heavy and what == "prop" and meant.prop.thing == heavy else ""
-			hint.point_at(meant[what].node, meant[what].spot, "E", meant[what].text + also)
+			var also := ", %s to carry" % Settings.label_for("T") if heavy and what == "prop" and meant.prop.thing == heavy else ""
+			hint.point_at(meant[what].node, meant[what].spot, "F", meant[what].text + also)
 			return
 	if heavy:
-		hint.point_at(heavy, Haul.middle_of(heavy), "Y", "Carry")
+		hint.point_at(heavy, Haul.middle_of(heavy), "T", "Carry")
 		return
 	var door: BreakablePanel = meant.get("door")
 	if door == null and _ledge:
@@ -632,10 +614,10 @@ func place_furniture() -> void:
 
 func _command_furniture(action: int) -> void:
 	match action:
-		KEY_E, KEY_Y: place_furniture()
+		KEY_T: place_furniture()
 		KEY_R, -MOUSE_BUTTON_WHEEL_UP: haul.spin(1)
 		-MOUSE_BUTTON_WHEEL_DOWN: haul.spin(-1)
-		KEY_T: haul.tip()
+		KEY_G: haul.tip()
 		KEY_X: $Hud.notice("Furniture has to be put down")
 
 
@@ -651,22 +633,18 @@ func _turn_furniture(delta: float) -> void:
 
 
 func haul_text() -> String:
-	return ("Put down" if haul.fits else "Can't stand here") + ", %s to turn, %s to tip" % [Settings.label_for("R"), Settings.label_for("T")]
+	return ("Put down" if haul.fits else "Can't stand here") + ", %s to turn, %s to tip" % [Settings.label_for("R"), Settings.label_for("G")]
 
 
-## Uses what is within reach: a door, a drawer, a tap. Loose things are picked up, and set down again.
-## The left hand does it, so it has to be free.
-func use(meant := {}) -> void:
-	if haul.is_busy():
-		place_furniture()
-		return
+## Uses what is within reach: a door, a drawer, a tap. Guns, items and loose things are picked up, and the last are set
+## down again. The left hand does it, so it has to be free.
+func use() -> void:
 	if carry.is_busy():
 		carry.set_down()
 		return
-	if watcher.on or player.held or player.scouting or game.medkit_equipped or charge_hands.is_out() or not rifle.can_loot():
+	if _hands_taken() or watcher.on or player.held or player.scouting or not rifle.can_loot():
 		return
-	if meant.is_empty():
-		meant = _meant(player.camera.global_position, player.aim_dir())
+	var meant := _meant(player.camera.global_position, player.aim_dir())
 	# Resolve once at the press. No hand animation or deferred retry can target different loot.
 	if meant.has("item"):
 		game.want(meant.item.number)

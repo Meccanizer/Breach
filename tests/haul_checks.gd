@@ -80,8 +80,8 @@ func run() -> void:
 	look(chair.global_position + Vector3.UP * 0.45)
 	await steps(2)
 	check(haul.in_reach(player.camera.global_position, player.aim_dir()) == chair, "Looks at the chair")
-	check(scene.hint.thing == chair and scene.hint.key == Settings_label("Y"), "and is told the key")
-	press(KEY_Y)
+	check(scene.hint.thing == chair and scene.hint.key == Settings_label("T"), "and is told the key")
+	press(KEY_T)
 	await steps(3)
 	check(haul.thing == chair, "Takes it")
 	check(not chair.visible and chair.collision_layer == 0, "It is out of the way")
@@ -98,12 +98,12 @@ func run() -> void:
 	press(KEY_R)
 	await steps(2)
 	check(absf(before.z.angle_to(haul.at.basis.z) - haul.TURN) < 0.01, "R turns it by one step")
-	press(KEY_T)
+	press(KEY_G)
 	await steps(2)
-	check(absf(haul.at.basis.y.y) < 0.01, "T tips it over")
+	check(absf(haul.at.basis.y.y) < 0.01, "G tips it over")
 	check(haul.fits, "and it still fits")
 	for i in 3:
-		press(KEY_T)
+		press(KEY_G)
 	await steps(2)
 	check(haul.at.basis.y.y > 0.99, "Four times and it stands again")
 
@@ -115,7 +115,7 @@ func run() -> void:
 	await process_frame
 	check(not haul.fits, "Not in the air")
 	check(haul._paint.get_shader_parameter("color") == haul.BAD, "red there")
-	for key: int in [KEY_E, KEY_X, KEY_Y, KEY_1, KEY_V, KEY_G]:
+	for key: int in [KEY_E, KEY_F, KEY_X, KEY_T, KEY_Y, KEY_1, KEY_V]:
 		press(key)
 	scene.carry.drop()
 	scene.drop_held()
@@ -134,7 +134,7 @@ func run() -> void:
 	look(Vector3(50, 20.9, 46.2))
 	await steps(2)
 	check(haul.fits, "Aimed at a wall it goes in front of it")
-	press(KEY_E)
+	press(KEY_T)
 	await steps(40)
 	check(haul.thing == null, "Put down")
 	check(chair.visible and chair.collision_layer == 1 and not chair.has_meta("held") and not chair.freeze, "It is a thing like any other again")
@@ -144,7 +144,7 @@ func run() -> void:
 	# shot to pieces in the hands
 	look(chair.global_position + Vector3.UP * 0.4)
 	await steps(2)
-	press(KEY_Y)
+	press(KEY_T)
 	await steps(2)
 	check(haul.thing == chair, "Taken again")
 	scene.props._remove(scene.props.state_of(chair))
@@ -313,7 +313,7 @@ func clutter() -> void:
 			fastest = maxf(fastest, one.thing.linear_velocity.length())
 		fastest = maxf(fastest, chest.linear_velocity.length())
 	check(fastest < 4.0 and upright(chest) and chest.global_position.distance_to(Vector3(middle.x, 20, middle.z)) < 0.4,
-			"nothing flies off: %.1f m/s, at %s" % [fastest, chest.global_position])
+			"nothing flies off: %.1f m/s, at %s, meant for %s, upright %s" % [fastest, chest.global_position, middle, upright(chest)])
 	chest.free()
 	bottle.queue_free()
 
