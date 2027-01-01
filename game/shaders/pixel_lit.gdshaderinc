@@ -103,10 +103,25 @@ float lumps(vec2 p) {
 	return mix(mix(dice(cell), dice(cell + vec2(1.0, 0.0)), f.x), mix(dice(cell + vec2(0.0, 1.0)), dice(cell + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-#if defined(TWO_FACES) || defined(SUPPORT_MASK)
+#ifdef SURFACE_MAP
+const float BEHIND = 0.0015; // meters
+
+// Thin boards, sheets and the insides of cabinets are two faces back to back in one plane, and no face is culled. The one that
+// looks away steps back a little, straight away from the eye, so it stays where it was on the screen and never flickers through the other.
+vec3 behind_its_front(vec3 place, vec3 normal, mat4 to_view) {
+	vec3 seen = (to_view * vec4(place, 1.0)).xyz;
+	mat3 turn = mat3(to_view);
+	return dot(turn * normal, seen) > 0.0 ? place + normalize(seen) * turn * BEHIND : place;
+}
+#endif
+
+#if defined(TWO_FACES) || defined(SUPPORT_MASK) || defined(SURFACE_MAP)
 void vertex() {
 #ifdef SUPPORT_MASK
 	support_at = support_plane == 1 ? VERTEX.xy : VERTEX.xz;
+#endif
+#ifdef SURFACE_MAP
+	VERTEX = behind_its_front(VERTEX, NORMAL, MODELVIEW_MATRIX);
 #endif
 #ifdef TWO_FACES
 	behind = NORMAL.z < -0.01 ? 1.0 : 0.0;
