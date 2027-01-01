@@ -23,7 +23,8 @@ func _ready() -> void:
 	light_color = COLOR
 	light_bake_mode = Light3D.BAKE_DISABLED
 	shadow_enabled = true
-	shadow_bias = 0.03
+	shadow_bias = 0.06
+	shadow_normal_bias = 2.0
 	# faint haze inside the cone
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.015

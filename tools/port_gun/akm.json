@@ -1,0 +1,135 @@
+{
+  "source": "https://opengameart.org/content/akm (LonesomeDucky, CC0)",
+  "object": "AKM",
+  "scale": 0.95,
+  "move": [
+    0,
+    0.107,
+    -0.004
+  ],
+  "parts": {
+    "Magazine": [
+      13
+    ],
+    "Bolt": [
+      12
+    ],
+    "Trigger": [
+      21
+    ],
+    "Selector": [
+      7
+    ]
+  },
+  "old": "game/art/rifle/rifle.glb",
+  "old_pictures": "game/art/rifle/rifle",
+  "keep": [
+    "Cartridge",
+    "Switch"
+  ],
+  "keep_pieces": {
+    "box": [
+      [
+        -0.06,
+        -0.02,
+        -0.47
+      ],
+      [
+        -0.015,
+        0.04,
+        -0.34
+      ]
+    ]
+  },
+  "out": "game/art/akm/akm",
+  "maps": {
+    "color": "Material_BaseColor.png",
+    "normal": "Material_Normal.png",
+    "roughness": "Material_Roughness.png",
+    "metal": "Material_Metallic.png",
+    "open": "Material_AmbientOcclusion.png"
+  },
+  "boxes": [
+    [
+      [
+        -0.026,
+        -0.014,
+        -0.366
+      ],
+      [
+        0.01,
+        0.006,
+        -0.352
+      ]
+    ]
+  ],
+  "nodes": {
+    "Muzzle": [
+      0,
+      -0.004,
+      -0.574
+    ]
+  },
+  "sound_source": "https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media (Still North Media, CC0)",
+  "sound_name": "rifle",
+  "sounds": {
+    "shot": [
+      [
+        "C_28P.wav",
+        0.61
+      ],
+      [
+        "C_28P.wav",
+        3.25
+      ],
+      [
+        "C_28P.wav",
+        6.02
+      ],
+      [
+        "C_28P.wav",
+        9.15
+      ]
+    ],
+    "tail_in": [
+      [
+        "C_28P.wav",
+        3.25
+      ],
+      [
+        "C_28P.wav",
+        6.02
+      ]
+    ],
+    "tail_out": [
+      [
+        "C_34P.wav",
+        21.62
+      ],
+      [
+        "C_34P.wav",
+        25.14
+      ]
+    ],
+    "far": [
+      [
+        "C_36P.wav",
+        5.02
+      ],
+      [
+        "C_36P.wav",
+        9.01
+      ]
+    ]
+  },
+  "body": [
+    [
+      "C_36P.wav",
+      5.02
+    ],
+    [
+      "C_36P.wav",
+      9.01
+    ]
+  ]
+}

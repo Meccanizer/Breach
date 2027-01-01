@@ -82,6 +82,8 @@ func _ready() -> void:
 			melee.feel())
 	game.body_struck.connect($Gore.hit)
 	game.body_fell.connect($Gore.fell)
+	rifle.shot.connect(func(gun: int, from: Vector3, _way: Vector3, _stray: float, _dice: int) -> void: $Gore.note_shot(gun, from))
+	game.someone_shot.connect(func(_id: int, gun: int, from: Vector3) -> void: $Gore.note_shot(gun, from))
 	game.someone_died.connect(func(id: int, _by: int) -> void:
 		if id == game.session.me():
 			_die())
@@ -234,6 +236,9 @@ func _command(event: InputEvent) -> void:
 		return
 	var action := KEY_F11 if event is InputEventKey and event.physical_keycode == KEY_F11 else Settings.action_for(event)
 	if round_hud.pause.visible or watcher.on and action not in [KEY_TAB, KEY_F11]:
+		return
+	if action == KEY_E and push_door():
+		_leans_right = false
 		return
 	if game.medkit_equipped and action in [KEY_R, KEY_T, KEY_F, KEY_V, KEY_E]:
 		return
@@ -467,7 +472,43 @@ func _meant(eye: Vector3, ahead: Vector3) -> Dictionary:
 	return {"door": door} if door else {}
 
 
+func _hands_taken() -> bool:
+	return carry.is_busy() or game.medkit_equipped or charge_hands.is_out()
+
+
+## The door an elbow could push while a charge, a medkit or something carried is out. What is carried is set down with
+## the same key, so then one has to look right at the leaf.
+func _door_to_push() -> BreakablePanel:
+	if not _hands_taken() or watcher.on or player.held or player.scouting or game.is_on() and not game.may_move():
+		return null
+	var eye := player.camera.global_position
+	return doors.faced(eye, player.aim_dir(), carry.thing) if carry.is_busy() else doors.in_reach(eye, player.aim_dir())
+
+
+## Opens or shuts the door ahead without a free hand. Whatever is out stays out.
+func push_door() -> bool:
+	var door := _door_to_push()
+	if door:
+		_move_door(door, not doors.is_open(door))
+	return door != null
+
+
+func _move_door(door: BreakablePanel, opening: bool) -> void:
+	if game.is_on():
+		game.use_door(door, player.camera.global_position, opening)
+	else:
+		world.use_door(door, player.camera.global_position)
+
+
+func _point_at_door(door: BreakablePanel) -> void:
+	hint.point_at(door, doors.handle_spot(door) if door else Vector3.ZERO, "E", "Close" if door and doors.is_open(door) else "Open")
+
+
 func _show_what_can_be_used() -> void:
+	var pushed := _door_to_push()
+	if pushed and not (charge_hands.has_charge() and _wall_ahead()):
+		_point_at_door(pushed)
+		return
 	if carry.is_busy(): # a reminder, then it is out of the way
 		hint.point_at(carry.thing if carry.since < REMIND else null, Vector3.ZERO, "E", "Set down")
 		return
@@ -479,6 +520,8 @@ func _show_what_can_be_used() -> void:
 		var action := "Place the charge"
 		if charge_hands.can_detonate():
 			action += ", " + Settings.label_for("Right click") + " to detonate"
+		if pushed:
+			action += ", %s to %s the door" % [Settings.label_for("E"), "close" if doors.is_open(pushed) else "open"]
 		hint.point_at(wall.get("collider"), wall.collider.to_local(wall.position) if wall else Vector3.ZERO, "Click", action)
 		return
 	if player.scouting or not rifle.can_loot():
@@ -501,7 +544,7 @@ func _show_what_can_be_used() -> void:
 	if shut and (not game.is_on() or game.may_melee()):
 		hint.point_at(shut.door, shut.door.to_local(eye + player.aim_dir() * 1.2), "V", "%s, smash it" % shut.text)
 		return
-	hint.point_at(door, doors.handle_spot(door) if door else Vector3.ZERO, "E", "Close" if door and doors.is_open(door) else "Open")
+	_point_at_door(door)
 
 
 ## Ten times a second is often enough for a hint. Whoever presses the key gets a fresh look.
@@ -584,10 +627,7 @@ func _on_door_pushed() -> void:
 	if _lays:
 		game.lay_down(_lays[0], _lays[1])
 	if is_instance_valid(_door):
-		if game.is_on():
-			game.use_door(_door, player.camera.global_position, _opening)
-		else:
-			world.use_door(_door, player.camera.global_position)
+		_move_door(_door, _opening)
 	if _prop and is_instance_valid(_prop.thing):
 		props.use(_prop.thing, _prop.part)
 	_clear_reach()

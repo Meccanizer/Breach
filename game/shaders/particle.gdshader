@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-// Small retro bits: sparks, splinters, grit, flakes, embers, and the fireball of an explosion. Only for show.
+// Small retro bits that nothing is in the way of: blood drops, mist, and the fireball of an explosion. Only for show.
+// Whatever is solid flies in the core, see bit.gdshader.
 // Each one's whole flight is worked out here from how it started, so hundreds cost the game nothing while they fly.
 // Its instance holds: start (column 3), speed (column 0), {size, life, floor height} (column 1), {pull, air, seed} (column 2).
 

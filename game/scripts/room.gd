@@ -19,6 +19,17 @@ var live_sun := false:
 		$Sun.light_bake_mode = Light3D.BAKE_DYNAMIC if value else Light3D.BAKE_STATIC
 		$Sun.visible = value
 		$MovingLights.sun_is_live = value
+		if value:
+			_sharpen($Sun)
+
+
+## A sun with a width gets a grainy rim around each shadow, and one map for the whole yard is so coarse that walls and things
+## shade themselves in crawling stripes. So: no width, and a map of its own for what is near. The bake keeps the soft sun.
+static func _sharpen(sun: DirectionalLight3D) -> void:
+	sun.light_angular_distance = 0.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.shadow_bias = 0.1
+	sun.shadow_normal_bias = 4.0
 
 
 ## Bind one bake per room, before props sample probes or WarmUp draws the map.

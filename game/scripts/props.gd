@@ -17,6 +17,8 @@ const SMALL_SIZE := 0.32 ## meters; nothing on it is longer
 const KEEPS := {"wood": 0.5, "metal": 0.0, "glass": 0.9, "china": 0.5, "cloth": 0.85, "plastic": 0.75, "paper": 0.85, "plant": 0.9, "flesh": 0.6}
 const TOUGH := {"wood": 90.0, "metal": 400.0, "glass": 5.0, "china": 20.0, "cloth": 120.0, "plastic": 60.0, "paper": 30.0, "plant": 30.0, "flesh": 60.0}
 const LOOKS := {"wood": Kit.WOOD, "metal": Kit.CONCRETE, "glass": Kit.GLASS, "china": Kit.DRYWALL, "cloth": Kit.DRYWALL, "plastic": Kit.DRYWALL, "paper": Kit.DRYWALL, "plant": Kit.WOOD, "flesh": Gore.FLESH}
+const DUSTY := {"wood": 0.42, "metal": 0.18, "plastic": 0.25, "plant": 0.25} ## how much dust it gives off, next to a wall. The others: DUSTY_ELSE
+const DUSTY_ELSE := 0.32
 const BRITTLE: Array[String] = ["glass", "china"]
 const BULLET_PUSH := 0.3 ## newton seconds per point of damage
 const MOST_KICK := 4.5 ## m/s one bullet can give to something light
@@ -66,6 +68,7 @@ class State:
 var shared: SharedThings ## only in a round with others
 
 var _states := {} ## by thing
+var _dusty := -1 ## the last physics frame that raised any
 var _boxes := {} ## by the core's number: [State, part]
 var _awake := {} ## by thing
 var _moving: Array[State] = [] ## with a door or drawer on its way
@@ -596,10 +599,20 @@ func _forget(state: State) -> void:
 # --- how it looks ---
 
 func _chip(at: Vector3, normal: Vector3, stuff: String, amount: int) -> void:
+	_raise_dust(at, normal, stuff, maxi(0, amount - 5) * 0.003)
 	if debris and stuff != "metal":
 		debris.burst(at, normal, LOOKS[stuff], amount, 2.2, 0.02)
 	if particles:
 		particles.hit(at, normal, LOOKS[stuff])
+
+
+## It hangs in the air like smoke, and hides what is behind it when much is shot at.
+func _raise_dust(at: Vector3, normal: Vector3, stuff: String, gone: float) -> void:
+	var tick := Engine.get_physics_frames()
+	if stuff == "flesh" or gone == 0.0 and tick == _dusty: # one cloud for all a shot goes through at once
+		return
+	_dusty = tick
+	world.raise_dust(at, normal, LOOKS[stuff], gone, DUSTY.get(stuff, DUSTY_ELSE))
 
 
 ## Nothing is left of this part but chips and shards.
@@ -612,6 +625,7 @@ func _splinter(state: State, part: String, way: Vector3) -> void:
 			var spot := shape.global_transform * (Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * size)
 			if debris:
 				debris.throw(spot, way * randf_range(0.5, 2.5) + Vector3(randf_range(-1, 1), randf_range(0, 1.4), randf_range(-1, 1)), LOOKS[stuff], randf_range(0.03, 0.10))
+		_raise_dust(shape.global_position, -way if way else Vector3.UP, stuff, clampf(size.length() * 0.02, 0.005, 0.04))
 		if particles:
 			particles.hit(shape.global_position, -way if way else Vector3.UP, LOOKS[stuff], size.length() * 0.1)
 

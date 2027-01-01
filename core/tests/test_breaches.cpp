@@ -106,3 +106,119 @@ TEST_CASE("one off-centre fist or butt clears glass from either side and replica
         }
     }
 }
+
+namespace {
+// A wall 2.75 m high and 0.15 m thick that starts at a spot on the floor and goes that way.
+uint32_t upright(World &w, Vec3 from, Vec3 way, float wide, Material m = Material::Drywall) {
+    const float p = piece_size(m);
+    const Vec3 normal{-way.z, 0, way.x}; // right x up = normal
+    return w.add_panel({from, way, {0, 1, 0}, normal}, PanelGrid(m, int(wide / p), int(2.75f / p), 0.15f));
+}
+
+// Where the through wall of a T is blown, and how much every wall lost.
+struct T {
+    World w;
+    uint32_t through, stem;
+    explicit T(Material m = Material::Drywall, float gap = 0, float turn = 0) {
+        through = upright(w, {-3, 0, 0}, {1, 0, 0}, 6, m); // its back is at z = -0.15
+        stem = upright(w, {0.075f, 0, gap}, {std::sin(turn), 0, std::cos(turn)}, 3, m);
+    }
+    bool open_at(uint32_t id, float x, float y) {
+        const PanelGrid &g = w.panel(id);
+        return !g.solid(int(x / g.piece()), int(y / g.piece()));
+    }
+};
+}
+
+TEST_CASE("a blast on the through wall of a T opens the wall that ends at its middle") {
+    for (auto kind : {Blast::Strip, Blast::Heavy})
+        for (Material m : {Material::Drywall, Material::Brick, Material::Wood}) {
+            T t(m);
+            const auto hit = t.w.blast(t.through, {3.3f, 1.2f}, kind, 5);
+            REQUIRE(hit == std::vector<uint32_t>{t.through, t.stem});
+            CHECK(t.open_at(t.stem, 0.1f, 1.2f));
+            CHECK(t.open_at(t.stem, 0.3f, 1.0f));
+            CHECK_FALSE(t.open_at(t.stem, 1.2f, 1.2f)); // not all of it
+        }
+    T slanted(Material::Brick, 0, 0.7f);
+    CHECK(slanted.w.blast(slanted.through, {3.3f, 1.2f}, Blast::Heavy, 5).size() == 2);
+    CHECK(slanted.open_at(slanted.stem, 0.2f, 1.2f));
+}
+
+TEST_CASE("a blast on the wall that ends at a T opens the through wall") {
+    for (bool back : {false, true}) {
+        T t(Material::Brick);
+        const auto hit = t.w.blast(t.stem, {0.3f, 1.2f}, Blast::Heavy, 5, back);
+        REQUIRE(hit.size() == 2);
+        CHECK(t.open_at(t.through, 3.05f, 1.2f));
+        CHECK(t.open_at(t.through, 2.7f, 1.2f)); // on both sides of the seam
+        CHECK(t.open_at(t.through, 3.35f, 1.2f));
+        CHECK_FALSE(t.open_at(t.through, 1.5f, 1.2f));
+    }
+}
+
+TEST_CASE("a blast at a crossing opens all of its walls, and those in line with them") {
+    for (int first = 0; first < 5; first++) {
+        World host, guest;
+        std::vector<uint32_t> ids;
+        for (World *w : {&host, &guest}) {
+            ids.clear();
+            ids.push_back(upright(*w, {-3, 0, 0}, {1, 0, 0}, 3, Material::Brick)); // these two meet in the middle
+            ids.push_back(upright(*w, {0, 0, 0}, {1, 0, 0}, 3, Material::Brick));
+            ids.push_back(upright(*w, {0.075f, 0, 0}, {0, 0, 1}, 0.25f, Material::Brick)); // short, so the opening goes on into the next
+            ids.push_back(upright(*w, {0.075f, 0, 0.25f}, {0, 0, 1}, 3, Material::Brick));
+            ids.push_back(upright(*w, {-0.075f, 0, -0.15f}, {0, 0, -1}, 3, Material::Brick));
+        }
+        const uint32_t far = upright(host, {2.5f, 0, 0}, {0, 0, 1}, 3, Material::Brick);
+        upright(guest, {2.5f, 0, 0}, {0, 0, 1}, 3, Material::Brick);
+        host.lead();
+        guest.follow();
+        const Vec2 at[5] = {{2.8f, 1.2f}, {0.2f, 1.2f}, {0.1f, 1.2f}, {0.1f, 1.2f}, {0.2f, 1.2f}};
+        auto hit = host.blast(ids[first], at[first], Blast::Heavy, 77);
+        CHECK(hit[0] == ids[first]);
+        CHECK(hit.size() == 5);
+        for (uint32_t id : ids) CHECK(host.panel(id).missing() > 10);
+        CHECK(host.panel(far).missing() == 0);
+        const auto changes = host.take_changes();
+        REQUIRE(changes.size() == 1);
+        CHECK(guest.apply(changes[0]) == hit);
+        for (uint32_t id : ids) CHECK(host.panel(id).to_bits() == guest.panel(id).to_bits());
+    }
+}
+
+TEST_CASE("a blast leaves walls alone that it doesn't reach") {
+    SUBCASE("too far along") {
+        T t;
+        CHECK(t.w.blast(t.through, {4.2f, 1.2f}, Blast::Strip, 5).size() == 1);
+        CHECK(t.w.panel(t.stem).missing() == 0);
+    }
+    SUBCASE("a gap in between") {
+        T t(Material::Drywall, 0.2f);
+        CHECK(t.w.blast(t.through, {3.1f, 1.2f}, Blast::Strip, 5).size() == 1);
+        CHECK(t.w.panel(t.stem).missing() == 0);
+    }
+    SUBCASE("the floor and the ceiling it stands between") {
+        T t;
+        const uint32_t floor = t.w.add_panel({{-3, 0, 3}, {1, 0, 0}, {0, 0, -1}, {0, 1, 0}}, PanelGrid(Material::Concrete, 48, 48, 0.2f));
+        const uint32_t ceiling = t.w.add_panel({{-3, 2.95f, 3}, {1, 0, 0}, {0, 0, -1}, {0, 1, 0}}, PanelGrid(Material::Concrete, 48, 48, 0.2f));
+        CHECK(t.w.blast(t.through, {3.1f, 1.2f}, Blast::Heavy, 5).size() == 2);
+        CHECK(t.w.panel(floor).missing() == 0);
+        CHECK(t.w.panel(ceiling).missing() == 0);
+        CHECK(t.w.blast(floor, {3.1f, 2.9f}, Blast::Heavy, 5).size() == 1);
+    }
+    SUBCASE("behind a wall that held") {
+        T t(Material::Concrete);
+        const uint32_t behind = upright(t.w, {-0.075f, 0, -0.15f}, {0, 0, -1}, 3);
+        const uint32_t beside = upright(t.w, {0.4f, 0, 0}, {0, 0, 1}, 3);
+        const auto hit = t.w.blast(t.through, {3.2f, 1.2f}, Blast::Strip, 5);
+        CHECK(t.w.panel(t.through).missing() == 0);
+        CHECK(t.w.panel(behind).missing() == 0);
+        CHECK(t.w.panel(beside).missing() > 0); // on the side of the charge
+    }
+    SUBCASE("one that stands in front of it") {
+        T t;
+        const uint32_t cover = upright(t.w, {-3, 0, 0.16f}, {1, 0, 0}, 3);
+        t.w.blast(t.through, {2, 1.2f}, Blast::Strip, 5);
+        CHECK(t.w.panel(cover).missing() == 0);
+    }
+}

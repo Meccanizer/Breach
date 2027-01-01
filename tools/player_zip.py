@@ -7,7 +7,8 @@ import zipfile
 def package(output, serial, pack, exe, library, debug=False):
     windows = exe.suffix == ".exe"
     platform, suffix = ("windows", "dll") if windows else ("linux", "so")
-    engine = "Breach.exe" if windows else "Breach.x86_64"
+    engine = "BreachGame.exe" if windows else "Breach.x86_64"
+    pack_name = "BreachGame.pck" if windows else "Breach.pck"
     target = "debug" if debug else "release"
     native = f"core.{platform}.template_{target}.x86_64.{suffix}"
     if library.name != native or serial <= 0:
@@ -22,7 +23,7 @@ def package(output, serial, pack, exe, library, debug=False):
         exe.chmod(0o755)
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
         archive.write(exe, "Breach/" + engine)
-        archive.write(pack, "Breach/Breach.pck")
+        archive.write(pack, "Breach/" + pack_name)
         archive.write(library, "Breach/" + native)
         for source in steam_files:
             archive.write(source, "Breach/" + source.name)

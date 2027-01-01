@@ -44,6 +44,25 @@ inline constexpr float SMOKE_FADE = 4.0f;       // seconds at the end of its lif
 inline constexpr float SMOKE_PRESSURE = 9.0f;   // m/s^2: how hard puffs push each other apart
 inline constexpr float SMOKE_CUT = 0.5f;        // share of a puff one bullet blows away
 inline constexpr float SMOKE_HEALS = 1.8f;      // seconds until it is whole again
+inline constexpr float DUST_SINKS = 0.45f;      // m/s^2, against the air that holds it up
+inline constexpr float DUST_HANGS = 0.8f;       // seconds it still billows before it begins to sink
+inline constexpr float DUST_PRESSURE = 0.3f;    // of SMOKE_PRESSURE: it stays denser than smoke
+inline constexpr float DUST_CUT = 0.06f;        // of SMOKE_CUT: a bullet raises more dust than it blows away
+
+// What one shot raises from a wall or a thing. Explosions have their own, see World::blast_dust.
+inline constexpr float SHOT_DUST_SIZE = 0.31f;  // meters: the cloud that lingers
+inline constexpr float SHOT_DUST_THICK = 0.24f; // 0 to 1
+inline constexpr float SHOT_DUST_LIFE = 1.9f;   // seconds
+inline constexpr float SHOT_DUST_PUFFS = 0.24f;  // how thick the small quick clouds around it are
+inline constexpr float HOLE_DUST_SIZE = 0.5f;  // more for a hole: times the root of its square meters
+inline constexpr float HOLE_DUST_THICK = 1.0f;  // times its square meters
+// Where dust hangs already, up to this much is added, so that firing on at one place hides it in the end.
+inline constexpr float HEAP_DUST_SIZE = 0.3f;
+inline constexpr float HEAP_DUST_THICK = 0.66f;
+inline constexpr float HEAP_DUST_LIFE = 5.0f;
+inline constexpr float DUST_HEAP = 5.0f;        // full clouds within reach at which it is all of that; higher takes more shots
+inline constexpr float PELLET_DUST = 0.45f;     // one of many at once raises this share
+
 inline constexpr float SMOKE_BLAST = 9.0f;      // m/s next to an explosion
 inline constexpr float BLAST_REACH = 4.5f;      // meters
 
@@ -90,7 +109,7 @@ struct BulletDef {
 inline constexpr float BULLET_SPEED = 456; // at the muzzle, the same for every gun
 inline constexpr BulletDef PISTOL{BULLET_SPEED, 37, 10, 0.036f, 12, 30, 7, 0.035f, false};
 inline constexpr BulletDef SMG{BULLET_SPEED, 31, 10, 0.036f, 8, 18, 8, 0.035f, false};
-inline constexpr BulletDef RIFLE{BULLET_SPEED, 40, 9, 0.022f, 20, 45, 20, 0.07f, false};
+inline constexpr BulletDef RIFLE{BULLET_SPEED, 44, 9, 0.022f, 20, 45, 20, 0.07f, false};
 inline constexpr BulletDef MACHINE_GUN{BULLET_SPEED, 34, 9, 0.022f, 20, 45, 26, 0.08f, false};
 inline constexpr BulletDef SNIPER{BULLET_SPEED, 125, 6, 0.010f, 60, 100, 120, 0.12f, true};
 inline constexpr BulletDef SHOTGUN{BULLET_SPEED, 24.8f, 10, 0.048f, 5, 14, 14, 0.05f, false, 8, 0.40f, 0.2f};

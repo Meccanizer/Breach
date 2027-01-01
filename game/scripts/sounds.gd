@@ -25,6 +25,7 @@ const ABOUT := {
 	"far_pistol": [2, -6.0, 30.0, 160.0], "far_smg": [2, -6.0, 30.0, 160.0], "far_rifle": [2, -3.0, 36.0, 220.0], "far_mg": [2, -3.0, 36.0, 220.0], "far_sniper": [2, -1.0, 45.0, 260.0], "far_shotgun": [2, -2.0, 40.0, 240.0],
 	"dry": [3, -4.0, 2.2, 13.8], "mag_out_light": [2, -3.0, 2.7, 20.7], "mag_in_light": [2, -3.0, 2.7, 20.7], "mag_out_heavy": [2, -2.0, 2.7, 23.0], "mag_in_heavy": [2, -2.0, 2.7, 23.0],
 	"rack_light": [2, -3.0, 2.7, 23.0], "rack_heavy": [2, -2.0, 3.0, 25.3], "bolt_back": [2, -2.0, 2.7, 23.0], "bolt_forward": [2, -2.0, 2.7, 23.0], "pump": [3, -1.0, 3.3, 28.0], "shell_in": [4, -3.0, 2.7, 20.0],
+	"mag_out_rifle": [1, -2.0, 2.7, 23.0], "mag_out_empty_rifle": [1, -2.0, 2.7, 23.0], "mag_in_rifle": [1, -2.0, 2.7, 23.0], "rack_rifle": [1, -2.0, 3.0, 25.3],
 	"gun_raise": [3, -4.0, 2.2, 10.3], "gun_lower": [3, -4.0, 2.2, 10.3], "case_wood": [4, -3.0, 2.2, 11.5], "case_concrete": [4, -3.0, 2.2, 13.8],
 	"rustle": [5, -5.0, 2.2, 10.3], "jump": [3, -5.0, 2.7, 16.1], "land_soft": [3, -4.0, 3.3, 23.0], "land_hard": [3, 0.0, 4.5, 32.2], "crouch": [3, -5.0, 2.2, 10.3], "stand": [2, -6.0, 2.2, 10.3],
 	"hurt": [5, -3.0, 3.8, 25.3], "die": [3, -1.0, 4.2, 29.9], "medkit": [1, -4.0, 2.7, 16.1], "heart": [1, -6.0, 2.0, 5.0],
@@ -241,6 +242,8 @@ func _load_all() -> void:
 		kind.weight = LOUDER.get(name.left(4), 0.0)
 		kind.in_order = name in IN_ORDER
 		for file in files_of(name):
+			if name.ends_with("_rifle") and not ResourceLoader.exists(DIR + file + ".wav"):
+				continue # recordings of its own are optional
 			var wave: AudioStream = load(DIR + file + ".wav")
 			if wave:
 				kind.waves.append(wave)

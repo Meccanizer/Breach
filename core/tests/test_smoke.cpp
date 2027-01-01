@@ -194,8 +194,48 @@ TEST_CASE("shooting a wall to pieces clouds the view") {
         r.w.fire(MACHINE_GUN, {-0.5f + 0.04f * i, 1.2f + 0.3f * (i % 3), 4}, {0, 0, 1});
         r.run(0.1f);
     }
-    CHECK(r.w.smoke_between(a, b) > 0.25f);
-    CHECK(r.w.can_see(a, b));
+    CHECK_FALSE(r.w.can_see(a, b)); // the dust adds up
+    r.run(7);
+    CHECK(r.w.smoke_between(a, b) < 0.05f); // and settles
+}
+
+TEST_CASE("firing into one spot hides what is there, a few shots don't") {
+    for (Material m : {Material::Brick, Material::Concrete}) {
+        Rooms r(m);
+        const Vec3 a{0, 1.5f, 2}, b{0, 1.5f, 5.9f};
+        for (int i = 0; i < 20; i++) {
+            r.w.fire(RIFLE, {0.05f * (i % 3), 1.45f + 0.05f * (i % 4), 1}, {0, 0, 1});
+            r.run(0.1f);
+            if (i == 2) CHECK(r.w.smoke_between(a, b) < 0.7f);
+        }
+        CHECK(r.w.smoke_between(a, b) > 0.85f);
+        r.run(7);
+        CHECK(r.w.smoke_between(a, b) < 0.05f);
+    }
+}
+
+TEST_CASE("dust sinks to the floor") {
+    World w;
+    w.add_box({-4, -1, -4}, {4, 0, 4});
+    w.puff({0, 1.5f, 0}, {}, dust_of(Material::Brick), 0.6f, 1, 9);
+    w.puff({2, 1.5f, 0}, {}, dust_of(Material::Brick), 0.3f, 1, 9);
+    for (int i = 0; i < int(7 / TICK); i++) w.step();
+    for (const Puff &p : w.smoke().puffs()) {
+        CHECK(p.pos.y < 0.6f);
+        CHECK(p.pos.y > 0);
+    }
+}
+
+TEST_CASE("dust of a thing is raised on request") {
+    World w;
+    const int box = w.add_solid({{0, 1, 2}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {1, 1, 0.1f}, 0.5f);
+    CHECK(w.box_kind(box) == 2);
+    w.fire(RIFLE, {0, 1, 0}, {0, 0, 1});
+    w.step();
+    auto wood = [&] { return std::count_if(w.smoke().puffs().begin(), w.smoke().puffs().end(), [](const Puff &p) { return p.kind == dust_of(Material::Wood); }); };
+    CHECK(wood() == 0);
+    w.dust({0, 1, 1.95f}, {0, 0, -1}, Material::Wood, 0);
+    CHECK(wood() >= 3);
 }
 
 TEST_CASE("the dust of an explosion hides the hole for a few seconds") {
@@ -203,8 +243,10 @@ TEST_CASE("the dust of an explosion hides the hole for a few seconds") {
     r.w.blast(r.wall, {2.5f, 1.0f}, Blast::Heavy, 7);
     r.run(0.7f);
     const Vec3 a{0, 1.3f, 3}, b{0, 1.3f, 9};
-    CHECK(r.w.smoke_between(a, b) > 0.6f); // most of it, though not everything
-    r.run(6);
+    CHECK_FALSE(r.w.can_see(a, b));
+    r.run(1.3f);
+    CHECK_FALSE(r.w.can_see(a, b));
+    r.run(4.7f);
     CHECK(r.w.smoke_between(a, b) < 0.1f);
 }
 

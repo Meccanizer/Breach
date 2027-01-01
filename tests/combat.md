@@ -22,6 +22,8 @@ The host samples recent body capsules using the 100 ms render buffer plus measur
 | Sniper | Retained 125 damage and 50 RPM. A bare frontal chest now drops in one, either vest takes two, and a limb still takes two. |
 | Shotgun | 20 → 24.8 damage per pellet, spread radius at 10 m 0.42 → 0.40 m. Eight close chest hits clear a light vest, while eight leg hits cost 99.2 HP. Heavy vest survives. |
 
+The rifle has since become the AKM: 44 damage, 520 RPM, recoil 1.35 and spread 0.012. Up close a bare chest takes three hits, and either vest four. The saved comparison predates it. See [porting a weapon](../PORTING_WEAPONS.md).
+
 Fire rates, recoil, magazines, muzzle speed and penetration stayed fixed to isolate the damage and registration changes. A helmet is consumed by the first protected firearm shot. All head pellets from that shot share the original remaining absorption cap. A second shot gets no protection until replacement. High damage can still kill through a helmet.
 
 ## Repeating the checks

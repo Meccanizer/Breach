@@ -42,7 +42,7 @@ const DEFAULT_GUN := "res://art/rifle/rifle.glb"
 const GUNS := {
 	0: ["res://art/pistol/pistol.glb", "res://data/pistol.tres", Vector3(0.0, -0.05, 0.27)],
 	1: ["res://art/smg/smg.glb", "res://data/smg.tres", Vector3(0.0, -0.01, 0.05)],
-	2: ["res://art/rifle/rifle.glb", "res://data/rifle.tres", Vector3.ZERO],
+	2: ["res://art/ak47/ak47.glb", "res://data/rifle.tres", Vector3.ZERO],
 	4: ["res://art/sniper/sniper.glb", "res://data/sniper.tres", Vector3.ZERO],
 	5: ["res://art/shotgun/shotgun.glb", "res://data/shotgun.tres", Vector3.ZERO],
 }
@@ -960,6 +960,30 @@ func nearest_cut(at: Vector3) -> String:
 			nearest = far
 			best = cut
 	return best
+
+
+## Where a dead one tears when this piece of it is struck here. Empty when nothing more comes off there.
+func cut_at(piece: String, at: Vector3) -> String:
+	var best := ""
+	var nearest := INF
+	for cut: String in CUTS:
+		if cut == "Waist" or not piece in CUTS[cut] or is_off(cut) or cut == "Neck" and piece != "Head":
+			continue
+		var far := at.distance_to(joint_of(cut))
+		if far < nearest:
+			nearest = far
+			best = cut
+	return best
+
+
+## The middle of the joint a cut goes through.
+func joint_of(cut: String) -> Vector3:
+	var bone: String = "Neck" if cut == "Neck" else PIECE_BONE.get(CUTS[cut][1], CUTS[cut][1])
+	return skeleton.global_transform * skeleton.get_bone_global_pose(_bones[bone]).origin
+
+
+func is_off(cut: String) -> bool:
+	return not _pieces[CUTS[cut][0 if cut == "Neck" else 1]].visible
 
 
 ## A place in an open wound that blood comes out of, along its -z.

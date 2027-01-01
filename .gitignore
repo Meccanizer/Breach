@@ -38,4 +38,8 @@ game/tests/
 tools/*
 !tools/build.sh
 !tools/player_zip.py
+!tools/quiet.py
+!tools/port_gun/
+!tools/unstack_faces.py
+!tools/keep_lightmap.py
 PLAY.bat

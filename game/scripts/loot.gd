@@ -8,6 +8,7 @@ extends Node3D
 
 signal fell(number: int, to: Transform3D) ## off its furniture, or through a hole; to is where it comes to lie, see lay()
 
+const SHARED := "res://art/rifle/rifle" ## pictures that the smoke grenade and the small charge share with the first rifle
 const REACH := Props.REACH
 const BESIDE := 0.14 ## small things are also found this far beside where one looks, more for larger ones
 const SHARE := 0.40 ## of all places hold something, and more for each defender, up to MOST_SHARE
@@ -815,25 +816,24 @@ static func _model(item: String) -> Dictionary:
 	var on_side := Basis(Vector3.UP, PI / 2) * Basis(Vector3.BACK, -PI / 2) # guns: the left side up
 	var model := {}
 	if Gear.is_gun(item):
-		var own := "res://art/%s/%s.glb" % [item, item]
+		var own := Gear.stats_of(item).model
 		var parts := func(name: String) -> bool: return not name in ["Arms", "Cartridge"]
 		model = _merge(own, on_side, parts)
 		model.look = _gun_look(item)
 	elif Gear.gun_of(item):
 		var gun := Gear.gun_of(item)
-		var own := "res://art/%s/%s.glb" % [gun, gun]
 		if Gear.stats_of(gun).loose: # a carton of shells
 			model = _merge("res://art/%s/shells.glb" % gun, Basis(), func(_name: String) -> bool: return true)
 			model.look = _gun_look(gun)
 		else: # the very one that goes into the gun
-			model = _merge(own, Basis(Vector3.BACK, -PI / 2), func(name: String) -> bool: return name == "Magazine")
+			model = _merge(Gear.stats_of(gun).model, Basis(Vector3.BACK, -PI / 2), func(name: String) -> bool: return name == "Magazine")
 			model.look = _gun_look(gun)
 	elif item == "smoke":
 		model = _merge("res://art/rifle/smoke_grenade.glb", Basis(Vector3.BACK, -PI / 2), func(_name: String) -> bool: return true)
-		model.look = _gun_look("rifle")
+		model.look = _look_of(SHARED)
 	elif item == "strip": # the small charge: two blocks of TNT
 		model = _merge("res://art/rifle/charge.glb", Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP), func(_name: String) -> bool: return true)
-		model.look = _gun_look("rifle")
+		model.look = _look_of(SHARED)
 	elif item == "charge": # the heavy one: a long pad
 		model = _from("res://art/items/strip.obj", "res://art/items/items.tres")
 	elif item == "plank":
@@ -887,11 +887,16 @@ static func _settle(mesh: Mesh, turn: Basis) -> Dictionary:
 
 
 static func _gun_look(gun: String) -> ShaderMaterial:
+	return _look_of(Gear.stats_of(gun).model.get_basename())
+
+
+## Pictures of a gun's model, which lie beside it.
+static func _look_of(files: String) -> ShaderMaterial:
 	var look := ShaderMaterial.new()
 	look.shader = load("res://shaders/weapon.gdshader")
 	for picture: String in ["color", "normal", "orm"]:
-		var file := "res://art/%s/%s_%s.png" % [gun, gun, picture]
-		look.set_shader_parameter({"color": "picture", "normal": "bumps", "orm": "surface"}[picture], load(file if ResourceLoader.exists(file) else "res://art/rifle/rifle_%s.png" % picture))
+		var file := "%s_%s.png" % [files, picture]
+		look.set_shader_parameter({"color": "picture", "normal": "bumps", "orm": "surface"}[picture], load(file if ResourceLoader.exists(file) else "%s_%s.png" % [SHARED, picture]))
 	look.set_shader_parameter("shine", 0.5)
 	look.set_shader_parameter("bump_strength", 0.55)
 	return look

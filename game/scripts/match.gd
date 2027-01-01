@@ -145,7 +145,7 @@ func _ready() -> void:
 		make_body = func() -> Node3D: return avatar.new()
 	for what: StringName in ASKS:
 		hears[what] = _on_asked.bind(what)
-	for what: String in ["phase", "people", "shots", "reloads", "blows", "climbs", "door_now", "smokes", "taken", "dropped", "health", "hit", "death", "walls", "planted", "blown", "healing", "went", "lies", "outside", "equipment"]:
+	for what: String in ["phase", "people", "shots", "reloads", "blows", "climbs", "door_now", "smokes", "taken", "dropped", "health", "hit", "death", "walls", "planted", "blown", "healing", "went", "lies", "outside", "exposed", "equipment"]:
 		hears[StringName(what)] = _on_told.bind(StringName("_on_" + what))
 	rifle.owner_number = _me
 	rifle.host_validates = is_host()
@@ -394,6 +394,7 @@ func _physics_process(delta: float) -> void:
 	if _tick == 2:
 		player.clear_spawn()
 	time_left = maxf(0.0, time_left - delta)
+	outside.own_left = maxf(0.0, outside.own_left - delta)
 	# Announce readiness only after the loading cover has released keyboard input.
 	if phase == MatchRules.WAITING and _tick >= 3 and not get_node_or_null("../WarmUp"):
 		_ping -= delta
@@ -953,6 +954,13 @@ func _on_outside(about: Array) -> void:
 		outside.marked.erase(id)
 
 
+## Only to the defender concerned: [SAFE, WARNED or MARKED, seconds until marked].
+func _on_exposed(about: Array) -> void:
+	var mine: bool = phase == MatchRules.FIGHT and my_team() == session.DEFENDERS and not is_dead()
+	outside.own = about[0] if mine else outside.SAFE
+	outside.own_left = about[1]
+
+
 func _tell_equipment(id: int) -> void:
 	var items: int = _packs[id].appearance()
 	if appearances.get(id) != items and not is_dead(id):
@@ -1077,6 +1085,7 @@ func _on_death(about: Array) -> void:
 	body_fell.emit(bodies.get(id), about[4], about[2], about[5], about[3], about[6])
 	if id == _me:
 		_clear_medkit()
+		outside.own = outside.SAFE
 		pack = Gear.Pack.new()
 		_arm()
 		_hold_back()

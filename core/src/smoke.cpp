@@ -45,11 +45,11 @@ void Puff::grow() {
 }
 
 float Puff::density() const {
-    const float fade = kind == Cloud::Smoke ? std::min(SMOKE_FADE, life * 0.5f) : life * 0.8f;
+    const float fade = kind == Cloud::Smoke ? std::min(SMOKE_FADE, life * 0.5f) : life * (kind != Cloud::Gun && full >= LARGE ? 0.6f : 0.8f);
     return strength * smooth(age / 0.12f + 0.3f) * smooth((life - age) / fade) * (1 - thin);
 }
 
-void Smoke::add(Puff p, const World &world) {
+const Puff &Smoke::add(Puff p, const World &world, const Puff *like) {
     Puff *gone = nullptr;
     if (int(puffs_.size()) >= MOST) {
         // small clouds take turns; only when there are none does thick smoke have to go
@@ -60,12 +60,22 @@ void Smoke::add(Puff p, const World &world) {
     }
     p.grow();
     p.low = p.high = p.pos;
-    for (int side = 0; side < 6; side++) look_around(p, side, world);
+    for (int side = 0; side < 6; side++) {
+        if (!like || p.full > like->full) {
+            look_around(p, side, world);
+            continue;
+        }
+        const int a = side / 2;
+        const float far = p.full * 1.1f;
+        if (side % 2) axis(p.high, a) = std::min(axis(like->high, a), axis(p.pos, a) + far);
+        else axis(p.low, a) = std::max(axis(like->low, a), axis(p.pos, a) - far);
+    }
     p.light = around_;
     for (int i = 0; i < int(lamps_.size()); i++) shine(p, world, uint32_t(i));
     any_large_ |= p.full >= LARGE;
-    if (gone) *gone = p;
-    else puffs_.push_back(p);
+    if (gone) return *gone = p;
+    puffs_.push_back(p);
+    return puffs_.back();
 }
 
 void Smoke::light(Vec3 around, std::vector<Lamp> lamps) {
@@ -88,9 +98,10 @@ void Smoke::step(const World &world) {
         p.thin = std::max(0.0f, p.thin - TICK / SMOKE_HEALS);
         const uint32_t turn = tick_ + p.seed;
         move(p, world);
-        // one direction and one lamp at a time is enough, and small clouds don't need it as often
-        if (p.full >= LARGE || turn % 3 == 0) look_around(p, int(turn / (p.full >= LARGE ? 1 : 3) % 6), world);
-        if (turn % (p.full >= LARGE ? 2 : 5) == 0) shine(p, world, turn / (p.full >= LARGE ? 2 : 5));
+        // one direction and one lamp at a time is enough, and small clouds and dust don't need it as often
+        const bool often = p.full >= LARGE && !is_dust(p.kind);
+        if (often || turn % 3 == 0) look_around(p, int(turn / (often ? 1 : 3) % 6), world);
+        if (turn % (often ? 2 : 5) == 0) shine(p, world, turn / (often ? 2 : 5));
         any_large_ |= p.full >= LARGE;
         if (kept != i) puffs_[kept] = p;
         kept++;
@@ -134,7 +145,7 @@ void Smoke::spread() {
     }
     for (int i = 0; i < int(puffs_.size()); i++)
         if (puffs_[i].full >= LARGE) {
-            puffs_[i].vel = puffs_[i].vel + places_[i].shove;
+            puffs_[i].vel = puffs_[i].vel + places_[i].shove * (is_dust(puffs_[i].kind) ? DUST_PRESSURE : 1.0f);
             puffs_[i].crowd += (places_[i].crowd - puffs_[i].crowd) * 0.06f;
         }
 }
@@ -151,7 +162,7 @@ void Smoke::look_around(Puff &p, int side, const World &world) const {
 void Smoke::move(Puff &p, const World &world) const {
     const bool large = p.full >= LARGE;
     p.vel = p.vel * (large ? 1 - 1.7f * TICK : 1 - 2.6f * TICK);
-    if (p.kind != Cloud::Smoke) p.vel.y += (p.kind == Cloud::Gun ? 0.35f : p.age > 1 ? -0.12f : 0.12f) * TICK; // warm smoke rises, dust settles
+    if (p.kind != Cloud::Smoke) p.vel.y += (p.kind == Cloud::Gun ? 0.35f : p.age > DUST_HANGS ? -DUST_SINKS : 0.0f) * TICK; // warm smoke rises, dust settles
     if (large) {
         // slow stirring, and some room between its middle and the walls
         const int beat = int(p.age * 0.8f);
@@ -224,9 +235,21 @@ void Smoke::cut(Vec3 from, Vec3 to) {
         const float gap = distance_to(p.pos, from, way, square, t);
         if (gap >= reach || !within(from + way * t, p.low, p.high, 0.05f)) continue;
         const float share = 1 - gap / reach;
-        p.thin = std::min(0.95f, p.thin + SMOKE_CUT * (0.35f + 0.65f * share));
-        if (gap > 0.01f) p.vel = p.vel + (p.pos - (from + way * t)) * (0.5f * share / gap);
+        const float much = is_dust(p.kind) ? DUST_CUT : 1.0f;
+        p.thin = std::min(0.95f, p.thin + SMOKE_CUT * much * (0.35f + 0.65f * share));
+        if (gap > 0.01f) p.vel = p.vel + (p.pos - (from + way * t)) * (0.5f * much * share / gap);
     }
+}
+
+float Smoke::dust_near(Vec3 at, float reach) const {
+    float sum = 0;
+    for (const Puff &p : puffs_) {
+        if (!is_dust(p.kind) || p.full < HIDES_FROM) continue;
+        const Vec3 off = p.pos - at;
+        if (off.dot(off) < reach * reach && within(at, p.low, p.high, 0.1f)) sum += p.density();
+        if (sum >= DUST_HEAP) break; // more makes no difference
+    }
+    return sum;
 }
 
 void Smoke::push(Vec3 at, float reach, const World &world) {

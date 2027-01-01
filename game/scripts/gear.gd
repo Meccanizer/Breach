@@ -10,12 +10,12 @@ const GUNS: Array[String] = ["pistol", "smg", "rifle", "sniper", "shotgun"]
 const ITEMS := {
 	"pistol": {"title": "Pistol", "stats": "res://data/pistol.tres", "magazine": 15},
 	"smg": {"title": "SMG", "stats": "res://data/smg.tres", "magazine": 25},
-	"rifle": {"title": "Rifle", "stats": "res://data/rifle.tres", "magazine": 30},
+	"rifle": {"title": "AKM", "stats": "res://data/rifle.tres", "magazine": 30},
 	"sniper": {"title": "Sniper rifle", "stats": "res://data/sniper.tres", "magazine": 5},
 	"shotgun": {"title": "Shotgun", "stats": "res://data/shotgun.tres", "magazine": 6},
 	"ammo_pistol": {"title": "Magazine, pistol", "gun": "pistol"},
 	"ammo_smg": {"title": "Magazine, SMG", "gun": "smg"},
-	"ammo_rifle": {"title": "Magazine, rifle", "gun": "rifle"},
+	"ammo_rifle": {"title": "Magazine, AKM", "gun": "rifle"},
 	"ammo_sniper": {"title": "Magazine, sniper rifle", "gun": "sniper"},
 	"ammo_shotgun": {"title": "Shells", "gun": "shotgun"}, # a carton takes the room of a magazine
 	"helmet": {"title": "Helmet"},

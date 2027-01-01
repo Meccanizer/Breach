@@ -12,6 +12,7 @@ class World;
 // What a puff is made of. Dust takes the color of the wall it came from.
 enum class Cloud : uint8_t { Smoke, Gun, Dust };
 
+constexpr bool is_dust(Cloud c) { return c >= Cloud::Dust; }
 constexpr Cloud dust_of(Material m) { return Cloud(int(Cloud::Dust) + int(m)); }
 
 struct Lamp {
@@ -47,8 +48,8 @@ class Smoke {
 public:
     static constexpr int MOST = 1024;
 
-    // When full, the oldest small cloud makes room.
-    void add(Puff puff, const World &world);
+    // When full, the oldest small cloud makes room. like: a larger one added at the same spot, whose free room is known.
+    const Puff &add(Puff puff, const World &world, const Puff *like = nullptr);
     void step(const World &world);
     void cut(Vec3 from, Vec3 to);                    // a bullet flew along here
     void push(Vec3 at, float reach, const World &world); // something exploded here
@@ -61,6 +62,8 @@ public:
         Cloud kind = Cloud::Smoke;
     };
     Inside at(Vec3 pos) const;
+
+    float dust_near(Vec3 at, float reach) const; // in fresh clouds
 
     void light(Vec3 around, std::vector<Lamp> lamps);
     Vec3 light_at(Vec3 pos, const World &world) const; // what the lamps give a small thing here

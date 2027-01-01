@@ -1,6 +1,8 @@
 extends Control
 ## Draw in HUD coordinates, after the player and spectator cameras have moved.
+const MarkedOutline := preload("res://scripts/marked_outline.gd")
 var game: Match
+var outline := MarkedOutline.new()
 var labels := {}
 var dot: Control
 
@@ -11,6 +13,7 @@ func _ready() -> void:
 	process_priority = 60
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	dot = get_node_or_null("../Dot")
+	outline.prepare(game.bodies.values())
 
 
 func _process(delta: float) -> void:
@@ -20,6 +23,7 @@ func _process(delta: float) -> void:
 		if not game.bodies.has(id):
 			labels[id].queue_free()
 			labels.erase(id)
+	outline.prune()
 	for id: int in game.bodies:
 		if id == game.session.me():
 			continue
@@ -27,6 +31,7 @@ func _process(delta: float) -> void:
 		var revealed: bool = game.phase == MatchRules.FIGHT and game.my_team() == game.session.ATTACKERS and game.outside.marked.has(id)
 		var body: Node3D = game.bodies[id]
 		var tag: Label = labels.get(id)
+		outline.set_on(body, revealed and game.is_on() and not game.is_dead(id))
 		if not camera or not game.is_on() or game.is_dead(id) or not body.is_visible_in_tree() or not (friend or revealed):
 			if tag:
 				tag.hide()

@@ -1,6 +1,6 @@
-[gd_resource type="ShaderMaterial" format=3]
+[gd_resource type="ShaderMaterial" format=3 uid="uid://dws2p1xu635ep"]
 
-[ext_resource type="Shader" path="res://art/sky/glass.gdshader" id="1_imvca"]
+[ext_resource type="Shader" uid="uid://boosikux6p1m" path="res://art/sky/glass.gdshader" id="1_imvca"]
 
 [resource]
 render_priority = 0
@@ -9,8 +9,8 @@ shader_parameter/pane = Vector4(1.25, 1.375, 2, 0.85)
 shader_parameter/dust = Color(0.33, 0.32, 0.25, 1)
 shader_parameter/glare = Color(0.9, 1, 0.95, 1)
 shader_parameter/room = Color(0.4, 0.42, 0.34, 1)
-shader_parameter/film = null
-shader_parameter/film_strength = null
+shader_parameter/film = Color(0.38, 0.39, 0.335, 1)
+shader_parameter/film_strength = 0.84
 shader_parameter/dust_strength = 0.42
 shader_parameter/glare_strength = 0.06
-shader_parameter/crack = null
+shader_parameter/crack = Color(0.72, 0.78, 0.72, 1)

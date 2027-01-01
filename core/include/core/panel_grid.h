@@ -57,6 +57,7 @@ public:
     void hang(bool right_hinge) { hinge_ = right_hinge ? cols_ - 1 : 0; } // a door: only its hinges hold it
     void lay_flat() { slab_ = true; } // a single floor and ceiling share this grid
     bool torn(int c, int r) const { return inside(c, r) && !pieces_[index(c, r)] && (never_.empty() || !never_[index(c, r)]); }
+    bool any_torn(Area within) const; // is a piece gone there?
     bool solid(int c, int r) const { return inside(c, r) && pieces_[index(c, r)]; }
 
     // at is measured in meters from the lower-left corner; from_back: the bullet struck the back face.

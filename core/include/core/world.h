@@ -1,4 +1,5 @@
 #pragma once
+#include "core/bits.h"
 #include "core/damage.h"
 #include "core/panel_grid.h"
 #include "core/smoke.h"
@@ -93,7 +94,10 @@ struct Bar {
 // Where a straight move is stopped.
 struct Touch {
     float share = 2; // of the way; above 1 means nothing is in the way
-    Vec3 normal;
+    Vec3 normal; // of the side that is in the way, which in a hole is its rim
+    bool within = false; // it began inside of something solid
+    Vec3 out;            // then: the shortest way out of it, and how far that is
+    float deep = 0;
 };
 
 inline constexpr float CAN_RADIUS = 0.035f;
@@ -120,8 +124,8 @@ public:
     void remove_box(int box); // its number is given out again
     PanelGrid &panel(uint32_t id) { return panels_[id - 1].grid; }
 
-    // Blows a wall open around a point on it, measured from its lower-left corner. An opening near the wall's edge
-    // carries on into the walls beside it. Returns every wall that changed, this one first.
+    // Blows a wall open around a point on it, measured from its lower-left corner. The opening carries on into every
+    // wall beside it that it reaches, in line or around any kind of junction. Returns every wall that changed, this one first.
     std::vector<uint32_t> blast(uint32_t panel, Vec2 center, Blast kind, uint32_t seed, bool from_back = false);
 
     // Something thrown lands on a wall. energy: in joules. True if something of the wall broke.
@@ -188,6 +192,13 @@ public:
     void light_smoke(Vec3 around, std::vector<Lamp> lamps) { smoke_.light(around, std::move(lamps)); }
     Vec3 light_at(Vec3 pos) const { return smoke_.light_at(pos, *this); }
     void puff(Vec3 pos, Vec3 vel, Cloud kind, float radius, float strength, float life);
+    // What a hit raises: a jet, a few small clouds, and one that lingers. Where dust hangs already, more of it adds up
+    // until nobody sees through. gone: square meters knocked out. share: less than 1 for what gives off little.
+    void dust(Vec3 at, Vec3 normal, Material m, float gone, float share = 1);
+    // 0: gone, 1: a part of the building, 2: a thing, which gives off no dust by itself.
+    int box_kind(int box) const { return box < 0 || box >= int(boxes_.size()) || !boxes_[box].there ? 0 : boxes_[box].thing ? 2 : 1; }
+    void throw_bit(const Bit &bit) { bits_.add(bit, *this); }
+    const Bits &bits() const { return bits_; }
     uint32_t throw_can(Vec3 pos, Vec3 vel);
     void pour_smoke(Vec3 pos); // as if a can had just started here
     const std::vector<Can> &cans() const { return cans_; }
@@ -219,6 +230,8 @@ private:
         Vec2 at; // on the panel, in meters
         bool from_back = false;
         Vec3 normal;
+        Vec3 face;           // the side that was met: within a hole, its rim
+        bool within = false; // started inside
     };
 
     struct BodyPose {
@@ -255,6 +268,7 @@ private:
 
     // The other walls standing in line with this one and joined to it, with their lower-left corner as seen from it.
     std::vector<std::pair<uint32_t, Vec2>> in_line_with(uint32_t panel) const;
+    bool meets(uint32_t panel, uint32_t other, Area &where) const;
     bool fly(Bullet &b); // one tick; false when the bullet has ended
     bool fly_straight(Bullet &b, float time);
     Contact first_contact(Vec3 pos, Vec3 delta, const Bullet *by = nullptr, bool through_glass = false) const;
@@ -263,7 +277,6 @@ private:
     void unlist_box(int id) const;
     int put_box(const Pose &middle, Vec3 half, float keeps);
     void check_panel(uint32_t id, Vec3 pos, Vec3 delta, Contact &best) const;
-    void dust(Vec3 at, Vec3 normal, Material m, float gone);
     void blast_dust(uint32_t panel, Vec2 center, float gone);
     void roll(Can &can);
     void forget_passed(Bullet &b) const;
@@ -286,6 +299,7 @@ private:
     std::vector<Change> changes_;
     bool leads_ = false, follows_ = false;
     Smoke smoke_;
+    Bits bits_;
     std::vector<Can> cans_;
     uint32_t next_can_ = 1, next_puff_ = 1;
 

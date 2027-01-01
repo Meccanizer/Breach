@@ -71,6 +71,77 @@ func run() -> void:
 		check(watch.advance(3, yard, 1.0 / 60) == int(tick == 179), "60 Hz reveal at tick 180")
 	watch.clear()
 	check(watch.elapsed.is_empty(), "Phase reset")
+	warnings(house)
 	house.free()
 	print("Scoring and boundary checks ", "failed" if failed else "passed", " (", exits, " openings)")
 	quit(int(failed))
+
+
+## What the defender concerned is told, here the host's own player (1) and a guest (2); 3 defends too, 4 and 5 attack.
+func warnings(house: Node3D) -> void:
+	var stub := GDScript.new()
+	stub.source_code = """extends Node
+const ATTACKERS := 0
+const DEFENDERS := 1
+var players := {1: {}, 2: {}, 3: {}, 4: {}, 5: {}}
+var said := []
+func me() -> int:
+	return 1
+func tell(to: int, what: StringName, about: Array, _surely := true) -> void:
+	said.append([to, what, about])
+"""
+	stub.reload()
+	var session: Node = stub.new()
+	var game = load("res://scripts/match.gd").new()
+	game.session = session
+	game.teams = {1: 1, 2: 1, 3: 1, 4: 0, 5: 0}
+	game.phase = MatchRules.FIGHT
+	game._host = true
+	game._on = true
+	var watch = game.outside
+	watch.setup(house)
+	var yard := Vector3(45, 0, 10)
+	var indoor := Vector3(12, 0, -4)
+	# the guest
+	watch.observe(game, 2, indoor, 1.0)
+	check(session.said.is_empty(), "Nothing to tell inside")
+	watch.observe(game, 2, yard, 0.0)
+	check(session.said == [[2, &"exposed", [watch.WARNED, 3.0]]], "Warned at once, and only that guest: " + str(session.said))
+	session.said.clear()
+	watch.observe(game, 2, yard, 2.0)
+	check(session.said.is_empty(), "Warned only once")
+	watch.observe(game, 2, indoor, 0.0)
+	check(session.said == [[2, &"exposed", [watch.SAFE, 0.0]]], "Cleared on brief re-entry: " + str(session.said))
+	session.said.clear()
+	watch.observe(game, 2, yard, 0.0)
+	session.said.clear()
+	watch.observe(game, 2, yard, 3.0)
+	var to_defender: Array = session.said.filter(func(one: Array) -> bool: return one[1] == &"exposed")
+	var to_attackers: Array = session.said.filter(func(one: Array) -> bool: return one[1] == &"outside")
+	check(to_defender == [[2, &"exposed", [watch.MARKED, 0.0]]], "Marked, told to that guest alone: " + str(to_defender))
+	check(to_attackers.map(func(one: Array) -> int: return one[0]) == [4, 5] and session.said.size() == 3, "Attackers hear the mark, nobody else")
+	check(watch.own == watch.SAFE, "The host's own player is not told about the guest")
+	session.said.clear()
+	watch.observe(game, 2, indoor, 0.0)
+	check(session.said.filter(func(one: Array) -> bool: return one[1] == &"exposed") == [[2, &"exposed", [watch.SAFE, 0.0]]], "Cleared after a mark")
+	session.said.clear()
+	# the host's own player
+	watch.observe(game, 1, yard, 0.0)
+	check(watch.own == watch.WARNED and watch.own_left == 3.0 and session.said.is_empty(), "Host's player warned, nothing sent")
+	watch.observe(game, 1, yard, 3.0)
+	check(watch.own == watch.MARKED, "Host's player marked")
+	check(session.said.size() == 2 and session.said.all(func(one: Array) -> bool: return one[1] == &"outside" and one[0] in [4, 5]), "Only attackers hear of the host's mark")
+	watch.observe(game, 1, indoor, 0.0)
+	check(watch.own == watch.SAFE, "Host's player cleared inside")
+	watch.observe(game, 1, yard, 0.0)
+	watch.clear() # what every phase change does
+	check(watch.own == watch.SAFE and watch.elapsed.is_empty(), "Cleared with the phase")
+	game.phase = MatchRules.OVER
+	game._on_exposed([watch.MARKED, 0.0])
+	check(watch.own == watch.SAFE, "A late message after the round is ignored")
+	game.phase = MatchRules.FIGHT
+	game._gone[1] = true # marked_checks.gd covers dying itself, in a whole scene
+	game._on_exposed([watch.WARNED, 2.0])
+	check(watch.own == watch.SAFE, "The dead are not warned")
+	game.free()
+	session.free()

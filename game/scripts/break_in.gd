@@ -79,3 +79,9 @@ func _open_post(panel: BreakablePanel) -> void:
 		if child is MeshInstance3D:
 			child.hide()
 	panel.layers = 1
+	# The bake knows only the old silhouette, so this mesh takes the light of the place it stands in.
+	var middle := Vector3(panel.columns, panel.rows, 0) * Kit.PIECE[Kit.BRICK] / 2
+	var light := BakedLight.around(self, panel.global_transform * (middle + Vector3(0, 0, 0.3)))
+	var color: Color = light[0]
+	panel.set_instance_shader_parameter("around", Vector3(color.r, color.g, color.b))
+	panel.set_instance_shader_parameter("around_way", light[1])

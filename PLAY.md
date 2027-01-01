@@ -2,7 +2,7 @@
 
 ## Play and update
 
-Extract the entire player ZIP. Run `Breach/Breach.exe` on Windows. Keep the game files together. Players on the original release or earlier prototypes need to install this version once.
+Extract the entire player ZIP. Run `Breach/BreachGame.exe` on Windows. Keep the game files together. Players on the original release or earlier prototypes need to install this version once.
 
 From the main menu choose **Check for updates → Download and install → Restart now**. Everyone joining a match needs the same build. The game checks the latest public release of [Meccanizer/Breach](https://github.com/Meccanizer/Breach/releases/latest) only when asked. It verifies the download against GitHub's SHA-256 digest before extracting the player files. A failed check leaves the running copy intact.
 
@@ -42,11 +42,11 @@ Other players can see your drawn weapon, stowed guns, armor, spare magazines and
 
 If a round has started but movement or aiming stops, run each copy with `-- --trace-controls` and compare the `Round` entries in the Godot logs for the same serial number. The logs show readiness, phase delivery, input locks, scouting, spectator state, window focus, menus and mouse mode. Movement stays locked during countdown and after death. The rifle stays locked during Looting. Returning focus should recapture the mouse unless a menu or inventory is open.
 
-If the guest sees a frozen view outside and the host waits for everyone to load, check the files on both computers. The prep5 debug export needs `core.windows.template_debug.x86_64.dll` beside `Breach.exe` and `Breach.pck`, including under Proton or Wine. Release exports use `core.windows.template_release.x86_64.dll`. Extract the complete matching ZIP and restart the game.
+If the guest sees a frozen view outside and the host waits for everyone to load, check the files on both computers. The prep5 debug export needs `core.windows.template_debug.x86_64.dll` beside `BreachGame.exe` and `BreachGame.pck`, including under Proton or Wine. Release exports use `core.windows.template_release.x86_64.dll`. Extract the complete matching ZIP and restart the game.
 
 For Steam play, start Steam and sign in. Choose **Host on Steam** to create a public lobby, then other players can choose **Find servers**, select your lobby and choose **Join server**. Uncheck **Show in server browser** for a friends-only lobby. Hosts can also choose **Invite Steam friends**, and friends can accept the invitation through Steam. Both players need the same build and separate Steam accounts. The prototype uses Steam's shared test App ID 480 (Spacewar); a production release needs its own App ID. If Steam or its overlay is unavailable, use the code option below.
 
-The first Steam-enabled build must be installed from a complete player ZIP: older versions of the updater don't install the new Steam libraries. Keep the Steam DLLs beside Breach.exe and Breach.pck.
+The first Steam-enabled build must be installed from a complete player ZIP: older versions of the updater don't install the new Steam libraries. Keep the Steam DLLs beside BreachGame.exe and BreachGame.pck.
 
 For friends on the same LAN or shared VPN, check **Skip router check (LAN / VPN only)** beside **Host with code** for an instant invite. The game remembers your choice. Leave it unchecked for internet hosting so the game can find your public address and try to open a port.
 
@@ -74,6 +74,6 @@ For a native rebuild, populate `extension/godot-cpp` from https://github.com/god
 
 Run `godot --headless --path game --script ../tests/interaction_checks.gd` for mouse input, wheel cycling, looting and treatment checks. Append `-- --test-profile` in a disposable user profile to also test saving and resetting settings. For a two-peer check, run `godot --headless --path game --script ../tests/interaction_peers.gd -- host breach-test-invite.txt`, then run the same command with `guest` in a second terminal in the same directory. Use a fresh invite filename for each run.
 
-For a local Windows debug export, package with `python3 tools/player_zip.py --debug build/Breach-prep5.zip 3 build/prep5/Breach.pck build/prep5/Breach.exe game/bin/core.windows.template_debug.x86_64.dll`. Use the matching debug executable. Published updates require release exports and the default release packaging mode.
+For a local Windows debug export, package with `python3 tools/player_zip.py --debug build/Breach-prep5.zip 3 build/prep5/BreachGame.pck build/prep5/BreachGame.exe game/bin/core.windows.template_debug.x86_64.dll`. Use the matching debug executable. Published updates require release exports and the default release packaging mode.
 
 See [combat measurements and multiplayer checks](tests/combat.md) for the weapon comparison and repeatable test commands.

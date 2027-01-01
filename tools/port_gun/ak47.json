@@ -1,0 +1,175 @@
+{
+  "source": "ARC9 FA:S 2 AK-47 (weapons/arc9_fas/rifles/ak47), supplied locally",
+  "scale": 0.019,
+  "move": [
+    -0.042,
+    0.02,
+    0.187
+  ],
+  "textures": {
+    "main": true,
+    "furniture": false,
+    "dustcovers": true,
+    "rpk_parts": true
+  },
+  "bones": {
+    "MAGAZINE": "Magazine",
+    "MAGAZINE_2": null,
+    "ak_bolt": "Bolt",
+    "TRIGGER": "Trigger",
+    "ak_safety": "Selector"
+  },
+  "old": "game/art/rifle/rifle.glb",
+  "old_pictures": "game/art/rifle/rifle",
+  "keep": [
+    "Cartridge",
+    "Switch"
+  ],
+  "keep_pieces": {
+    "box": [
+      [
+        -0.06,
+        -0.02,
+        -0.47
+      ],
+      [
+        -0.015,
+        0.04,
+        -0.34
+      ]
+    ]
+  },
+  "out": "game/art/ak47/ak47",
+  "plastic_magazine": false,
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "rough.png",
+    "metal": "metal.png",
+    "open": "open.png"
+  },
+  "boxes": [
+    [
+      [
+        -0.026,
+        -0.014,
+        -0.366
+      ],
+      [
+        0.01,
+        0.006,
+        -0.352
+      ]
+    ]
+  ],
+  "nodes": {
+    "Muzzle": [
+      0,
+      -0.004,
+      -0.574
+    ]
+  },
+  "clips": {
+    "reload": {
+      "from": "reload",
+      "frames": [
+        0,
+        106
+      ]
+    },
+    "reload_empty": {
+      "from": "reload_empty",
+      "frames": [
+        0,
+        126
+      ]
+    },
+    "fire": {
+      "from": "fire",
+      "frames": [
+        0,
+        24
+      ],
+      "seconds": 0.6,
+      "strength": 0.25
+    },
+    "raise": {
+      "from": "deploy"
+    },
+    "lower": {
+      "from": "holster"
+    }
+  },
+  "gun_sounds": {
+    "shot_rifle_1": [
+      "ak47_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_rifle_2": [
+      "ak47_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_rifle_3": [
+      "ak47_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_rifle_4": [
+      "ak47_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "far_rifle_1": [
+      "ak47_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_rifle_1": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_rifle_1": [
+      null,
+      0.05,
+      null
+    ],
+    "far_rifle_2": [
+      "ak47_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_rifle_2": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_rifle_2": [
+      null,
+      0.05,
+      null
+    ],
+    "mag_out_rifle": [
+      "ak47_magout.wav",
+      1.0,
+      null
+    ],
+    "mag_out_empty_rifle": [
+      "ak47_magout_empty.wav",
+      1.0,
+      null
+    ],
+    "mag_in_rifle": [
+      "ak47_magin.wav",
+      1.0,
+      null
+    ],
+    "rack_rifle": [
+      "ak47_cock.wav",
+      1.0,
+      null
+    ]
+  }
+}

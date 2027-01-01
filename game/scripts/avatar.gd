@@ -31,6 +31,7 @@ var number := 0 ## the player's number, also the body's number in the core
 var team := 0 ## 0 attacker, 1 defender: which model
 var is_host_side := false ## only then it tells the core where its body is
 var is_dead := false
+var died_at := -1 ## physics frame
 var body: AvatarBody
 const Equipment := preload("res://scripts/body_equipment.gd")
 var equipment: Equipment
@@ -233,6 +234,8 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if is_dead:
 		if not body.ragdoll.sync_pose():
+			if body.ragdoll.is_gone():
+				_shadow.hide()
 			return
 	elif _states.is_empty():
 		return
@@ -523,6 +526,7 @@ func die(way: Vector3, zone: int, gun: int, at: Vector3, damage := 60.0) -> void
 	if is_dead:
 		return
 	is_dead = true
+	died_at = Engine.get_physics_frames()
 	_leave_core()
 	collision_layer = 0
 	collision_mask = 0

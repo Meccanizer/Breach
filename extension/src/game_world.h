@@ -68,6 +68,14 @@ public:
     void light_smoke(const godot::Color &around, const godot::PackedVector3Array &places, const godot::PackedColorArray &colors, const godot::PackedFloat32Array &ranges);
     // Fills the MultiMesh with every puff, the farthest first. fraction: how far this frame is between two physics steps.
     void draw_smoke(const godot::Ref<godot::MultiMesh> &onto, const godot::Vector3 &eye, const godot::Vector3 &ahead, float fraction);
+    // Dust off something that isn't a wall of this world: kind as for walls, gone in square meters, share below 1 for what gives off little.
+    void raise_dust(const godot::Vector3 &pos, const godot::Vector3 &normal, int kind, float gone, float share);
+    int box_kind(int box) const { return world.box_kind(box); } // 0: gone, 1: one of add_box's, 2: one of add_solid's, which gives off no dust by itself
+    // Small loose pieces, see core/bits.h. high: height as a share of size; light: what falls on it; wait: seconds until it starts.
+    void throw_bit(int form, int look, const godot::Vector3 &pos, const godot::Vector3 &speed, float size, float high, float life, const godot::Color &tone, const godot::Color &light, float wait);
+    int bit_count(int form) const; // in the air and lying around
+    godot::PackedVector3Array bit_places(int form) const;
+    void draw_bits(const godot::Ref<godot::MultiMesh> &onto, bool chunks, const godot::Vector3 &eye, const godot::Vector3 &ahead, float fraction);
     godot::Color light_at(const godot::Vector3 &pos) const; // what the lamps give a small thing here
     godot::Color smoke_at(const godot::Vector3 &pos) const; // its light, and how thick it is per meter as alpha
 
@@ -100,4 +108,6 @@ private:
     uint32_t blasts = 0;
     std::vector<std::pair<float, int>> order; // puffs by distance
     godot::PackedFloat32Array buffer;
+    godot::PackedFloat32Array bit_buffers[2];
+    uint32_t thrown = 0;
 };

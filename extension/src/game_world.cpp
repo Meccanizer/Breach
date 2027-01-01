@@ -394,6 +394,78 @@ void GameWorld::draw_smoke(const Ref<MultiMesh> &onto, const Vector3 &eye, const
     onto->set_visible_instance_count(count);
 }
 
+void GameWorld::raise_dust(const Vector3 &pos, const Vector3 &normal, int kind, float gone, float share) {
+    ERR_FAIL_INDEX(kind, 6);
+    world.dust(to_core(pos), to_core(normal), core::Material(kind), MAX(gone, 0.0f), share);
+}
+
+void GameWorld::throw_bit(int form, int look, const Vector3 &pos, const Vector3 &speed, float size, float high, float life, const Color &tone, const Color &light, float wait) {
+    ERR_FAIL_INDEX(form, core::FORMS);
+    thrown++;
+    core::Bit bit;
+    bit.form = core::Form(form);
+    bit.look = uint8_t(look);
+    bit.pos = to_core(pos);
+    bit.vel = to_core(speed);
+    bit.size = size;
+    bit.high = high;
+    bit.life = life;
+    bit.age = -wait;
+    bit.tone = {tone.r, tone.g, tone.b};
+    bit.light = {light.r, light.g, light.b};
+    bit.turn = core::chance(thrown, 1, 6) * 6.2831853f;
+    bit.spin = (core::chance(thrown, 2, 6) - 0.5f) * 26;
+    world.throw_bit(bit);
+}
+
+int GameWorld::bit_count(int form) const {
+    int count = 0;
+    for (const auto *all : {&world.bits().small(), &world.bits().chunks()})
+        for (const core::Bit &b : *all) count += int(b.form) == form;
+    return count;
+}
+
+PackedVector3Array GameWorld::bit_places(int form) const {
+    PackedVector3Array out;
+    for (const auto *all : {&world.bits().small(), &world.bits().chunks()})
+        for (const core::Bit &b : *all)
+            if (int(b.form) == form) out.push_back(to_godot(b.pos));
+    return out;
+}
+
+void GameWorld::draw_bits(const Ref<MultiMesh> &onto, bool chunks, const Vector3 &eye, const Vector3 &ahead, float fraction) {
+    ERR_FAIL_COND(onto.is_null());
+    constexpr int FLOATS = 20;
+    const std::vector<core::Bit> &bits = chunks ? world.bits().chunks() : world.bits().small();
+    const int room = onto->get_instance_count();
+    if (bits.empty()) {
+        if (onto->get_visible_instance_count() != 0) onto->set_visible_instance_count(0);
+        return;
+    }
+    PackedFloat32Array &numbers = bit_buffers[chunks];
+    if (numbers.size() != room * FLOATS) numbers.resize(room * FLOATS);
+    float *out = numbers.ptrw();
+    const core::Vec3 from = to_core(eye), way = to_core(ahead);
+    int count = 0;
+    for (const core::Bit &b : bits) {
+        if (count == room) break;
+        if (b.age < 0 || (b.pos - from).dot(way) < -0.3f) continue;
+        const core::Vec3 at = b.was + (b.pos - b.was) * fraction;
+        // columns of the basis: {size, height, turn}, speed, color
+        const float values[FLOATS] = {
+                b.size, b.vel.x, b.tone.x, at.x,
+                b.high, b.vel.y, b.tone.y, at.y,
+                b.turn, b.vel.z, b.tone.z, at.z,
+                b.light.x, b.light.y, b.light.z, CLAMP((b.life - b.age) / 0.35f, 0.0f, 1.0f),
+                float(int(b.form)) + (b.rests ? 0.5f : 0.0f), float(b.look), core::chance(b.seed, 1, 8), b.age / b.life};
+        std::copy(values, values + FLOATS, out);
+        out += FLOATS;
+        count++;
+    }
+    onto->set_buffer(numbers);
+    onto->set_visible_instance_count(count);
+}
+
 PackedInt32Array GameWorld::bullet_ids() const {
     PackedInt32Array out;
     for (const core::Bullet &b : world.bullets()) out.push_back(int(b.id));
@@ -461,6 +533,12 @@ void GameWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("draw_smoke", "onto", "eye", "ahead", "fraction"), &GameWorld::draw_smoke);
     ClassDB::bind_method(D_METHOD("smoke_at", "pos"), &GameWorld::smoke_at);
     ClassDB::bind_method(D_METHOD("light_at", "pos"), &GameWorld::light_at);
+    ClassDB::bind_method(D_METHOD("raise_dust", "pos", "normal", "kind", "gone", "share"), &GameWorld::raise_dust, DEFVAL(0.0f), DEFVAL(1.0f));
+    ClassDB::bind_method(D_METHOD("box_kind", "box"), &GameWorld::box_kind);
+    ClassDB::bind_method(D_METHOD("throw_bit", "form", "look", "pos", "speed", "size", "high", "life", "tone", "light", "wait"), &GameWorld::throw_bit, DEFVAL(0.0f));
+    ClassDB::bind_method(D_METHOD("bit_count", "form"), &GameWorld::bit_count);
+    ClassDB::bind_method(D_METHOD("bit_places", "form"), &GameWorld::bit_places);
+    ClassDB::bind_method(D_METHOD("draw_bits", "onto", "chunks", "eye", "ahead", "fraction"), &GameWorld::draw_bits);
     ClassDB::bind_method(D_METHOD("bullet_ids"), &GameWorld::bullet_ids);
     ClassDB::bind_method(D_METHOD("bullet_positions"), &GameWorld::bullet_positions);
     ClassDB::bind_method(D_METHOD("bullet_velocities"), &GameWorld::bullet_velocities);

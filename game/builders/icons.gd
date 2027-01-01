@@ -1,6 +1,6 @@
 extends SceneTree
 ## Draws the small pictures of guns and items for the screen from their models: art/icons/<item>.png. Again after a model changed:
-## python tools/quiet.py 60 <godot> --path game --script res://builders/icons.gd
+## python tools/quiet.py 60 <godot> --path game --script res://builders/icons.gd [-- rifle ammo_rifle]     only these
 
 const SIZE := Vector2i(256, 128)
 
@@ -41,7 +41,10 @@ func _run() -> void:
 	var body := MeshInstance3D.new()
 	body.material_override = white
 	view.add_child(body)
+	var wanted := OS.get_cmdline_user_args()
 	for item: String in gear.ITEMS:
+		if wanted and not item in wanted:
+			continue
 		var model: Dictionary = loot._model(item)
 		body.mesh = model.mesh
 		var size: Vector3 = model.size

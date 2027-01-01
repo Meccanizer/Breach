@@ -22,6 +22,9 @@ class Part:
 	var offset: Transform3D
 	var joint: Joint3D
 	var zone: int
+	var radius: float
+	var half: float ## from the middle to the centre of a cap
+	var hurt := 0.0 ## damage it took since it died
 
 var _skeleton: Skeleton3D
 var _parts: Dictionary[String, Part] = {}
@@ -59,8 +62,13 @@ func start(rig: Skeleton3D, masses: Dictionary, velocity: Vector3, way: Vector3,
 	_parts["LeftLowerArm"].body.apply_central_impulse(-across * 2.0)
 	_parts["RightLowerArm"].body.apply_central_impulse(across * 2.0)
 	var impulse := BlastEffects.velocity(way, damage) * _mass if gun < 0 else way.normalized() * float(IMPULSE.get(gun, MELEE))
+	_kick(struck, impulse, at)
+
+
+func _kick(struck: RigidBody3D, impulse: Vector3, at: Vector3) -> void:
 	var local_share := minf(0.40, struck.mass / 16.0)
 	for part: Part in _parts.values():
+		part.body.sleeping = false
 		part.body.apply_central_impulse(impulse * (1.0 - local_share) * part.body.mass / _mass)
 	struck.apply_impulse(impulse * local_share, (at - struck.global_position).limit_length(0.10))
 
@@ -87,6 +95,8 @@ func _add(piece: String, first: String, last: String, mass: float, radius: float
 	capsule.radius = radius
 	capsule.height = maxf(2.0 * radius, length + 0.6 * radius)
 	shape.shape = capsule
+	part.radius = radius
+	part.half = capsule.height / 2.0 - radius
 	body.add_child(shape)
 	add_child(body)
 	body.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, axis)), start_pose.origin + axis * length * 0.5)
@@ -130,7 +140,56 @@ func remove_piece(piece: String) -> void:
 	if part.joint:
 		part.joint.queue_free()
 	part.body.queue_free()
+	_mass -= part.body.mass
 	_parts.erase(piece)
+
+
+## Blown to bits: nothing is left to fall.
+func is_gone() -> bool:
+	return _parts.is_empty()
+
+
+# --- what still strikes it. Only on this computer, and only for show ---
+
+## The first part on a bullet's way, as {piece, zone, at, far: meters from the start}. Empty when it passes by.
+func meets(from: Vector3, to: Vector3) -> Dictionary:
+	var found := {}
+	var way := from.direction_to(to)
+	for piece: String in _parts:
+		var part := _parts[piece]
+		var middle := part.body.global_position
+		var half := part.body.global_basis.y * part.half
+		var near := Geometry3D.get_closest_points_between_segments(from, to, middle - half, middle + half)
+		var gap := near[0].distance_to(near[1])
+		if gap > part.radius:
+			continue
+		var far := maxf((near[0] - from).dot(way) - sqrt(part.radius * part.radius - gap * gap), 0.0)
+		if found.is_empty() or far < found.far:
+			found = {"piece": piece, "zone": part.zone, "at": from + way * far, "far": far}
+	return found
+
+
+## share: of the gun's whole kick, for one pellet of several. Returns all the damage this part has taken by now.
+func shoot(piece: String, way: Vector3, gun: int, at: Vector3, damage: float, share := 1.0) -> float:
+	var part := _parts[piece]
+	_kick(part.body, way.normalized() * float(IMPULSE.get(gun, MELEE)) * share, at)
+	part.hurt += damage
+	return part.hurt
+
+
+func heal(piece: String) -> void:
+	if _parts.has(piece):
+		_parts[piece].hurt = 0.0
+
+
+## Everything flies away from the explosion, and turns, for what is nearer goes faster.
+func blast(from: Vector3, damage: float) -> void:
+	for part: Part in _parts.values():
+		part.body.sleeping = false
+		var out := part.body.global_position - from
+		var push := BlastEffects.velocity(out, damage) * clampf(1.3 - out.length() * 0.15, 0.5, 1.2)
+		part.body.apply_central_impulse(push * part.body.mass)
+		part.body.apply_torque_impulse(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * part.body.mass * 0.05)
 
 
 func pelvis() -> Vector3:

@@ -139,9 +139,6 @@ func _set_stage() -> void:
 	for effect: Node3D in [SmokeView.new(), SmokeCans.new(), Cases.new(), BulletView.new(), Particles.new(), Impacts.new(), Debris.new(), GunFlash.new()]:
 		_stage.add_child(effect) # they have no world, so nothing happens to the real one
 		_hold(effect)
-		if effect is Debris:
-			for kind in Debris.PICTURES.size():
-				effect.throw(_stage.global_position, Vector3.ZERO, kind, 0.1)
 	var torch := Flashlight.new()
 	_stage.add_child(torch)
 	torch.position.z = AHEAD

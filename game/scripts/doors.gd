@@ -123,8 +123,16 @@ func in_reach(eye: Vector3, ahead: Vector3) -> BreakablePanel:
 
 ## Looks right at a door that can be opened.
 func is_faced(eye: Vector3, ahead: Vector3) -> bool:
-	var seen := get_world_3d().direct_space_state.intersect_ray(_ray(eye, eye + ahead * REACH))
-	return seen and seen.collider is BreakablePanel and _is_usable(seen.collider)
+	return faced(eye, ahead) != null
+
+
+## The usable door right where one looks, or null. past: something in the hand, which one sees past.
+func faced(eye: Vector3, ahead: Vector3, past: CollisionObject3D = null) -> BreakablePanel:
+	var ray := _ray(eye, eye + ahead * REACH)
+	if past:
+		ray.exclude = ray.exclude + [past.get_rid()]
+	var door := get_world_3d().direct_space_state.intersect_ray(ray).get("collider") as BreakablePanel
+	return door if door and _is_usable(door) else null
 
 
 ## A door that can't be used, or a plank across it, right where one looks: {door, text}, or nothing.

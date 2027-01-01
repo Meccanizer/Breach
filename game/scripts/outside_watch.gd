@@ -3,8 +3,11 @@ extends RefCounted
 ## preparation barrier's extra clearance or an overlap between storeys.
 const LIMIT := 3.0
 const FLOOR_TOLERANCE := 0.05
+enum {SAFE, WARNED, MARKED} # what a defender is told about themself
 var elapsed := {} # host only
 var marked := {} # attackers only
+var own := SAFE # mine, when I defend
+var own_left := 0.0 # seconds until I am marked
 var _floors := []
 var _rooms := {}
 
@@ -60,11 +63,22 @@ func advance(id: int, feet: Vector3, delta: float) -> int:
 func observe(game: Match, id: int, feet: Vector3, delta := 0.0) -> void:
 	if game.phase != MatchRules.FIGHT or game.teams[id] != game.session.DEFENDERS or game.is_dead(id):
 		return
+	var was := elapsed.has(id)
 	var change := advance(id, feet, delta)
 	if change:
 		for peer: int in game.teams:
 			if game.teams[peer] == game.session.ATTACKERS and game.session.players.has(peer):
 				game._say_to(peer, &"outside", [id, change > 0])
+	# The defender concerned, and nobody else, hears of it as soon as they are out.
+	if change > 0:
+		_warn(game, id, MARKED)
+	elif was != elapsed.has(id):
+		_warn(game, id, SAFE if was else WARNED)
+
+
+func _warn(game: Match, id: int, state: int) -> void:
+	if game.session.players.has(id):
+		game._say_to(id, &"exposed", [state, LIMIT - elapsed[id] if state == WARNED else 0.0])
 
 
 func forget(id: int) -> void:
@@ -75,3 +89,5 @@ func forget(id: int) -> void:
 func clear() -> void:
 	elapsed.clear()
 	marked.clear()
+	own = SAFE
+	own_left = 0.0

@@ -28,8 +28,8 @@ Vec3 to_local(const Pose &pose, Vec3 v) {
 float box_width(const PanelGrid &g) { return g.cols() * g.piece(); }
 float box_height(const PanelGrid &g) { return g.rows() * g.piece(); }
 
-// Follows the segment from piece to piece and reports the first solid one.
-bool first_solid(const PanelGrid &g, Vec3 p, Vec3 d, float t0, float t1, float &t_hit, Cell &cell) {
+// Follows the segment from piece to piece and reports the first solid one. axis: what it crossed last, 0 for x and 1 for y.
+bool first_solid(const PanelGrid &g, Vec3 p, Vec3 d, float t0, float t1, float &t_hit, Cell &cell, int &axis) {
     const float size = g.piece();
     const float x = (p.x + d.x * t0) / size, y = (p.y + d.y * t0) / size;
     int c = std::clamp(int(std::floor(x)), 0, g.cols() - 1);
@@ -51,10 +51,12 @@ bool first_solid(const PanelGrid &g, Vec3 p, Vec3 d, float t0, float t1, float &
             t = next_c;
             next_c += every_c;
             c += step_c;
+            axis = 0;
         } else {
             t = next_r;
             next_r += every_r;
             r += step_r;
+            axis = 1;
         }
         if (t > t1 || c < 0 || r < 0 || c >= g.cols() || r >= g.rows()) return false;
     }
@@ -539,6 +541,54 @@ const BodyPart *World::first_body(const Bullet &b, Vec3 delta, float &t, uint32_
     return found;
 }
 
+// Where another upright wall touches this one: a part of its face, in meters from its lower-left corner.
+bool World::meets(uint32_t id, uint32_t other, Area &where) const {
+    constexpr float NEAR = 0.08f; // corners don't always close exactly
+    const Panel &wall = panels_[id - 1], &next = panels_[other - 1];
+    if (wall.away || next.away || std::abs(wall.pose.normal.y) >= 0.1f || std::abs(next.pose.normal.y) >= 0.1f) return false;
+    const Vec3 from = to_local(wall.pose, next.pose.origin - wall.pose.origin);
+    const float low = from.y, high = from.y + box_height(next.grid), thick = next.grid.thickness();
+    where.low.y = std::max(0.0f, low);
+    where.high.y = std::min(box_height(wall.grid), high);
+    if (where.high.y - where.low.y < wall.grid.piece()) return false;
+    const Vec3 along = to_local(wall.pose, next.pose.right), out = to_local(wall.pose, next.pose.normal);
+    if (std::abs(out.z) > 0.99f) { // side by side in one line, not one in front of the other
+        const float front = out.z > 0 ? from.z : from.z + thick, left = std::min(from.x, from.x + along.x * box_width(next.grid));
+        const float in_both = std::min(left + box_width(next.grid), box_width(wall.grid)) - std::max(left, 0.0f);
+        if (in_both > NEAR || front < 0.03f - wall.grid.thickness() || front - thick > -0.03f) return false;
+        for (uint32_t one : {id, other}) {
+            const Material m = panels_[one - 1].grid.material();
+            if (door(one) || panels_[one - 1].grid.is_frame() || m == Material::Glass || m == Material::Blind) return false;
+        }
+    }
+    // Seen from above, the outline of the other one is cut down to what lies within this one.
+    const float wide = box_width(next.grid);
+    std::vector<Vec2> shape{{from.x, from.z}, {from.x + along.x * wide, from.z + along.z * wide}};
+    shape.push_back({shape[1].x - out.x * thick, shape[1].y - out.z * thick});
+    shape.push_back({shape[0].x - out.x * thick, shape[0].y - out.z * thick});
+    const auto cut = [&shape](auto &&depth) { // keeps what is above 0
+        std::vector<Vec2> kept;
+        for (size_t i = 0; i < shape.size(); i++) {
+            const Vec2 a = shape[i], b = shape[(i + 1) % shape.size()];
+            const float in = depth(a), then = depth(b);
+            if (in >= 0) kept.push_back(a);
+            if ((in >= 0) != (then >= 0)) kept.push_back(a + (b - a) * (in / (in - then)));
+        }
+        shape = std::move(kept);
+    };
+    cut([&](Vec2 p) { return p.x + NEAR; });
+    cut([&](Vec2 p) { return box_width(wall.grid) + NEAR - p.x; });
+    cut([&](Vec2 p) { return p.y + wall.grid.thickness() + NEAR; });
+    cut([&](Vec2 p) { return NEAR - p.y; });
+    if (shape.empty()) return false;
+    where.low.x = where.high.x = shape[0].x;
+    for (const Vec2 &p : shape) {
+        where.low.x = std::min(where.low.x, p.x);
+        where.high.x = std::max(where.high.x, p.x);
+    }
+    return true;
+}
+
 std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_t seed, bool from_back) {
     if (is_board(id)) { // what it is nailed across takes the blast
         const Pose &from = panels_[id - 1].pose;
@@ -563,60 +613,102 @@ std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_
     change.seed = seed;
     change.at = center;
     note(change);
+
+    // The walls that were reached, each with the middle of its opening and how far that goes, in its own measures.
+    struct Reached {
+        uint32_t id;
+        Vec2 middle, reach;
+        float through; // meters of wall between the charge and its openings
+    };
+    std::vector<Reached> reached;
+    std::vector<uint8_t> known(panels_.size(), 0);
+    const auto area_with = [&](uint32_t wall, const std::vector<std::pair<uint32_t, Vec2>> &beside) {
+        Area all{{0, 0}, {box_width(panel(wall)), box_height(panel(wall))}};
+        for (const auto &[other, low] : beside) {
+            all.low = {std::min(all.low.x, low.x), std::min(all.low.y, low.y)};
+            all.high = {std::max(all.high.x, low.x + box_width(panel(other))), std::max(all.high.y, low.y + box_height(panel(other)))};
+        }
+        return all;
+    };
+    const auto half_of = [&](uint32_t wall) {
+        const Vec2 half = panel(wall).blast_half(kind);
+        return half.x > 0 ? half : tuning::CRAWL_HOLE * 0.5f;
+    };
+    // The opening goes on over the seam to the walls that stand in line.
+    const auto go_on = [&](const Reached from, const std::vector<std::pair<uint32_t, Vec2>> &beside) {
+        for (const auto &[other, low] : beside) {
+            PanelGrid &next = panel(other);
+            const Vec2 middle = from.middle, reach = from.reach;
+            if (known[other - 1] || middle.x + reach.x < low.x || middle.y + reach.y < low.y || middle.x - reach.x > low.x + box_width(next) || middle.y - reach.y > low.y + box_height(next)) continue;
+            known[other - 1] = 1;
+            const int before = next.solid_count();
+            next.blast_beside(middle - low, kind, seed);
+            const Vec2 at{std::clamp(middle.x - low.x, 0.0f, box_width(next)), std::clamp(middle.y - low.y, 0.0f, box_height(next))};
+            blast_dust(other, at, (before - next.solid_count()) * next.piece() * next.piece());
+            if (next.solid_count() < before) release(other, pose(other).normal * -1);
+            reached.push_back({other, middle - low, reach, from.through});
+        }
+    };
+
     PanelGrid &grid = panel(id);
     const auto beside = in_line_with(id);
-    Area all{{0, 0}, {box_width(grid), box_height(grid)}};
-    for (const auto &[other, low] : beside) {
-        all.low = {std::min(all.low.x, low.x), std::min(all.low.y, low.y)};
-        all.high = {std::max(all.high.x, low.x + box_width(panel(other))), std::max(all.high.y, low.y + box_height(panel(other)))};
-    }
-    std::vector<uint32_t> changed{id};
+    const Area all = area_with(id, beside);
     const int whole = grid.solid_count();
+    known[id - 1] = 1;
     grid.blast(center, kind, seed, all);
     release(id, pose(id).normal * -1);
     blast_dust(id, center, (whole - grid.solid_count()) * grid.piece() * grid.piece());
-    const Vec2 half = grid.blast_half(kind);
-    const Vec2 footprint = half.x > 0 ? half : tuning::CRAWL_HOLE * 0.5f;
-    const Vec2 middle = half.x > 0 ? grid.blast_middle(center, half, all) : center;
-    const Vec2 reach = footprint + Vec2{grid.blast_rim(), grid.blast_rim()};
-    for (const auto &[other, low] : beside) {
-        PanelGrid &next = panel(other);
-        if (middle.x + reach.x < low.x || middle.y + reach.y < low.y || middle.x - reach.x > low.x + box_width(next) || middle.y - reach.y > low.y + box_height(next)) continue;
-        const int before = next.solid_count();
-        next.blast_beside(middle - low, kind, seed);
-        const Vec2 at{std::clamp(middle.x - low.x, 0.0f, box_width(next)), std::clamp(middle.y - low.y, 0.0f, box_height(next))};
-        blast_dust(other, at, (before - next.solid_count()) * next.piece() * next.piece());
-        if (next.solid_count() < before) release(other, pose(other).normal * -1);
-        changed.push_back(other);
-    }
-    // At a corner, project the charge onto the adjoining face. Keep slab
-    // openings independent and require the neighboring wall to meet this edge.
-    const Pose &source = pose(id);
-    const float width = box_width(grid);
-    if (std::abs(source.normal.y) < 0.1f && std::min(center.x, width - center.x) < reach.x) {
-        const float edge_x = center.x < width * 0.5f ? 0.0f : width;
-        const Vec3 edge = source.origin + source.right * edge_x + source.up * center.y;
-        const Vec3 charge = source.origin + source.right * center.x + source.up * center.y
-            - source.normal * (from_back ? grid.thickness() : 0.0f);
-        for (uint32_t other = 1; other <= panels_.size(); ++other) {
-            const Pose &face = pose(other);
-            if (std::abs(face.normal.y) >= 0.1f || std::abs(face.normal.dot(source.normal)) > 0.999f) continue;
+    const Vec2 half = grid.blast_half(kind), rim{grid.blast_rim(), grid.blast_rim()};
+    reached.push_back({id, half.x > 0 ? grid.blast_middle(center, half, all) : center, half_of(id) + rim, 0});
+    go_on(reached[0], beside);
+
+    // Any number of walls can come together at a corner or a junction, each at its end or somewhere along it. From every
+    // wall that was opened the blast goes on into those that touch it at the opening, and so on around the junction.
+    // Slabs stay out of it. The order only depends on the walls' numbers, so it is the same on every computer.
+    const Pose source = pose(id);
+    const Vec3 charge = source.origin + source.right * center.x + source.up * center.y - source.normal * (from_back ? grid.thickness() : 0.0f);
+    for (size_t i = 0; i < reached.size(); i++) {
+        const Reached from = reached[i];
+        const PanelGrid &open = panel(from.id);
+        for (uint32_t other = 1; other <= panels_.size(); other++) {
+            Area where;
+            if (known[other - 1] || is_board(other) || !meets(from.id, other, where)) continue;
+            const Vec2 low = from.middle - from.reach, high = from.middle + from.reach;
+            where = {{std::max(where.low.x, low.x), std::max(where.low.y, low.y)}, {std::min(where.high.x, high.x), std::min(where.high.y, high.y)}};
+            if (where.low.x > where.high.x || where.low.y > where.high.y) continue;
+            // a wall that held shields what is behind it
+            if (!open.any_torn(where)) {
+                if (i > 0) continue;
+                const Vec3 corner = to_local(source, pose(other).origin - source.origin), along = to_local(source, pose(other).right) * box_width(panel(other)), out = to_local(source, pose(other).normal) * panel(other).thickness();
+                const float ends[4] = {corner.z, corner.z + along.z, corner.z - out.z, corner.z + along.z - out.z};
+                if (from_back ? *std::min_element(ends, ends + 4) > -grid.thickness() - 0.06f : *std::max_element(ends, ends + 4) < 0.06f) continue;
+            }
+            const Pose face = pose(other);
+            const Vec3 touch = pose(from.id).origin + pose(from.id).right * ((where.low.x + where.high.x) / 2);
+            const Vec3 off = touch - charge;
+            const float through = from.through + (i > 0 ? open.thickness() : grid.thickness());
+            if (std::hypot(off.x, off.z) > from.reach.x + through) continue;
+            // The opening lies around the spot where they touch, as high as the charge.
             PanelGrid &next = panel(other);
-            const Vec3 seam = to_local(face, edge - face.origin);
-            const float tolerance = grid.thickness() + 0.03f;
-            if (seam.z > tolerance || seam.z < -next.thickness() - tolerance
-                || seam.x < -tolerance || seam.x > box_width(next) + tolerance
-                || seam.y < 0 || seam.y > box_height(next)) continue;
+            const auto further = in_line_with(other);
+            const Area wide = area_with(other, further);
             const Vec3 on = to_local(face, charge - face.origin);
-            const Vec2 at{on.x, on.y};
+            Area seam;
+            if (!meets(other, from.id, seam)) continue;
+            const Vec2 size = half_of(other);
+            const Vec2 middle{std::clamp(on.x, seam.low.x, seam.high.x), next.blast_middle({on.x, on.y}, size, wide).y};
+            known[other - 1] = 1;
             const int before = next.solid_count();
-            next.blast_beside(at, kind, seed);
-            blast_dust(other, {std::clamp(on.x, 0.0f, box_width(next)), on.y},
+            next.blast_beside(middle, kind, seed);
+            blast_dust(other, {std::clamp(middle.x, 0.0f, box_width(next)), std::clamp(middle.y, 0.0f, box_height(next))},
                 (before - next.solid_count()) * next.piece() * next.piece());
             if (next.solid_count() < before) release(other, face.normal * -1);
-            changed.push_back(other);
+            reached.push_back({other, middle, size + Vec2{next.blast_rim(), next.blast_rim()}, through});
+            go_on(Reached(reached.back()), further);
         }
     }
+    std::vector<uint32_t> changed;
+    for (const Reached &one : reached) changed.push_back(one.id);
     return changed;
 }
 
@@ -709,11 +801,32 @@ void World::step() {
     for (Can &can : cans_) roll(can);
     cans_.erase(std::remove_if(cans_.begin(), cans_.end(), [](const Can &c) { return c.age > tuning::CAN_STAYS; }), cans_.end());
     smoke_.step(*this);
+    bits_.step(*this);
 }
 
 Touch World::touch(Vec3 from, Vec3 delta) const {
     const Contact hit = first_contact(from, delta);
-    return {hit.t, hit.normal};
+    Touch touch{hit.t, hit.face};
+    touch.within = hit.within;
+    if (!hit.within) return touch;
+    const bool wall = hit.panel > 0;
+    const Pose &at = wall ? panels_[hit.panel - 1].pose : boxes_[hit.box].pose;
+    const Vec3 local = to_local(at, from - at.origin);
+    const auto shorter = [&](Vec3 way, float deep) {
+        if (touch.out.dot(touch.out) > 0 && deep >= touch.deep) return;
+        touch.out = way;
+        touch.deep = deep;
+    };
+    if (wall) {
+        shorter(at.normal, -local.z);
+        shorter(at.normal * -1, local.z + panels_[hit.panel - 1].grid.thickness());
+    } else {
+        const Vec3 half = boxes_[hit.box].half;
+        shorter(at.right * (local.x < 0 ? -1.0f : 1.0f), half.x - std::abs(local.x));
+        shorter(at.up * (local.y < 0 ? -1.0f : 1.0f), half.y - std::abs(local.y));
+        shorter(at.normal * (local.z < 0 ? -1.0f : 1.0f), half.z - std::abs(local.z));
+    }
+    return touch;
 }
 
 bool World::lets_light(Vec3 a, Vec3 b) const { return first_contact(a, b - a, nullptr, true).t > 1; }
@@ -730,16 +843,39 @@ void World::puff(Vec3 pos, Vec3 vel, Cloud kind, float radius, float strength, f
     smoke_.add(p, *this);
 }
 
-// A quick jet straight out of the hole and a few clouds, as large as what was knocked out (in square meters).
-void World::dust(Vec3 at, Vec3 normal, Material m, float gone) {
+// What lingers first, then a quick jet straight out of the hole and a few clouds, as large as what was knocked out (in
+// square meters).
+void World::dust(Vec3 at, Vec3 normal, Material m, float gone, float share) {
     const uint32_t seed = next_puff_;
-    const float thick = m == Material::Glass ? 0.4f : m == Material::Blind ? 0.2f : 1.0f;
+    const Vec3 from = at + normal * 0.05f;
+    const float thick = share * (m == Material::Glass ? 0.4f : m == Material::Blind ? 0.2f : 1.0f);
+    const float heap = std::min(1.0f, smoke_.dust_near(at + normal * 0.3f, 0.9f) / tuning::DUST_HEAP);
+    Puff first;
+    const auto raise = [&](Vec3 vel, float radius, float strength, float life) {
+        Puff p;
+        p.pos = from;
+        p.vel = vel;
+        p.kind = dust_of(m);
+        p.full = radius;
+        p.strength = strength;
+        p.life = life;
+        p.seed = next_puff_++;
+        const Puff &added = smoke_.add(p, *this, first.seed ? &first : nullptr);
+        if (!first.seed) first = added;
+    };
+    const int lingering = 1 + (gone > 0) + (heap > 0.6f); // the second comes out of the back of a hole
+    for (int i = 0; i < lingering; i++) {
+        const Vec3 way = normal * (i == 1 && gone > 0 ? -1.6f : 0.7f) + Vec3{chance(seed, i, 7) - 0.5f, chance(seed, i, 8) * 0.8f - 0.2f, chance(seed, i, 9) - 0.5f} * (0.8f + 0.3f * heap);
+        raise(way, tuning::SHOT_DUST_SIZE + tuning::HOLE_DUST_SIZE * std::sqrt(std::min(gone, 0.2f)) + tuning::HEAP_DUST_SIZE * heap,
+                std::min(1.0f, tuning::SHOT_DUST_THICK + tuning::HOLE_DUST_THICK * std::min(gone, 0.1f) + tuning::HEAP_DUST_THICK * heap) * thick,
+                tuning::SHOT_DUST_LIFE + 0.5f * chance(seed, i, 10) + tuning::HEAP_DUST_LIFE * heap);
+    }
     const float size = std::min(0.8f, 0.13f + 1.15f * std::sqrt(gone));
     const int count = 2 + std::min(6, int(gone * 60));
-    puff(at + normal * 0.05f, normal * 3.6f, dust_of(m), 0.13f + 0.3f * std::sqrt(gone), 0.7f * thick, 0.4f);
+    raise(normal * 3.6f, 0.13f + 0.3f * std::sqrt(gone), tuning::SHOT_DUST_PUFFS * 1.2f * thick, 0.4f);
     for (int i = 0; i < count; i++) {
         const Vec3 way = (normal * (i % 3 == 2 && gone > 0 ? -1.0f : 1.0f) + Vec3{chance(seed, i, 1) * 1.8f - 0.9f, chance(seed, i, 2) * 1.4f - 0.5f, chance(seed, i, 3) * 1.8f - 0.9f}).normalized();
-        puff(at + normal * 0.05f, way * (0.5f + chance(seed, i, 4)), dust_of(m), size * (0.8f + 0.5f * chance(seed, i, 5)), 0.6f * thick, (0.7f + 0.5f * chance(seed, i, 6)) * (1 + 3 * size));
+        raise(way * (0.5f + chance(seed, i, 4)), size * (0.8f + 0.5f * chance(seed, i, 5)), tuning::SHOT_DUST_PUFFS * thick, (0.7f + 0.5f * chance(seed, i, 6)) * (1 + 3 * size));
     }
 }
 
@@ -747,7 +883,7 @@ void World::blast_dust(uint32_t id, Vec2 center, float gone) {
     const Pose &pose = panels_[id - 1].pose;
     const PanelGrid &grid = panel(id);
     const Vec3 middle = pose.origin + pose.right * center.x + pose.up * center.y - pose.normal * (grid.thickness() / 2);
-    const int count = std::clamp(int((grid.material() == Material::Glass || grid.material() == Material::Blind ? 2 : 11) * gone), 2, 60); // on each side
+    const int count = std::clamp(int((grid.material() == Material::Glass || grid.material() == Material::Blind ? 2 : 17) * gone), 2, 100); // on each side
     const float wide = 0.5f * std::sqrt(gone);
     for (float side : {1.0f, -1.0f}) {
         const Vec3 out = pose.normal * side;
@@ -755,7 +891,7 @@ void World::blast_dust(uint32_t id, Vec2 center, float gone) {
         const uint32_t seed = next_puff_;
         for (int i = 0; i < count; i++) {
             const Vec3 spread = pose.right * (chance(seed, i, 1) * 2 - 1) + pose.up * (chance(seed, i, 2) * 2 - 1);
-            puff(middle + out * (grid.thickness() / 2 + 0.08f) + spread * (wide * 0.6f), out * (0.6f + 3.4f * chance(seed, i, 3)) + spread * 1.6f, dust_of(grid.material()), 0.5f + 0.4f * chance(seed, i, 4), 0.9f, 3 + 2.5f * chance(seed, i, 5));
+            puff(middle + out * (grid.thickness() / 2 + 0.08f) + spread * (wide * 0.6f), out * (0.6f + 3.4f * chance(seed, i, 3)) + spread * 1.6f, dust_of(grid.material()), 0.55f + 0.4f * chance(seed, i, 4), 1.0f, 4.2f + 2.4f * chance(seed, i, 5));
         }
     }
 }
@@ -882,7 +1018,7 @@ bool World::fly_straight(Bullet &b, float time) {
             e.damage = damage_at(b.gun, b.travelled) * b.power;
             e.way = b.vel.normalized();
             e.ended = box.keeps <= 0;
-            if (!box.thing) dust(b.pos, hit.normal, Material::Concrete, 0);
+            if (!box.thing) dust(b.pos, hit.normal, Material::Concrete, 0, b.gun.pellets > 1 ? tuning::PELLET_DUST : 1);
             events_.push_back(e);
             if (e.ended) return false;
             b.power *= box.keeps;
@@ -902,7 +1038,7 @@ bool World::fly_straight(Bullet &b, float time) {
             e.hit = grid.hit(hit.at, b.gun, hit.from_back, seed);
         }
         e.ended = grid.stops(b.gun);
-        dust(b.pos, hit.normal, grid.material(), (whole - grid.solid_count()) * grid.piece() * grid.piece());
+        dust(b.pos, hit.normal, grid.material(), (whole - grid.solid_count()) * grid.piece() * grid.piece(), b.gun.pellets > 1 ? tuning::PELLET_DUST : 1);
         events_.push_back(e);
         check_board(hit.panel, b.pos, b.vel.normalized());
         if (!follows_ && door(hit.panel) && !grid.solid_count()) release(hit.panel, b.vel.normalized());
@@ -979,6 +1115,8 @@ void World::check_box(int id, Vec3 pos, Vec3 delta, Contact &best) const {
     best.box = id;
     const Vec3 sides[3] = {box.pose.right, box.pose.up, box.pose.normal};
     best.normal = face >= 0 ? sides[face] * (d[face] > 0 ? -1.0f : 1.0f) : delta.normalized() * -1;
+    best.face = best.normal;
+    best.within = face < 0;
 }
 
 void World::list_box(int id) const {
@@ -1022,17 +1160,25 @@ void World::check_panel(uint32_t id, Vec3 pos, Vec3 delta, Contact &best) const 
     if (panel.away) return;
     const Vec3 p = to_local(panel.pose, pos - panel.pose.origin), d = to_local(panel.pose, delta);
     float t0 = 0, t1 = 1;
+    int axis = -1;
     if (!clip(p.z, d.z, -panel.grid.thickness(), 0, t0, t1)) return;
+    if (t0 > 0) axis = 2;
+    float before = t0;
     if (!clip(p.x, d.x, -EDGE, box_width(panel.grid) + EDGE, t0, t1)) return;
+    if (t0 > before) axis = 0;
+    before = t0;
     if (!clip(p.y, d.y, -EDGE, box_height(panel.grid) + EDGE, t0, t1)) return;
+    if (t0 > before) axis = 1;
     if (t0 >= best.t) return;
     float t;
     Cell cell;
-    if (!first_solid(panel.grid, p, d, t0, t1, t, cell) || t >= best.t) return;
+    if (!first_solid(panel.grid, p, d, t0, t1, t, cell, axis) || t >= best.t) return;
     // kept inside the struck piece, whatever rounding did
     const float size = panel.grid.piece(), hair = size * 0.01f;
     const Vec2 at{std::clamp(p.x + d.x * t, cell.c * size + hair, (cell.c + 1) * size - hair), std::clamp(p.y + d.y * t, cell.r * size + hair, (cell.r + 1) * size - hair)};
     best = {t, id, -1, cell, at, d.z > 0, d.z > 0 ? panel.pose.normal * -1 : panel.pose.normal};
+    best.within = axis < 0;
+    best.face = axis == 0 ? panel.pose.right * (d.x > 0 ? -1.0f : 1.0f) : axis == 1 ? panel.pose.up * (d.y > 0 ? -1.0f : 1.0f) : best.normal;
 }
 
 void World::forget_passed(Bullet &b) const {

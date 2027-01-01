@@ -35,6 +35,9 @@ extends Resource
 @export var eye_to_rear := 0.31 ## meters from the eye to the rear sight when aiming
 ## What happens during a clip: {clip: {signal of GunModel: seconds into the clip}}
 @export var moments := {"fire": {"case_out": 0.026}, "reload": {"magazine_dropped": 0.620}, "reload_empty": {"magazine_dropped": 0.655}, "push_door": {"door_pushed": 0.310}}
+## When a reload is heard, in seconds at reload_time or empty_reload_time: {clip: [magazine out, magazine in, bolt]}.
+## Without it they come at usual shares of the reload, see play_sounds.gd.
+@export var reload_sounds := {}
 
 
 ## Seconds until it is loaded, about: with loose shells it depends on how many go in.

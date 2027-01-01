@@ -21,6 +21,7 @@ var what_now: Label
 var health: Label
 var big: Label
 var small: Label
+var warning: Label ## to a defender who is outside
 var feed: Label
 var hurt: ColorRect
 var pause: Control
@@ -48,6 +49,8 @@ func _ready() -> void:
 	health = _label(58, PRESET_BOTTOM_LEFT, Rect2(FAR + 18, -FAR - 92, 130, 70), HORIZONTAL_ALIGNMENT_LEFT)
 	big = _label(44, PRESET_CENTER_TOP, Rect2(-700, 120, 1400, 56), HORIZONTAL_ALIGNMENT_CENTER)
 	small = _label(22, PRESET_CENTER_TOP, Rect2(-700, 168, 1400, 60), HORIZONTAL_ALIGNMENT_CENTER)
+	warning = _label(34, PRESET_CENTER_TOP, Rect2(-700, 236, 1400, 44), HORIZONTAL_ALIGNMENT_CENTER)
+	warning.add_theme_color_override("font_color", BAD)
 	feed = _label(18, PRESET_TOP_RIGHT, Rect2(-600 - FAR, 16, 600, 160), HORIZONTAL_ALIGNMENT_RIGHT)
 	pause = _make_pause()
 	add_child(pause)
@@ -55,7 +58,7 @@ func _ready() -> void:
 
 func watch(what: Match) -> void:
 	game = what
-	for part: Control in [clock, what_now, health, big, small, feed]:
+	for part: Control in [clock, what_now, health, big, small, feed, warning]:
 		part.visible = game.is_on()
 	visible = game.is_on()
 	if not game.is_on():
@@ -96,6 +99,13 @@ func _process(delta: float) -> void:
 	clock.modulate = BAD if game.phase == MatchRules.FIGHT and game.time_left <= WARN else Color.WHITE
 	what_now.text = {MatchRules.WAITING: "Waiting for everyone to load", MatchRules.COUNTDOWN: "Get ready", MatchRules.LOOTING: "Scout outside" if game.scouting() else "Search the house",
 			MatchRules.FIGHT: "Attackers are coming" if game.my_team() == 1 else "Kill every defender before time runs out", MatchRules.OVER: "Next round"}[game.phase]
+	match game.outside.own:
+		game.outside.WARNED:
+			warning.text = "Get back inside: marked in %d" % maxi(1, ceili(game.outside.own_left))
+		game.outside.MARKED:
+			warning.text = "You are marked: attackers can see you"
+		_:
+			warning.text = ""
 	_phase_for += delta
 	what_now.modulate.a = 1.0 if game.phase == MatchRules.WAITING else clampf(CLOSE - _phase_for, 0.0, 1.0)
 	var now := [game.alive(0), game.alive(1), game.vitals.health, game.vitals.helmet, game.vitals.vest, game.vitals.vest_kind, clock.text == "", size,

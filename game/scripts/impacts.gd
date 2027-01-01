@@ -1,6 +1,6 @@
 class_name Impacts
 extends Node3D
-## What happens where something hits: chips and chunks, and marks on things that don't break. Dust is part of the world's smoke.
+## What happens where something hits: chips and chunks, and marks on things that don't break. Dust is part of the world's smoke, and for things Props raises it.
 
 const MARK_LIMIT := 64 ## the oldest goes first
 const MARK_SIZE := 0.09
@@ -37,8 +37,12 @@ func _ready() -> void:
 		world.pieces_broken.connect(_on_pieces_broken)
 		world.exploded.connect(_on_exploded)
 		world.box_hit.connect(func(pos: Vector3, normal: Vector3, box: int, _damage: float, _way: Vector3) -> void:
-			if props == null or not props.owns(box):
-				_on_solid_hit(pos, normal, Kit.CONCRETE))
+			var what := world.box_kind(box)
+			if what == 0 or props and props.owns(box): # the shot broke it, or it is a thing, which shows its own damage
+				return
+			_on_solid_hit(pos, normal, Kit.CONCRETE)
+			if what == 2:
+				world.raise_dust(pos, normal, Kit.CONCRETE))
 
 
 func marks() -> int:

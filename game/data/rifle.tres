@@ -4,15 +4,20 @@
 
 [resource]
 script = ExtResource("1")
-title = "Rifle"
+title = "AKM"
 gun = 2
-rounds_per_minute = 600.0
+rounds_per_minute = 520.0
 magazine = 30
-reload_time = 1.75
-empty_reload_time = 2.3
+reload_time = 2.94
+empty_reload_time = 3.5
 aim_time = 0.3
-stray = 0.01
-kick = 1.0
+stray = 0.012
+kick = 1.35
 run_speed = 4.5
 catch_up = 0.15
 waver = 0.0
+model = "res://art/ak47/ak47.glb"
+rear_sight = Vector3(0, 0.0494, -0.142)
+front_sight = Vector3(0, 0.0477, -0.532)
+moments = {"fire": {"case_out": 0.05}, "reload": {"magazine_dropped": 1.198}, "reload_empty": {"magazine_dropped": 0.917}, "push_door": {"door_pushed": 0.31}}
+reload_sounds = {"reload": [1.0, 2.05], "reload_empty": [0.88, 1.92, 2.8]}

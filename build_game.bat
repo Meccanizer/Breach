@@ -51,11 +51,11 @@ if errorlevel 1 goto :fail
 if not exist "build\player-new" mkdir "build\player-new"
 if not exist "build\player-new" goto :fail
 echo Exporting the Windows game...
-"%GODOT_EXE%" --headless --path "%~dp0game" %EXPORT_MODE% "Windows" "%~dp0build\player-new\Breach.exe"
+"%GODOT_EXE%" --headless --path "%~dp0game" %EXPORT_MODE% "Windows" "%~dp0build\player-new\BreachGame.exe"
 if errorlevel 1 goto :fail
 
 echo.
-echo Build complete: build\player-new\Breach.exe
+echo Build complete: build\player-new\BreachGame.exe
 echo Keep the exported files together when distributing the game.
 pause
 exit /b 0

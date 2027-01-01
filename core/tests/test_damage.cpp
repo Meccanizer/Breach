@@ -76,9 +76,9 @@ TEST_CASE("a vest stops the sniper's one-shot kill to the chest") {
 }
 
 TEST_CASE("more armor means more shots, and only where it covers") {
-    CHECK(shots_to_kill({}, RIFLE_, Zone::Chest) == 4);
+    CHECK(shots_to_kill({}, RIFLE_, Zone::Chest) == 3);
     CHECK(shots_to_kill(wearing(false, Vest::Light), RIFLE_, Zone::Chest) == 4);
-    CHECK(shots_to_kill(wearing(false, Vest::Heavy), RIFLE_, Zone::Chest) == 5);
+    CHECK(shots_to_kill(wearing(false, Vest::Heavy), RIFLE_, Zone::Chest) == 4);
     CHECK(shots_to_kill({}, PISTOL_, Zone::Chest) == 4);
     CHECK(shots_to_kill({}, 3, Zone::Chest) == 4);
     CHECK(shots_to_kill({}, SMG_, Zone::Chest) == 4);

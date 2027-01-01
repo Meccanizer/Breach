@@ -72,6 +72,16 @@ void PanelGrid::leave_out(const Rect &gap) {
     }
 }
 
+bool PanelGrid::any_torn(Area within) const {
+    const float p = piece();
+    const int c0 = std::clamp(int(std::floor(within.low.x / p)), 0, cols_ - 1), c1 = std::clamp(int(std::floor(within.high.x / p)), 0, cols_ - 1);
+    const int r0 = std::clamp(int(std::floor(within.low.y / p)), 0, rows_ - 1), r1 = std::clamp(int(std::floor(within.high.y / p)), 0, rows_ - 1);
+    for (int r = r0; r <= r1; r++)
+        for (int c = c0; c <= c1; c++)
+            if (torn(c, r)) return true;
+    return false;
+}
+
 Hit PanelGrid::hit(Vec2 at, const BulletDef &gun, bool from_back, uint32_t seed) {
     const int c = int(std::floor(at.x / piece())), r = int(std::floor(at.y / piece()));
     if (!solid(c, r)) return Hit::None;

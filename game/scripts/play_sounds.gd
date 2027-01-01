@@ -187,10 +187,23 @@ func _reload_at(place: Vector3, gun: int, seconds: float, racks: bool) -> void:
 			sounds.later("shell_in", stats.load_start + stats.load_shell * (i + 1), place)
 		return
 	var kind := "_heavy" if gun in HEAVY_GUNS else "_light"
-	sounds.later("mag_out" + kind, seconds * 0.22, place)
-	sounds.later("mag_in" + kind, seconds * (MAG_IN if racks else 0.75), place)
+	var when := [seconds * 0.22, seconds * (MAG_IN if racks else 0.75), seconds * RACK]
+	var clip := "reload_empty" if racks else "reload"
+	if stats and stats.reload_sounds.has(clip): # measured on this gun's own movements
+		var length := stats.empty_reload_time if racks else stats.reload_time
+		when = stats.reload_sounds[clip].map(func(at: float) -> float: return at * seconds / length)
+	var out_kind := "mag_out" + kind
+	var in_kind := "mag_in" + kind
+	var rack_kind := "rack" + kind
+	var own: String = Sounds.GUNS[gun]
+	if ResourceLoader.exists(Sounds.DIR + "mag_in_" + own + ".wav"): # this gun has recordings of its own
+		out_kind = ("mag_out_empty_" if racks else "mag_out_") + own
+		in_kind = "mag_in_" + own
+		rack_kind = "rack_" + own
+	sounds.later(out_kind, when[0], place)
+	sounds.later(in_kind, when[1], place)
 	if racks:
-		sounds.later("rack" + kind, seconds * RACK, place)
+		sounds.later(rack_kind, when[2], place)
 
 
 ## A fist or a gun butt meets something. People say it themselves.
