@@ -71,6 +71,10 @@ inline constexpr float CAN_POURS = 2.4f;        // seconds
 inline constexpr int CAN_PUFFS = 85;
 inline constexpr float CAN_STAYS = 25;          // seconds until the empty can is taken away
 
+inline constexpr float SOUND_PANE = 0.82f;      // openness through intact glass
+inline constexpr float SOUND_NEAR = 0.25f, SOUND_WIDE = 0.85f, SOUND_OVER = 0.6f; // meters beside and above an obstruction where sound may get past
+inline constexpr float SOUND_BENT = 0.82f, SOUND_BENT_FAR = 0.66f; // openness around its edge, and further around
+
 inline constexpr float DOOR_OPEN = 1.75f; // radians: a door swings 100 degrees
 inline constexpr float DOOR_SPEED = 4.5f; // radians per second, at most
 inline constexpr float DOOR_FLUNG = 13.0f; // when it bursts open

@@ -65,6 +65,7 @@ public:
     godot::PackedVector3Array smoke_cans() const; // where the thrown ones are
     int smoke_count() const { return int(world.smoke().puffs().size()); }
     float smoke_between(const godot::Vector3 &a, const godot::Vector3 &b) const; // share of the view that is hidden
+    float openness(const godot::Vector3 &a, const godot::Vector3 &b) const; // how freely sound gets there, 0 to 1
     bool is_clear(const godot::Vector3 &a, const godot::Vector3 &b) const; // no wall in between; furniture and smoke don't count
     bool can_see(const godot::Vector3 &a, const godot::Vector3 &b) const; // past walls and through smoke; glass is no obstacle
     // Lamps with a range of 0 are suns; their place is the way towards them.

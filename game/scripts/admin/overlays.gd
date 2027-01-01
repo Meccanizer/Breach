@@ -1,12 +1,14 @@
 extends Control
 
 const OPTIONS := ["Frame timing", "Network", "Movement", "Hitboxes", "Bullet paths", "Penetration", "Damage log", "Registration log", "Audio occlusion", "Surface health", "Panel collision"]
+const HEARD := 32 ## places marked at once
 var options := {}
 var checks := []
 var admin
 var game: Match
 var camera: Camera3D
 var lines := []
+var heard := {} ## the newest mark of each place a sound comes from: [until, at, label, color]
 var shots := {}
 var log_lines := []
 var timing := 0.0
@@ -35,9 +37,6 @@ func _ready() -> void:
 		_record("Registration log", "#%d  %s > %s   zone %d   %.1fm   raw %.1f" % [shot, game.name_of(by), game.name_of(id), zone, far, damage]))
 	game.was_hurt.connect(func(id: int, lost: float, zone: int, _at: Vector3, _way: Vector3) -> void:
 		_record("Damage log", "%s   zone %d   -%.1f HP" % [game.name_of(id), zone, lost]))
-	admin.play.get_node("Sounds").spatial_sample.connect(func(at: Vector3, closed: float) -> void:
-		if options.has("Audio occlusion"):
-			_mark("Audio occlusion", at, "OCC %.0f%%" % (closed * 100), Color.GREEN.lerp(HudLook.RED, closed), 250))
 
 
 func toggle(on: bool, option: String) -> void:
@@ -47,6 +46,14 @@ func toggle(on: bool, option: String) -> void:
 		options.erase(option)
 		if option == "Bullet paths":
 			shots.clear()
+	if option == "Audio occlusion":
+		heard.clear()
+		var sampled: Signal = admin.play.get_node("Sounds").spatial_sample
+		if on != sampled.is_connected(_hear): # so that nothing is told while nobody looks
+			if on:
+				sampled.connect(_hear)
+			else:
+				sampled.disconnect(_hear)
 
 
 func reset() -> void:
@@ -55,6 +62,7 @@ func reset() -> void:
 	lines.clear()
 	log_lines.clear()
 	shots.clear()
+	heard.clear()
 
 
 func _record(kind: String, message: String) -> void:
@@ -68,6 +76,13 @@ func _mark(kind: String, at: Vector3, label: String, color: Color, life := 2500)
 	lines.append([Time.get_ticks_msec() + life, kind, at, label, color])
 	if lines.size() > 512:
 		lines.pop_front()
+
+
+## Each sound is told again and again, and one label per place is enough.
+func _hear(at: Vector3, closed: float) -> void:
+	var place := Vector3i((at * 4.0).round())
+	if heard.size() < HEARD or heard.has(place):
+		heard[place] = [Time.get_ticks_msec() + 250, at, "OCC %.0f%%" % (closed * 100), Color.GREEN.lerp(HudLook.RED, closed)]
 
 
 func _trace(id: int, at: Vector3) -> void:
@@ -95,6 +110,9 @@ func _process(delta: float) -> void:
 	if lines:
 		var now := Time.get_ticks_msec()
 		lines = lines.filter(func(one: Array) -> bool: return one[0] > now)
+	for place: Vector3i in heard.keys():
+		if heard[place][0] <= Time.get_ticks_msec():
+			heard.erase(place)
 	if options or admin.flags or game.timer_frozen or was_active:
 		was_active = not options.is_empty() or not admin.flags.is_empty() or game.timer_frozen
 		queue_redraw()
@@ -133,10 +151,14 @@ func _draw() -> void:
 			_segment(line[2], line[3], line[4])
 		elif not camera.is_position_behind(line[2]):
 			var point := camera.unproject_position(line[2])
-			if line[1] == "Audio occlusion":
-				draw_line(size * 0.5, point, line[4], 1.5)
 			draw_circle(point, 4, line[4])
 			draw_string(HudLook.font(), point + Vector2(6,0), line[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, line[4])
+	for one: Array in heard.values():
+		if not camera.is_position_behind(one[1]):
+			var point := camera.unproject_position(one[1])
+			draw_line(size * 0.5, point, one[3], 1.5)
+			draw_circle(point, 4, one[3])
+			draw_string(HudLook.font(), point + Vector2(6,0), one[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, one[3])
 	for entry: Array in log_lines:
 		if options.has(entry[0]):
 			rows.append(entry[1])
