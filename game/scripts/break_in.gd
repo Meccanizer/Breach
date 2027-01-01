@@ -47,39 +47,42 @@ func _breakable_posts() -> void:
 	if not posts:
 		return
 	panel_opened.connect(_open_post)
+	var core: Material = load(Surfaces.DIR + "bricks.tres")
+	var looks := {} # by what the posts are covered with: the same with bricks under it
 	for post in posts.get_children():
 		if not post.has_meta("feels"):
 			continue
 		var box: Array = post.get_meta("feels")
 		var pose: Transform3D = box[0]
 		var size: Vector3 = box[1]
-		var stone: Material = post.get_node("Mesh").material_override
 		var piece: float = Kit.PIECE[Kit.BRICK]
 		var width := ceilf(size.x / piece) * piece
 		var corner := pose * Vector3(-width / 2, -size.y / 2, size.z / 2)
-		var panel := Kit.panel(Kit.BRICK, corner, pose.basis.z, width, size.y, size.z, stone, stone)
+		var panel := Kit.panel(Kit.BRICK, corner, pose.basis.z, width, size.y, size.z, post.get_node("Mesh").material_override, core)
 		panel.name = post.name
-		# Keep the exact baked silhouette and lightmap paths until the first hole.
-		panel.layers = 0
+		# The baked meshes keep their names, so their light finds them. The panel cuts its holes into them.
+		var skins: Array[MeshInstance3D] = []
 		for child in post.get_children():
 			if child is MeshInstance3D:
 				child.transform = panel.transform.affine_inverse() * post.transform * child.transform
 				child.owner = null
 				post.remove_child(child)
 				panel.add_child(child)
+				var face: Material = child.material_override
+				if not looks.has(face):
+					looks[face] = Surfaces.over(face, core, Kit.BRICK, false)
+				child.material_override = looks[face]
+				skins.append(child)
+		panel.dress(skins)
 		posts.remove_child(post)
 		post.free()
 		posts.add_child(panel)
 
 
 func _open_post(panel: BreakablePanel) -> void:
-	if panel.get_parent() != $Posts or panel.layers != 0 or panel.hole_area() <= 0:
+	if panel.get_parent() != $Posts or panel.hole_area() <= 0:
 		return
-	for child in panel.get_children():
-		if child is MeshInstance3D:
-			child.hide()
-	panel.layers = 1
-	# The bake knows only the old silhouette, so this mesh takes the light of the place it stands in.
+	# The bake knows nothing of its inside, so broken edges take the light of the place they are in.
 	var middle := Vector3(panel.columns, panel.rows, 0) * Kit.PIECE[Kit.BRICK] / 2
 	var light := BakedLight.around(self, panel.global_transform * (middle + Vector3(0, 0, 0.3)))
 	var color: Color = light[0]

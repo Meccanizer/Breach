@@ -42,18 +42,19 @@ static func two(front: ShaderMaterial, back: ShaderMaterial) -> ShaderMaterial:
 
 
 ## The outer layer of a breakable wall, with what lies under it: `core` shows wherever the layer is torn off.
-static func over(face: Material, core: Material, kind: int) -> Material:
+## keep: save it for the scenes, which only the builders do.
+static func over(face: Material, core: Material, kind: int, keep := true) -> Material:
 	if kind == Kit.GLASS or kind == Kit.BLIND or not (face is ShaderMaterial and core is ShaderMaterial):
 		return face
 	var file := "%s_on_%s" % [_name(face), _name(core)]
-	if ResourceLoader.has_cached(DIR + file + ".tres"):
+	if keep and ResourceLoader.has_cached(DIR + file + ".tres"):
 		return load(DIR + file + ".tres")
 	var m: ShaderMaterial = face.duplicate()
 	m.set_shader_parameter("has_core", true)
 	for part: String in ["picture", "bumps", "repeat_per_meter", "tint"]:
 		m.set_shader_parameter("core_" + part, core.get_shader_parameter(part))
 	m.set_shader_parameter("torn_color", TORN[kind])
-	return _save(m, file)
+	return _save(m, file) if keep else m
 
 
 ## What broken glass flies as.

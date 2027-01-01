@@ -43,6 +43,7 @@ class Fall:
 @export var props: Props
 
 var _spots := {} ## by panel: [{thing, at}]
+var _lost := {} ## and those whose piece of it is gone
 var _held := {} ## by thing: how many places hold it
 var _full := {} ## by thing: how many held it at first
 var _falls: Array[Fall] = []
@@ -52,6 +53,7 @@ var _hallway_rids: Array[RID] = []
 
 func _ready() -> void:
 	world.pieces_broken.connect(_on_pieces_broken)
+	world.panel_opened.connect(_on_panel_opened)
 	await get_tree().physics_frame # walls can be felt from now on
 	await get_tree().physics_frame
 	if world.scene_file_path.get_file() in ["hallway.tscn", "hallway_sun.tscn"]:
@@ -176,6 +178,9 @@ func _on_pieces_broken(panel: BreakablePanel, places: PackedVector3Array, _blast
 		if not gone.has(Vector2i(floori(spot.at.x / size), floori(spot.at.y / size))):
 			left.append(spot)
 			continue
+		if not _lost.has(panel):
+			_lost[panel] = []
+		_lost[panel].append(spot)
 		if spot.has("covering"):
 			var covering: Covering = spot.covering
 			covering.mask.set_pixelv(spot.pixel, Color.BLACK)
@@ -189,11 +194,34 @@ func _on_pieces_broken(panel: BreakablePanel, places: PackedVector3Array, _blast
 			_held.erase(spot.thing)
 			_let_go(spot.thing)
 	_spots[panel] = left
-	for covering: Covering in refresh:
+	_show_coverings(refresh)
+
+
+## A repaired panel carries again what hangs on it. What has fallen stays down.
+func _on_panel_opened(panel: BreakablePanel) -> void:
+	if panel.hole_area() > 0 or not _lost.has(panel):
+		return
+	var refresh := {}
+	for spot: Dictionary in _lost[panel]:
+		if spot.has("covering"):
+			var covering: Covering = spot.covering
+			covering.mask.set_pixelv(spot.pixel, Color.WHITE)
+			covering.supported += 1
+			refresh[covering] = true
+		elif is_instance_valid(spot.thing) and _held.has(spot.thing):
+			_held[spot.thing] += 1
+		else:
+			continue
+		_spots[panel].append(spot)
+	_lost.erase(panel)
+	_show_coverings(refresh)
+
+
+func _show_coverings(changed: Dictionary) -> void:
+	for covering: Covering in changed:
 		if is_instance_valid(covering.mesh):
-			if covering.supported == 0:
-				covering.mesh.hide()
-			else:
+			covering.mesh.visible = covering.supported > 0
+			if covering.supported > 0:
 				covering.texture.update(covering.mask)
 
 

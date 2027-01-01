@@ -216,3 +216,84 @@ TEST_CASE("the largest opening is found and scattered holes are not averaged") {
     CHECK(largest_opening(g).x == doctest::Approx(22));
     CHECK(largest_opening(g).y == doctest::Approx(10.5));
 }
+
+namespace {
+
+// Upright sides around an outline of x and z, counterclockwise as seen from above with z down, and a lid. u and v are meters.
+std::vector<MeshPart> coats_around(const std::vector<Vec2> &outline, float tall) {
+    std::vector<MeshPart> coats(2);
+    auto add = [](MeshPart &m, Vec3 pos, Vec3 normal, Vec3 right, Vec2 uv) {
+        m.pos.push_back(pos);
+        m.normal.push_back(normal);
+        m.tangent.push_back(right);
+        m.uv.push_back(uv);
+        m.uv2.push_back({uv.x * 0.1f, uv.y * 0.1f});
+        m.index.push_back(int(m.index.size()));
+    };
+    for (size_t i = 0; i < outline.size(); i++) {
+        const Vec2 a = outline[i], b = outline[(i + 1) % outline.size()];
+        const Vec3 right = Vec3{b.x - a.x, 0, b.y - a.y}.normalized(), normal{-right.z, 0, right.x};
+        const float wide = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+        const Vec3 p[4] = {{a.x, 0, a.y}, {a.x, tall, a.y}, {b.x, tall, b.y}, {b.x, 0, b.y}};
+        const Vec2 uv[4] = {{0, 0}, {0, -tall}, {wide, -tall}, {wide, 0}};
+        for (int k : {0, 1, 2, 0, 2, 3}) add(coats[0], p[k], normal, right, {uv[k].x + i, uv[k].y});
+    }
+    for (size_t i = 1; i + 1 < outline.size(); i++)
+        for (size_t k : {size_t(0), i + 1, i}) add(coats[1], {outline[k].x, tall, outline[k].y}, {0, 1, 0}, {1, 0, 0}, outline[k]);
+    return coats;
+}
+
+double area_of(const MeshPart &m) {
+    double sum = 0;
+    for (size_t i = 0; i < m.index.size(); i += 3) {
+        const Vec3 a = m.pos[m.index[i]], u = m.pos[m.index[i + 1]] - a, v = m.pos[m.index[i + 2]] - a;
+        sum += Vec3{u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x}.length() / 2;
+    }
+    return sum;
+}
+
+} // namespace
+
+TEST_CASE("a corner post keeps its outline and its coats around a hole") {
+    const std::vector<std::vector<Vec2>> outlines = {
+            {{0.05f, 0}, {0.05f, -0.25f}, {0.45f, -0.25f}, {0.45f, 0}},                    // a box
+            {{0.05f, 0}, {0.25f, -0.25f}, {0.45f, 0}},                                     // a wedge
+            {{0.05f, -0.1f}, {0.2f, -0.25f}, {0.4f, -0.2f}, {0.45f, -0.05f}, {0.1f, 0}}}; // and what sharp corners leave
+    for (std::vector<Vec2> outline : outlines) {
+        const std::vector<MeshPart> whole = coats_around({outline.rbegin(), outline.rend()}, 3);
+        PanelGrid g(Material::Brick, 4, 24, 0.25f);
+        CHECK(!is_damaged(g));
+        std::vector<MeshPart> coats = whole;
+        for (MeshPart &m : coats)
+            if (!faces_its_normal(m))
+                for (Vec3 &n : m.normal) n = n * -1;
+        REQUIRE(faces_its_normal(coats[0]));
+        // all of it is there as long as there are only holes elsewhere
+        g.remove(1, 2);
+        const PostMesh one = build_post(g, coats);
+        CHECK(is_damaged(g));
+        REQUIRE(one.coats.size() == 2);
+        CHECK(area_of(one.coats[0]) < area_of(coats[0]) - 0.002);
+        CHECK(area_of(one.coats[0]) > area_of(coats[0]) - 0.1);
+        CHECK(area_of(one.coats[1]) == doctest::Approx(area_of(coats[1])).epsilon(0.001));
+        for (const MeshPart *m : {&one.coats[0], &one.coats[1], &one.edge}) CHECK(faces_its_normal(*m));
+        // texture and light stay where they were
+        bool held = true;
+        for (size_t i = 0; i < one.coats[0].pos.size(); i++) {
+            const Vec3 p = one.coats[0].pos[i];
+            const Vec2 uv = one.coats[0].uv[i], uv2 = one.coats[0].uv2[i];
+            held = held && std::abs(uv.y + p.y) < 0.001f && std::abs(uv2.x - uv.x * 0.1f) < 0.001f && std::abs(uv2.y - uv.y * 0.1f) < 0.001f;
+        }
+        CHECK(held);
+        // a row gone right through leaves the rest of every side
+        for (int c = 0; c < 4; c++) g.remove(c, 12);
+        const PostMesh cut = build_post(g, coats);
+        CHECK(area_of(cut.coats[0]) < area_of(one.coats[0]) - 0.1);
+        CHECK(area_of(cut.coats[0]) > area_of(one.coats[0]) * 0.9);
+        g.remove_all();
+        const PostMesh none = build_post(g, coats);
+        CHECK(none.coats[0].pos.empty());
+        CHECK(none.coats[1].pos.empty());
+        CHECK(none.edge.pos.empty());
+    }
+}

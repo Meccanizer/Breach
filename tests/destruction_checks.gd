@@ -23,6 +23,8 @@ func run() -> void:
 	await coverings()
 	await furniture()
 	await edge_lighting()
+	for map: String in ["break_in", "break_in_sun"]:
+		await corner_posts(map)
 	await hallway_decoration()
 	await doors()
 	for map: String in ["hallway", "hallway_sun", "break_in", "break_in_sun", "apartments", "apartments_sun"]:
@@ -86,6 +88,11 @@ func coverings() -> void:
 		world.wreck(panel)
 		await frames(3)
 		check(not cover.visible, "Covering disappears after losing its last support")
+		world.repair(panel)
+		check(cover.visible and mask.get_pixelv(pixel).r > 0.9, "Covering comes back with a repaired panel")
+		world.blast(panel, at, true)
+		await frames(3)
+		check(mask.get_pixelv(pixel).r < 0.1, "A covering that came back can be clipped again")
 	manager.queue_free()
 	world.queue_free()
 	await frames(2)
@@ -124,6 +131,8 @@ func edge_lighting() -> void:
 	var hint := mesh.lightmap_size_hint
 	world.blast(panel, panel.to_global(Vector3(0.25, 1.2, 0)), false)
 	await frames(3)
+	for i in 10: # the mesh follows on a later frame
+		await process_frame
 	check(panel.hole_area() > 0 and panel.mesh == mesh, "Breach updates the baked mesh in place")
 	check(mesh.lightmap_size_hint == hint and mesh.get_surface_count() == 2, "Breach keeps the original face charts")
 	var skin := mesh.surface_get_arrays(0)
@@ -140,6 +149,106 @@ func edge_lighting() -> void:
 			break
 	world.queue_free()
 	await frames(2)
+
+
+func corner_posts(map: String) -> void:
+	var world: GameWorld = load("res://scenes/" + map + ".tscn").instantiate()
+	world.dice = 5
+	var guest: GameWorld = load("res://scenes/" + map + ".tscn").instantiate()
+	guest.dice = 5
+	guest.position.x = 500
+	root.add_child(world)
+	root.add_child(guest)
+	world.lead()
+	guest.follow()
+	await frames(3)
+	var tried := 0
+	for post: BreakablePanel in world.get_node("Posts").get_children():
+		if post.thickness < 0.1 or post.columns < 3 or tried == 8:
+			continue
+		tried += 1
+		var twin: BreakablePanel = guest.get_node("Posts/" + String(post.name))
+		var label := map + " " + post.name
+		var skins := post.get_children().filter(func(child: Node) -> bool: return child is MeshInstance3D)
+		var whole := skins.map(func(skin: MeshInstance3D) -> Mesh: return skin.mesh)
+		var looks := skins.map(func(skin: MeshInstance3D) -> Array: return [skin.material_override, skin.get_instance_shader_parameter("baked_rect"), skin.get_instance_shader_parameter("baked_slice")])
+		world.blast(post, post.to_global(Vector3(post.columns * 0.0625, 1.5, 0)), false)
+		await frames(2)
+		guest.apply_changes(world.take_changes())
+		await frames(2)
+		for i in 10:
+			await process_frame
+		check(post.hole_area() > 0 and post.mesh.get_surface_count() == 1, label + " shows its broken edges")
+		for i in skins.size():
+			var skin: MeshInstance3D = skins[i]
+			check(skin.is_visible_in_tree() and skin.mesh != whole[i], label + " keeps what is left of " + skin.name)
+			if skin.mesh.get_surface_count() != 1:
+				check(false, label + " lost all of " + skin.name)
+				continue
+			if skin.name != "Lid":
+				check(_area(skin.mesh) < _area(whole[i]) - 0.01, label + " has a hole in " + skin.name)
+				check(_same_picture(skin.mesh, whole[i]), label + " moved the texture or the light of " + skin.name)
+			var other: MeshInstance3D = twin.get_node(NodePath(skin.name))
+			check(other.mesh.get_surface_count() == 1 and is_equal_approx(_area(other.mesh), _area(skin.mesh)), label + " looks the same for guests")
+		world.wreck(post)
+		await frames(2)
+		for i in 10:
+			await process_frame
+		check(skins.all(func(skin: MeshInstance3D) -> bool: return not skin.is_visible_in_tree() or skin.mesh.get_surface_count() == 0), label + " is gone")
+		guest.apply_changes(world.take_changes())
+		await frames(2)
+		for place: GameWorld in [world, guest]: # the blast reached its neighbors too
+			for other: BreakablePanel in place.get_node("Posts").get_children():
+				if other.hole_area() > 0:
+					place.repair(other)
+		check(post.mesh.get_surface_count() == 0, label + " has no broken edges after its repair")
+		for i in skins.size():
+			var skin: MeshInstance3D = skins[i]
+			check(skin.is_visible_in_tree() and skin.mesh == whole[i], label + " gets back " + skin.name)
+			check(looks[i] == [skin.material_override, skin.get_instance_shader_parameter("baked_rect"), skin.get_instance_shader_parameter("baked_slice")], label + " keeps the light of " + skin.name)
+	check(tried == 8, map + " has corner posts")
+	world.queue_free()
+	guest.queue_free()
+	await frames(2)
+
+
+func _area(mesh: Mesh) -> float:
+	var faces := mesh.get_faces()
+	var sum := 0.0
+	for i in range(0, faces.size(), 3):
+		sum += (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length() / 2
+	return sum
+
+
+## Whether every spot of a worn skin has the place in the picture and in the baked light that it had on the whole one.
+func _same_picture(worn: Mesh, whole: Mesh) -> bool:
+	var now := worn.surface_get_arrays(0)
+	var then := whole.surface_get_arrays(0)
+	var index: PackedInt32Array = then[Mesh.ARRAY_INDEX]
+	for i in now[Mesh.ARRAY_VERTEX].size():
+		var at: Vector3 = now[Mesh.ARRAY_VERTEX][i]
+		var found := false
+		for k in range(0, index.size(), 3):
+			var a: Vector3 = then[Mesh.ARRAY_VERTEX][index[k]]
+			var u: Vector3 = then[Mesh.ARRAY_VERTEX][index[k + 1]] - a
+			var v: Vector3 = then[Mesh.ARRAY_VERTEX][index[k + 2]] - a
+			var normal := u.cross(v).normalized()
+			if absf(normal.dot(at - a)) > 0.12: # dents lie behind it
+				continue
+			var s := (at - a).cross(v).dot(normal) / u.cross(v).dot(normal)
+			var t := u.cross(at - a).dot(normal) / u.cross(v).dot(normal)
+			var same := true
+			for part: Array in [[Mesh.ARRAY_TEX_UV, 0.01], [Mesh.ARRAY_TEX_UV2, 0.01]]:
+				var p: Vector2 = then[part[0]][index[k]]
+				var q: Vector2 = then[part[0]][index[k + 1]] - p
+				var r: Vector2 = then[part[0]][index[k + 2]] - p
+				same = same and (p + q * s + r * t).distance_to(now[part[0]][i]) < part[1]
+			if same:
+				found = true
+				break
+		if not found:
+			return false
+	return true
 
 
 func hallway_decoration() -> void:

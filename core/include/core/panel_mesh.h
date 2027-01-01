@@ -40,4 +40,15 @@ struct PanelMesh {
 // with their outline smoothed and roughened so that no square blocks show.
 PanelMesh build_mesh(const PanelGrid &g, Vec2 texture_offset = {});
 
+// Whether anything has happened to it: pieces gone, dents or soot.
+bool is_damaged(const PanelGrid &g);
+
+// A corner post: an upright block with any convex outline, of which the grid is only the box around it. Its coats are what
+// covers it, one for each look, with flat sides that stand upright or lie on top.
+struct PostMesh {
+    std::vector<MeshPart> coats; // what is left of each, where and with the texture and light it had
+    MeshPart edge;               // broken edges
+};
+PostMesh build_post(const PanelGrid &g, const std::vector<MeshPart> &coats);
+
 } // namespace core

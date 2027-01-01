@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace core {
 namespace {
@@ -96,18 +97,34 @@ public:
     }
 
     PanelMesh build() {
-        damaged = g.solid_count() < cols * rows || !g.dents().empty() || !g.scorches().empty();
-        if (damaged) {
-            find_outline();
-            press_dents();
-            blacken();
-            reserve(out.skin, 9000);
-            reserve(out.edge, 9000);
-        }
+        look_at_damage();
         for (int side = 0; side < 2; side++) add_face(side);
         if (damaged) add_broken_edges();
         add_outer_sides();
         return std::move(out);
+    }
+
+    // The same box taken apart, for a post.
+    struct Box {
+        MeshPart face[2], end[2], top, edge;
+    };
+
+    Box build_box() {
+        look_at_damage();
+        Box box;
+        for (int side = 0; side < 2; side++) {
+            add_face(side);
+            box.face[side] = std::exchange(out.skin, {});
+        }
+        add_broken_edges();
+        box.edge = std::exchange(out.edge, {});
+        for (int far = 0; far < 2; far++) {
+            add_border(far ? w - 1 : 0, 0, 0, 1, {far ? 1.0f : -1.0f, 0, 0});
+            box.end[far] = std::exchange(out.edge, {});
+        }
+        add_border(0, h - 1, 1, 0, {0, 1, 0});
+        box.top = std::exchange(out.edge, {});
+        return box;
     }
 
 private:
@@ -134,6 +151,16 @@ private:
     std::vector<float> dent[2], bare[2];
     std::vector<int> made[2]; // the vertex already there, or -1
     std::vector<uint8_t> detail[2]; // for every piece
+
+    void look_at_damage() {
+        damaged = is_damaged(g);
+        if (!damaged) return;
+        find_outline();
+        press_dents();
+        blacken();
+        reserve(out.skin, 9000);
+        reserve(out.edge, 9000);
+    }
 
     size_t corner(int c, int r) const { return size_t(r) * (cols + 1) + c; }
     size_t spot(int i, int j) const { return size_t(j) * w + i; }
@@ -460,6 +487,22 @@ private:
         }
     }
 
+    // One outer side of a post in fine steps. It follows the lip of the holes that reach it.
+    void add_border(int i, int j, int di, int dj, Vec3 facing) {
+        auto at = [&](int x, int y) {
+            Rim r = rim(x, y, facing);
+            if (r.wear.bare > 0) r.wear.bare = 0.8f;
+            if (damaged) r.wear.bare = std::max({r.wear.bare, bare[0][spot(x, y)], bare[1][spot(x, y)]});
+            return r;
+        };
+        for (; i + di < w && j + dj < h; i += di, j += dj) {
+            if (!g.solid(std::min(i / n, cols - 1), std::min(j / n, rows - 1))) continue;
+            const Rim a = at(i, j), b = at(i + di, j + dj);
+            add_strip(a.front, b.front, b.lip, a.lip, facing, a.light, b.light, a.wear, b.wear);
+            add_strip(a.lip, b.lip, b.back, a.back, facing, a.light, b.light, a.wear, b.wear);
+        }
+    }
+
     // The four sides of the whole panel, usually hidden by its neighbors.
     void add_outer_sides() {
         const float in = 0.5f / LIGHT_TEXELS_PER_M;
@@ -491,7 +534,224 @@ private:
     }
 };
 
+// Gives the parts of a box the shape and the coats of the post inside it.
+class Tailor {
+public:
+    Tailor(const PanelGrid &grid, const std::vector<MeshPart> &coats) : g(grid) {
+        std::vector<Vec3> all;
+        for (const MeshPart &coat : coats) all.insert(all.end(), coat.pos.begin(), coat.pos.end());
+        if (all.empty()) return;
+        std::sort(all.begin(), all.end(), [](Vec3 a, Vec3 b) { return a.x < b.x; });
+        low = high = all[0].y;
+        std::vector<Vec2> nearest, farthest; // along x, the post's reach to the front and to the back
+        for (const Vec3 &v : all) {
+            low = std::min(low, v.y);
+            high = std::max(high, v.y);
+            if (nearest.empty() || v.x - nearest.back().x > SAME) {
+                nearest.push_back({v.x, v.z});
+                farthest.push_back({v.x, v.z});
+            }
+            nearest.back().y = std::max(nearest.back().y, v.z);
+            farthest.back().y = std::min(farthest.back().y, v.z);
+        }
+        front = chain(nearest, 1);
+        back = chain(farthest, -1);
+        for (const Vec2 &v : nearest) bends.push_back(v.x);
+    }
+
+    PostMesh fit(const Builder::Box &box, const std::vector<MeshPart> &coats) const {
+        PostMesh post;
+        post.coats.resize(coats.size());
+        if (bends.empty()) return post;
+        reserve(post.edge, box.edge.pos.size() * 2);
+        for (size_t i = 0; i < coats.size(); i++) {
+            reserve(post.coats[i], box.face[0].pos.size() * 2);
+            for (const Side &side : sides_of(coats[i])) cut_side(box, side, post.coats[i]);
+        }
+        for (size_t i = 0; i + 1 < bends.size(); i++) cut(box.edge, bends[i], bends[i + 1], nullptr, post.edge);
+        if (bends.size() == 1) cut(box.edge, bends[0], bends[0], nullptr, post.edge);
+        return post;
+    }
+
+private:
+    static constexpr float SAME = 0.001f; // meters: closer than this is the same place
+
+    struct Side {
+        Vec3 normal, tangent;
+        Vec3 pos[3]; // a triangle of it, from which texture and light go on over the whole side
+        Vec2 uv[3], uv2[3];
+        float from, to; // along x
+    };
+
+    struct Spot {
+        Vec3 pos, normal, tangent;
+        Vec2 uv, uv2;
+        Wear wear;
+    };
+
+    const PanelGrid &g;
+    float low = 0, high = 0;
+    std::vector<Vec2> front, back; // the outline, as x and z
+    std::vector<float> bends;      // the x of all its corners
+
+    static std::vector<Vec2> chain(const std::vector<Vec2> &points, float sign) {
+        std::vector<Vec2> out;
+        for (const Vec2 &p : points) {
+            while (out.size() > 1) {
+                const Vec2 a = out[out.size() - 2], b = out.back();
+                if (sign * ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) < 0) break;
+                out.pop_back();
+            }
+            out.push_back(p);
+        }
+        return out;
+    }
+
+    static float along(const std::vector<Vec2> &line, float x) {
+        size_t i = 1;
+        while (i + 1 < line.size() && line[i].x < x) i++;
+        if (line.size() < 2) return line[0].y;
+        const float t = std::clamp((x - line[i - 1].x) / (line[i].x - line[i - 1].x), 0.0f, 1.0f);
+        return line[i - 1].y + (line[i].y - line[i - 1].y) * t;
+    }
+
+    static std::vector<Side> sides_of(const MeshPart &coat) {
+        std::vector<Side> sides;
+        for (size_t i = 0; i + 2 < coat.index.size(); i += 3) {
+            Side s;
+            for (int k = 0; k < 3; k++) {
+                const int v = coat.index[i + k];
+                s.pos[k] = coat.pos[v];
+                s.uv[k] = coat.uv[v];
+                s.uv2[k] = coat.uv2[v];
+            }
+            s.normal = coat.normal[coat.index[i]];
+            s.tangent = coat.tangent[coat.index[i]];
+            s.from = std::min({s.pos[0].x, s.pos[1].x, s.pos[2].x});
+            s.to = std::max({s.pos[0].x, s.pos[1].x, s.pos[2].x});
+            bool known = false;
+            for (Side &other : sides) {
+                if (other.normal.dot(s.normal) < 0.9999f || std::abs((s.pos[0] - other.pos[0]).dot(other.normal)) > SAME) continue;
+                other.from = std::min(other.from, s.from);
+                other.to = std::max(other.to, s.to);
+                known = true;
+            }
+            if (!known) sides.push_back(s);
+        }
+        return sides;
+    }
+
+    void cut_side(const Builder::Box &box, const Side &side, MeshPart &to) const {
+        if (std::abs(side.normal.y) > 0.7f) {
+            for (size_t i = 0; i + 1 < bends.size(); i++) cut(box.top, bends[i], bends[i + 1], &side, to);
+        } else if (side.to - side.from <= SAME) {
+            cut(box.end[side.normal.x > 0], side.from, side.to, &side, to);
+        } else {
+            cut(box.face[side.normal.z < 0], side.from, side.to, &side, to);
+        }
+    }
+
+    // Takes what lies between two places along x, brings it from the box onto the post and adds it.
+    void cut(const MeshPart &from, float x0, float x1, const Side *side, MeshPart &to) const {
+        const float wide = (bends.back() - bends.front()) / (g.cols() * g.piece()), tall = (high - low) / (g.rows() * g.piece());
+        const bool end = x1 - x0 <= SAME;
+        auto take = [&](int v) {
+            Spot s{from.pos[v], from.normal[v], from.tangent[v], from.uv[v], from.uv2[v], from.wear[v]};
+            s.pos.x = bends.front() + s.pos.x * wide;
+            s.pos.y = low + s.pos.y * tall;
+            return s;
+        };
+        std::vector<Spot> spots, kept;
+        std::vector<int> made(side ? from.pos.size() : 0, -1); // the vertex already there, or -1
+        for (size_t i = 0; i < from.index.size(); i += 3) {
+            const int *corners = &from.index[i];
+            const float x[3] = {bends.front() + from.pos[corners[0]].x * wide, bends.front() + from.pos[corners[1]].x * wide, bends.front() + from.pos[corners[2]].x * wide};
+            const float left = std::min({x[0], x[1], x[2]}), right = std::max({x[0], x[1], x[2]});
+            if (!end && (right <= x0 || left >= x1) && right > left) continue;
+            if (side && (end || (left >= x0 && right <= x1))) { // all of it: its neighbors share its corners
+                int v[3];
+                for (int k = 0; k < 3; k++) {
+                    int &known = made[corners[k]];
+                    if (known < 0) {
+                        Spot s = take(corners[k]);
+                        fit(s, side);
+                        known = int(to.pos.size());
+                        add_vertex(to, s.pos, s.normal, s.tangent, s.uv, s.uv2, s.wear);
+                    }
+                    v[k] = known;
+                }
+                const Vec3 half = cross(to.pos[v[1]] - to.pos[v[0]], to.pos[v[2]] - to.pos[v[0]]);
+                if (half.dot(half) < 1e-16f) continue; // too thin to see
+                to.index.insert(to.index.end(), v, v + 3);
+                continue;
+            }
+            spots.clear();
+            for (int k = 0; k < 3; k++) spots.push_back(take(corners[k]));
+            if (!end) {
+                clip(spots, x0, 1, kept);
+                clip(kept, x1, -1, spots);
+            }
+            if (spots.size() < 3) continue;
+            for (Spot &s : spots) fit(s, side);
+            Vec3 area;
+            for (size_t k = 2; k < spots.size(); k++) area = area + cross(spots[k - 1].pos - spots[0].pos, spots[k].pos - spots[0].pos);
+            if (area.dot(area) < 1e-16f) continue; // too thin to see
+            if (!side) // a broken edge, which has a direction of its own on the post
+                for (Spot &s : spots) s.normal = area.normalized() * -1;
+            const int first = int(to.pos.size());
+            for (const Spot &s : spots) add_vertex(to, s.pos, s.normal, s.tangent, s.uv, s.uv2, s.wear);
+            for (int k = 2; k < int(spots.size()); k++) {
+                const Vec3 half = cross(spots[k - 1].pos - spots[0].pos, spots[k].pos - spots[0].pos);
+                if (half.dot(half) < 1e-16f) continue;
+                for (int v : {0, k - 1, k}) to.index.push_back(first + v);
+            }
+        }
+    }
+
+    static void clip(const std::vector<Spot> &from, float x, float sign, std::vector<Spot> &to) {
+        to.clear();
+        for (size_t i = 0; i < from.size(); i++) {
+            const Spot &a = from[i], &b = from[(i + 1) % from.size()];
+            const float in = sign * (a.pos.x - x), next = sign * (b.pos.x - x);
+            if (in >= 0) to.push_back(a);
+            if ((in > 0 && next < 0) || (in < 0 && next > 0)) {
+                const float t = in / (in - next);
+                Spot s = a;
+                s.pos = a.pos + (b.pos - a.pos) * t;
+                s.pos.x = x;
+                s.normal = (a.normal + (b.normal - a.normal) * t).normalized();
+                s.uv = {a.uv.x + (b.uv.x - a.uv.x) * t, a.uv.y + (b.uv.y - a.uv.y) * t};
+                s.uv2 = {a.uv2.x + (b.uv2.x - a.uv2.x) * t, a.uv2.y + (b.uv2.y - a.uv2.y) * t};
+                s.wear = {a.wear.clean + (b.wear.clean - a.wear.clean) * t, a.wear.bare + (b.wear.bare - a.wear.bare) * t};
+                to.push_back(s);
+            }
+        }
+    }
+
+    void fit(Spot &s, const Side *side) const {
+        const float near = along(front, s.pos.x), far = along(back, s.pos.x);
+        s.pos.z = near + (far - near) * std::clamp(-s.pos.z / g.thickness(), 0.0f, 1.0f);
+        if (!side) return;
+        // dents tilt the side they are in
+        const bool faces = std::abs(side->normal.y) <= 0.7f && side->to - side->from > SAME && std::abs(s.normal.z) > 0.01f;
+        s.normal = faces ? (side->normal + Vec3{s.normal.x, s.normal.y, 0} * (1 / std::abs(s.normal.z))).normalized() : side->normal;
+        s.tangent = side->tangent;
+        const Vec3 a = side->pos[1] - side->pos[0], b = side->pos[2] - side->pos[0], d = s.pos - side->pos[0];
+        // a side can be millimeters wide and meters high, which is too much for floats
+        auto dot = [](Vec3 p, Vec3 q) { return double(p.x) * q.x + double(p.y) * q.y + double(p.z) * q.z; };
+        const double aa = dot(a, a), ab = dot(a, b), bb = dot(b, b), da = dot(d, a), db = dot(d, b), det = aa * bb - ab * ab;
+        const float u = det > 0 ? float((da * bb - db * ab) / det) : 0, v = det > 0 ? float((db * aa - da * ab) / det) : 0;
+        auto at = [&](const Vec2 (&p)[3]) { return Vec2{p[0].x + (p[1].x - p[0].x) * u + (p[2].x - p[0].x) * v, p[0].y + (p[1].y - p[0].y) * u + (p[2].y - p[0].y) * v}; };
+        s.uv = at(side->uv);
+        s.uv2 = at(side->uv2);
+    }
+};
+
 } // namespace
+
+bool is_damaged(const PanelGrid &g) {
+    return g.solid_count() < g.cols() * g.rows() || !g.dents().empty() || !g.scorches().empty();
+}
 
 std::vector<Rect> solid_rects(const PanelGrid &g) {
     std::vector<uint8_t> solid(size_t(g.cols()) * g.rows());
@@ -539,6 +799,10 @@ Cell lightmap_size(const PanelGrid &g) {
 
 PanelMesh build_mesh(const PanelGrid &g, Vec2 texture_offset) {
     return Builder(g, texture_offset).build();
+}
+
+PostMesh build_post(const PanelGrid &g, const std::vector<MeshPart> &coats) {
+    return Tailor(g, coats).fit(Builder(g, {}).build_box(), coats);
 }
 
 } // namespace core
