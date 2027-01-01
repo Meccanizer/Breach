@@ -7,20 +7,39 @@ const MOST_KINDS := 2 ## of items, any number of each
 
 const HANDS := ["", "strip", "charge", "detonator", "smoke"]
 const HANDS_BITS := 7 << 4 ## where that stands in the flags of a player's state
-const GUNS: Array[String] = ["pistol", "smg", "rifle", "sniper", "shotgun", "carbine"]
+const GUNS: Array[String] = ["pistol", "smg", "rifle", "sniper", "shotgun", "carbine", "glock", "deagle", "mp5", "dmr", "lmg", "launcher", "rpk", "bizon", "g36c"]
+const SIDEARMS: Array[String] = ["pistol", "glock", "deagle"]
 const ITEMS := {
-	"pistol": {"title": "Pistol", "stats": "res://data/pistol.tres", "magazine": 15},
-	"smg": {"title": "SMG", "stats": "res://data/smg.tres", "magazine": 25},
+	"pistol": {"title": "M1911", "stats": "res://data/pistol.tres", "magazine": 8},
+	"smg": {"title": "UZI", "stats": "res://data/smg.tres", "magazine": 32},
 	"rifle": {"title": "AKM", "stats": "res://data/rifle.tres", "magazine": 30},
-	"sniper": {"title": "Sniper rifle", "stats": "res://data/sniper.tres", "magazine": 5},
-	"shotgun": {"title": "Shotgun", "stats": "res://data/shotgun.tres", "magazine": 6},
+	"sniper": {"title": "M24", "stats": "res://data/sniper.tres", "magazine": 5},
+	"shotgun": {"title": "Remington 870", "stats": "res://data/shotgun.tres", "magazine": 6},
 	"carbine": {"title": "M4A1", "stats": "res://data/m4a1.tres", "magazine": 30},
-	"ammo_pistol": {"title": "Magazine, pistol", "gun": "pistol"},
-	"ammo_smg": {"title": "Magazine, SMG", "gun": "smg"},
+	"glock": {"title": "Glock 20", "stats": "res://data/glock.tres", "magazine": 15},
+	"deagle": {"title": "Desert Eagle", "stats": "res://data/deagle.tres", "magazine": 7},
+	"mp5": {"title": "MP5", "stats": "res://data/mp5.tres", "magazine": 30},
+	"dmr": {"title": "SVD", "stats": "res://data/dmr.tres", "magazine": 10},
+	"lmg": {"title": "M249", "stats": "res://data/lmg.tres", "magazine": 100},
+	"launcher": {"title": "M79", "stats": "res://data/launcher.tres", "magazine": 1},
+	"rpk": {"title": "RPK", "stats": "res://data/rpk.tres", "magazine": 40},
+	"bizon": {"title": "PP-19 Bizon", "stats": "res://data/bizon.tres", "magazine": 64},
+	"g36c": {"title": "G36C", "stats": "res://data/g36c.tres", "magazine": 30},
+	"ammo_pistol": {"title": "Magazine, M1911", "gun": "pistol"},
+	"ammo_smg": {"title": "Magazine, UZI", "gun": "smg"},
 	"ammo_rifle": {"title": "Magazine, AKM", "gun": "rifle"},
-	"ammo_sniper": {"title": "Magazine, sniper rifle", "gun": "sniper"},
+	"ammo_sniper": {"title": "Rounds, M24", "gun": "sniper"},
 	"ammo_shotgun": {"title": "Shells", "gun": "shotgun"}, # a carton takes the room of a magazine
 	"ammo_carbine": {"title": "Magazine, M4A1", "gun": "carbine"},
+	"ammo_glock": {"title": "Magazine, Glock", "gun": "glock"},
+	"ammo_deagle": {"title": "Magazine, Desert Eagle", "gun": "deagle"},
+	"ammo_mp5": {"title": "Magazine, MP5", "gun": "mp5"},
+	"ammo_dmr": {"title": "Magazine, SVD", "gun": "dmr"},
+	"ammo_lmg": {"title": "Belt box, M249", "gun": "lmg"},
+	"ammo_launcher": {"title": "40 mm grenade", "gun": "launcher"},
+	"ammo_rpk": {"title": "Magazine, RPK", "gun": "rpk"},
+	"ammo_bizon": {"title": "Magazine, Bizon", "gun": "bizon"},
+	"ammo_g36c": {"title": "Magazine, G36C", "gun": "g36c"},
 	"helmet": {"title": "Helmet"},
 	"vest_light": {"title": "Light vest", "vest": 1}, # as Vitals.vest_kind counts
 	"vest_heavy": {"title": "Heavy vest", "vest": 2},
@@ -32,17 +51,33 @@ const ITEMS := {
 }
 
 ## How many spare magazines fit: into the pockets, a light vest, a heavy one.
-const POUCHES: Array[int] = [2, 4, 6]
-## magazines counts the one in the gun too.
+const POUCHES: Array[int] = [2, 4, 6, 12] ## by the vest; the last is the rig attackers come with
+## magazines counts the one in the gun too. Every attacker brings a primary, a sidearm, utilities and armor.
 const ROLES := {
-	"leader": {"title": "Leader", "gun": "carbine", "magazines": 6, "helmet": true, "vest": 2, "items": {"smoke": 2, "strip": 1}},
-	"breacher": {"title": "Breacher", "gun": "shotgun", "magazines": 6, "helmet": true, "vest": 1, "items": {"strip": 5, "charge": 2}},
-	"marksman": {"title": "Marksman", "gun": "sniper", "magazines": 6, "helmet": false, "vest": 1, "items": {"smoke": 1}},
-	"rifleman": {"title": "Rifleman", "gun": "carbine", "magazines": 6, "helmet": true, "vest": 1, "items": {}},
-	"point": {"title": "Point trooper", "gun": "smg", "magazines": 6, "helmet": false, "vest": 1, "items": {}},
+	"leader": {"title": "Leader", "gun": "carbine", "magazines": 7, "sidearm": "glock", "sidearm_magazines": 3, "helmet": true, "vest": 2, "items": {"smoke": 2, "strip": 1}},
+	"breacher": {"title": "Breacher", "gun": "shotgun", "magazines": 7, "sidearm": "glock", "sidearm_magazines": 3, "helmet": true, "vest": 2, "items": {"strip": 5, "charge": 2}},
+	"marksman": {"title": "Marksman", "gun": "dmr", "magazines": 7, "sidearm": "glock", "sidearm_magazines": 3, "helmet": false, "vest": 1, "items": {"smoke": 1}},
+	"rifleman": {"title": "Rifleman", "gun": "g36c", "magazines": 7, "sidearm": "glock", "sidearm_magazines": 3, "helmet": true, "vest": 1, "items": {"smoke": 1}},
+	"point": {"title": "Point trooper", "gun": "mp5", "magazines": 7, "sidearm": "glock", "sidearm_magazines": 3, "helmet": false, "vest": 1, "items": {"strip": 2, "smoke": 1}},
 }
+## Rare: a round has at most one of these, and most have none.
+const SPECIALS := {
+	"gunner": {"title": "Machine gunner", "gun": "lmg", "magazines": 3, "sidearm": "deagle", "sidearm_magazines": 4, "helmet": true, "vest": 2, "items": {}},
+	"automatic": {"title": "Automatic rifleman", "gun": "rpk", "magazines": 6, "sidearm": "glock", "sidearm_magazines": 3, "helmet": true, "vest": 2, "items": {"smoke": 1}},
+	"sharpshooter": {"title": "Sharpshooter", "gun": "sniper", "magazines": 8, "sidearm": "deagle", "sidearm_magazines": 4, "helmet": false, "vest": 1, "items": {"smoke": 1}},
+	"grenadier": {"title": "Grenadier", "gun": "launcher", "magazines": 8, "sidearm": "glock", "sidearm_magazines": 4, "helmet": true, "vest": 2, "items": {}},
+}
+const SPECIAL_CHANCE := 0.3 ## that the attackers have a special, per round
 const FILL_UP: Array[String] = ["leader", "point", "breacher", "rifleman", "marksman"]
 const THEN: Array[String] = ["rifleman", "point"] ## over and over
+
+
+## What a role brings, {} for none. Only attackers have roles for now.
+static func role_of(role: String) -> Dictionary:
+	for roles: Dictionary in [ROLES, SPECIALS]:
+		if roles.has(role):
+			return roles[role]
+	return {}
 
 
 static func in_hand(flags: int) -> String:
@@ -110,11 +145,16 @@ static func roles_for(count: int, dice_seed: int) -> Array[String]:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = dice_seed
 	var roles: Array[String] = []
+	var regular: Array = ROLES.keys()
+	var special: Array = SPECIALS.keys()
 	if count == 1:
-		roles.append(ROLES.keys()[dice.randi_range(0, ROLES.size() - 1)])
+		var from := special if dice.randf() < SPECIAL_CHANCE else regular
+		roles.append(from[dice.randi_range(0, from.size() - 1)])
 		return roles
 	for i in count:
 		roles.append(FILL_UP[i] if i < FILL_UP.size() else THEN[(i - FILL_UP.size()) % THEN.size()])
+	if count > 2 and dice.randf() < SPECIAL_CHANCE: # never the leader's place
+		roles[dice.randi_range(1, count - 1)] = special[dice.randi_range(0, special.size() - 1)]
 	for i in range(count - 1, 0, -1): # Array.shuffle would use everybody's own dice
 		var other := dice.randi_range(0, i)
 		var one := roles[i]
@@ -137,21 +177,27 @@ class Pack:
 
 	static func of_role(role: String) -> Pack:
 		var pack := Pack.new()
-		var about: Dictionary = ROLES[role]
-		pack.take(about.gun)
+		var about := Gear.role_of(role)
 		pack.helmet = about.helmet
 		pack.vest = about.vest
 		pack.has_medkit_slot = true
-		pack.pouches = POUCHES.size() - 1 # Attackers bring a six-mag rig.
-		for i in about.magazines - 1:
-			pack.take("ammo_" + about.gun)
+		pack.pouches = POUCHES.size() - 1 # Attackers bring a big rig.
+		for slot: Array in [["gun", "magazines"], ["sidearm", "sidearm_magazines"]]:
+			var gun: String = about[slot[0]]
+			pack.take(gun)
+			for i in about[slot[1]] - 1:
+				pack.take("ammo_" + gun)
 		pack.items = about.items.duplicate()
 		pack.items["medkit"] = 1
 		return pack
 
 
 	func speed_multiplier() -> float:
-		var weight := guns.size() * 4 + vest * 3 + count_magazines()
+		if guns.size() > MOST_GUNS: # free play, carrying everything to try it out
+			return 1.0
+		var weight := vest * 3 + mini(count_magazines(), 5) # a deep load of ammunition slows nobody further
+		for gun in guns:
+			weight += 2 if gun in SIDEARMS else 4
 		if helmet:
 			weight += 2
 		for item: String in items:
@@ -300,16 +346,18 @@ class Pack:
 
 	## Visual types only. One bit per item, plus three bits per magazine count.
 	## A change in rounds within a magazine never needs to cross the wire.
-	func appearance() -> int:
+	## Two numbers: which things are worn or carried, and three bits of spare magazines for every gun.
+	func appearance() -> PackedInt64Array:
 		var bits := 0
 		var names := ITEMS.keys()
 		for i in names.size():
 			var item: String = names[i]
 			if item in guns or items.get(item, 0) > 0 or item == "helmet" and helmet or vest and ITEMS[item].get("vest") == vest:
 				bits |= 1 << i
+		var spare := 0
 		for i in GUNS.size():
-			bits |= mini(7, magazines.get(GUNS[i], []).size()) << (ITEMS.size() + i * 3)
-		return bits
+			spare |= mini(7, magazines.get(GUNS[i], []).size()) << (i * 3)
+		return PackedInt64Array([bits, spare])
 
 
 	## Plain values, for sending.
@@ -332,7 +380,7 @@ class Pack:
 			for gun: Variant in spare:
 				if gun is String and Gear.is_gun(gun) and spare[gun] is Array and spare[gun].all(func(left: Variant) -> bool: return left is int and left > 0):
 					pack.magazines[gun] = spare[gun].duplicate()
-		pack.pouches = clampi(data.pouches, 0, 2) if data.get("pouches") is int else 0
+		pack.pouches = clampi(data.pouches, 0, POUCHES.size() - 1) if data.get("pouches") is int else 0
 		pack.has_medkit_slot = data.get("has_medkit_slot", false) == true
 		pack.items = _counts(data.get("items"))
 		pack.helmet = data.get("helmet") is bool and data.helmet

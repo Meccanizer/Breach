@@ -11,7 +11,7 @@ using namespace core;
 namespace {
 
 // Fixed numbers, so tuning the real weapons never breaks these tests.
-constexpr BulletDef ROUND{35, 40, 1.5f, 0.0018f, 20, 45, 80, 0.07f, false};
+constexpr BulletDef ROUND{35, 40, 1.5f, 0.0018f, 20, 45, 80, 0.07f, false, 1, 0, 0, 0}; // and without smoke
 
 const Vec3 START{0.05f, 1.5f, 0};
 const Vec3 FORWARD{0, 0, 1};
@@ -63,8 +63,8 @@ TEST_CASE("air slows a bullet along an exponential curve") {
 
 TEST_CASE("guns are fast up close and fade at their own pace") {
     auto speed_at = [](const BulletDef &gun, float meters) { return gun.speed * std::exp(-gun.drag * meters); };
-    CHECK(speed_at(RIFLE, 5) > 260);
-    CHECK(speed_at(SMG, 5) > 240);
+    CHECK(speed_at(RIFLE, 5) > 500);
+    CHECK(speed_at(SMG, 5) > 220);
     CHECK(speed_at(SMG, 30) / SMG.speed < speed_at(RIFLE, 30) / RIFLE.speed);
     CHECK(speed_at(RIFLE, 30) / RIFLE.speed < speed_at(SNIPER, 30) / SNIPER.speed);
 }
@@ -615,6 +615,65 @@ TEST_CASE("a world that follows gets the same walls from the changes alone") {
     host.wreck(2);
     for (const Change &c : host.take_changes()) guest.apply(c);
     CHECK(guest.panel(2).solid_count() == 0);
+}
+
+TEST_CASE("a grenade explodes where it lands, on every computer") {
+    World host, guest;
+    room(host);
+    room(guest);
+    host.lead();
+    guest.follow();
+    for (World *w : {&host, &guest}) w->fire(LAUNCHER, {1.5f, 1.5f, -1}, FORWARD, 0, 9, 4, 11);
+    run(host, 60);
+    run(guest, 60);
+    CHECK(guest.take_bursts().empty()); // it waits for the host
+    CHECK(guest.bullets().empty());
+    const std::vector<Burst> there = host.take_bursts();
+    REQUIRE(there.size() == 1);
+    CHECK(there[0].owner == 4);
+    CHECK(there[0].panel > 0);
+    CHECK(!there[0].walls.empty());
+    CHECK(host.panel(there[0].panel).missing() > 100); // a way in
+    for (const Change &c : host.take_changes()) guest.apply(c);
+    CHECK(same(host, guest));
+    const std::vector<Burst> here = guest.take_bursts();
+    REQUIRE(here.size() == 1);
+    CHECK((here[0].pos - there[0].pos).length() == 0);
+    CHECK(here[0].walls == there[0].walls);
+}
+
+TEST_CASE("a grenade goes off at people, things and the floor, but not right at the muzzle") {
+    const auto bursts = [](float far, auto &&target) {
+        World w;
+        target(w, far);
+        w.fire(LAUNCHER, {0, 1.2f, 0}, FORWARD, 0, 9, 4, 11);
+        run(w, 120);
+        CHECK(w.bullets().empty());
+        float direct = 0;
+        for (const Event &e : w.take_events())
+            if (e.type == Event::BodyHit) direct += e.damage;
+        return std::pair<size_t, float>{w.take_bursts().size(), direct};
+    };
+    const auto person = [](World &w, float z) { w.set_body(7, {{{0, 1.0f, z}, {0, 1.4f, z}, 0.2f, Zone::Chest}}); };
+    const auto thing = [](World &w, float z) { w.add_solid({{0, 1, z}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {1, 1, 0.1f}, 0.9f); };
+    const auto floor = [](World &w, float) { w.add_box({-50, -1, -50}, {50, 0, 50}); };
+    const auto pane = [](World &w, float z) { w.add_panel({{1, 0, z}, {-1, 0, 0}, {0, 1, 0}, {0, 0, -1}}, PanelGrid(Material::Drywall, 32, 32, 0.1f)); };
+    CHECK(bursts(8, person) == std::pair<size_t, float>{1, LAUNCHER.damage});
+    CHECK(bursts(2, person) == std::pair<size_t, float>{0, LAUNCHER.damage});
+    CHECK(bursts(8, thing).first == 1);
+    CHECK(bursts(2, thing).first == 0);
+    CHECK(bursts(8, pane).first == 1);
+    CHECK(bursts(2, pane).first == 0);
+    CHECK(bursts(0, floor).first == 1);
+}
+
+TEST_CASE("a grenade on furniture breaks the wall right behind it") {
+    World w;
+    const uint32_t wall = w.add_panel({{1, 0, 8.5f}, {-1, 0, 0}, {0, 1, 0}, {0, 0, -1}}, PanelGrid(Material::Drywall, 32, 40, 0.1f));
+    w.add_solid({{0, 1, 8}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {1, 2, 0.1f}, 0);
+    w.fire(LAUNCHER, {0, 1.2f, 0}, FORWARD, 0, 9, 4, 11);
+    run(w, 60);
+    CHECK(w.panel(wall).missing() > 100);
 }
 
 TEST_CASE("changes that make no sense are ignored") {

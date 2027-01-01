@@ -23,7 +23,7 @@ inline constexpr ArmorDef HELMET{0.75f, 60};
 inline constexpr ArmorDef VESTS[] = {{0, 0}, {0.45f, 60}, {0.65f, 140}};
 
 // How well each gun gets through armor, in the order of GUNS. 1 ignores it.
-inline constexpr float PIERCES[] = {0.20f, 0.25f, 0.60f, 0.55f, 0.80f, 0.15f, 0.10f, 0.30f}; // and fist, butt
+inline constexpr float PIERCES[] = {0.20f, 0.25f, 0.60f, 0.55f, 0.80f, 0.15f, 0.30f, 0.55f, 0.25f, 0.70f, 0.55f, 0.50f, 0.62f, 0.20f, 0.52f, 0.10f, 0.30f}; // and fist, butt
 inline constexpr float BLAST_PIERCES = 0.5f;
 
 // What keeps a person alive.

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WeaponStats" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "SVD"
+gun = 9
+rounds_per_minute = 220.0
+magazine = 10
+chamber = 1
+reload_time = 3.33
+empty_reload_time = 5.3
+aim_time = 0.38
+stray = 0.003
+kick = 2.1
+run_speed = 4.0
+catch_up = 0.22
+waver = 0.04
+model = "res://art/svd/svd.glb"
+rear_sight = Vector3(0, 0.0525, -0.195)
+front_sight = Vector3(0, 0.0529, -0.766)
+moments = {"push_door": {"door_pushed": 0.31}, "fire": {"case_out": 0.05}, "reload": {"magazine_dropped": 1.22}, "reload_empty": {"magazine_dropped": 1.22}}
+reload_sounds = {"reload": {"mag_out_dmr": 0.68, "mag_in_dmr": 1.95}, "reload_empty": {"mag_out_empty_dmr": 0.68, "mag_in_dmr": 1.95, "bolt_back_dmr": 3.84, "rack_dmr": 4.1}}

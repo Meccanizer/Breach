@@ -1,4 +1,9 @@
 {
+  "shove": [
+    0,
+    0,
+    0
+  ],
   "source": "ARC9 FA:S 2 AK-47 (weapons/arc9_fas/rifles/ak47), supplied locally",
   "scale": 0.019,
   "move": [
@@ -41,6 +46,7 @@
   },
   "out": "game/art/ak47/ak47",
   "plastic_magazine": false,
+  "easy_wrists": true,
   "maps": {
     "color": "color.png",
     "normal": "normal.png",

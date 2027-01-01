@@ -39,6 +39,13 @@ def bind():
     return out
 
 
+def yawed(frame, degrees):
+    """A bone's place turned about the vertical, for a model whose barrel does not point straight ahead."""
+    t = np.eye(4)
+    t[:3, :3] = euler_matrix(np.radians([0, 0, degrees]))
+    return t @ frame
+
+
 def _value(at, frame, scale):
     m = mdl.m
     while True:

@@ -54,7 +54,7 @@ func run() -> void:
 			check(pose.origin.is_equal_approx(expected), "Slug nose follows the simulated segment")
 			check((-pose.basis.z.normalized()).is_equal_approx(along), "Slug points along its simulated step")
 		var drawn_radius: float = load("res://scripts/retro_view.gd").visual_radius(bullets.RADIUS, camera.global_position.distance_to(expected), camera.fov)
-		check(trail[0].distance_to(trail[1]) <= maxf(bullets.TRAIL, drawn_radius * bullets.LONG) + 0.001, "Wake stays short")
+		check(trail[0].distance_to(trail[1]) <= maxf(maxf(bullets.TRAIL, shot.from.distance_to(shot.to) * bullets.STREAK), drawn_radius * bullets.LONG) + 0.001, "Wake stays short")
 		check(trail[0].distance_to(trail[1]) <= shot.start.distance_to(expected) + 0.001, "Wake does not reach behind the start")
 	var wake: PackedVector3Array = bullets._tails.multimesh.mesh.get_faces()
 	check(wake.size() == 36, "Wake is a six-sided mesh")
@@ -69,7 +69,7 @@ func run() -> void:
 	world.set_physics_process(false)
 	bullets._shots.clear()
 	bullets._clock = 10.0
-	bullets._flown = [[muzzle, muzzle + Vector3.FORWARD, 0.01, bullets._clock]]
+	bullets._flown = [[muzzle, muzzle + Vector3.FORWARD, 0.01, bullets._clock, bullets.COLOR]]
 	bullets._process(0.1)
 	check(bullets.drawn() == 0 and bullets._tails.multimesh.visible_instance_count == 1, "The trail stays when the bullet is gone")
 	bullets._process(bullets.LINGER)

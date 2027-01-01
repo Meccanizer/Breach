@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeaponStats" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "RPK"
+gun = 12
+rounds_per_minute = 600.0
+magazine = 40
+chamber = 1
+reload_time = 3.33
+empty_reload_time = 5.5
+aim_time = 0.42
+stray = 0.012
+kick = 1.2
+run_speed = 3.6
+catch_up = 0.24
+waver = 0.0
+model = "res://art/rpk/rpk.glb"
+rear_sight = Vector3(0, 0.0315, -0.1168)
+front_sight = Vector3(0, 0.0315, -0.645)
+eye_to_rear = 0.36
+moments = {"push_door": {"door_pushed": 0.31}, "fire": {"case_out": 0.05}, "reload": {"magazine_dropped": 1.45}, "reload_empty": {"magazine_dropped": 1.42}}
+reload_sounds = {"reload": [0.74, 2.43], "reload_empty": [0.74, 3.01, 4.45]}

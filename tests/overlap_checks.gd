@@ -77,7 +77,7 @@ func run() -> void:
 
 func steps_back(mesh: MeshInstance3D) -> bool:
 	var look := mesh.material_override as ShaderMaterial
-	return look != null and look.shader.resource_path.get_file() in ["weapon.gdshader", "pixel_lit_covering.gdshader"]
+	return look != null and look.shader.resource_path.get_file() in ["weapon.gdshader", "gun.gdshader", "pixel_lit_covering.gdshader"]
 
 
 ## Props against what they stand on, hang on or stand beside, in one map.

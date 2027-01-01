@@ -3,7 +3,7 @@ extends Resource
 ## Numbers for one weapon that the Godot side needs. How its bullets fly and break walls is in core/include/core/tuning.h.
 
 @export var title := "Rifle"
-@export var gun := 2 ## place in the core's list: 0 pistol, 1 SMG, 2 rifle, 3 machine gun, 4 sniper, 5 shotgun
+@export var gun := 2 ## place in the core's list: 0 pistol, 1 UZI, 2 AKM, 3 M4A1, 4 sniper, 5 shotgun, 6 Glock, 7 Deagle, 8 MP5, 9 DMR, 10 LMG, 11 grenade launcher, 12 RPK, 13 Bizon, 14 G36C
 @export var rounds_per_minute := 600.0
 @export var magazine := 25
 @export var chamber := 1 ## rounds that stay in the chamber when the magazine is changed; 0 for guns that fire from an open bolt
@@ -36,6 +36,7 @@ extends Resource
 ## What happens during a clip: {clip: {signal of GunModel: seconds into the clip}}
 @export var moments := {"fire": {"case_out": 0.026}, "reload": {"magazine_dropped": 0.620}, "reload_empty": {"magazine_dropped": 0.655}, "push_door": {"door_pushed": 0.310}}
 ## When a reload is heard, in seconds at reload_time or empty_reload_time: {clip: [magazine out, magazine in, bolt]}.
+## Or by name, for guns with more to hear than that: {clip: {sound: seconds, or a list of them}}, for any clip with the hands at work.
 ## Without it they come at usual shares of the reload, see play_sounds.gd.
 @export var reload_sounds := {}
 

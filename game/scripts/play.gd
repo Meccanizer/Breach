@@ -397,7 +397,7 @@ func _on_magazine_dropped(at: Transform3D) -> void:
 
 
 func _on_fired(_muzzle: Transform3D) -> void:
-	flash.fire()
+	flash.fire(rifle.stats.gun, rifle.aim)
 
 
 ## Lobs the smoke can in hand.

@@ -185,8 +185,7 @@ func _on_phase(now: int) -> void:
 	match now:
 		MatchRules.WAITING, MatchRules.COUNTDOWN:
 			if attacks:
-				var about: Dictionary = Gear.ROLES[game.role]
-				say(about.title, "You attack. " + _list(game.pack), 9.0)
+				say(Gear.role_of(game.role).title, "You attack. " + _list(game.pack), 9.0)
 			else:
 				say("Defend the house", "You have no weapon yet. Search drawers, wardrobes and boxes.", 9.0)
 		MatchRules.LOOTING:

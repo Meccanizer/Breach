@@ -4,33 +4,22 @@
 
 [resource]
 script = ExtResource("1")
-title = "SMG"
+title = "UZI"
 gun = 1
-rounds_per_minute = 800.0
-magazine = 25
+rounds_per_minute = 620.0
+magazine = 32
 chamber = 0
-reload_time = 1.45
-empty_reload_time = 1.9
+reload_time = 3.83
+empty_reload_time = 4.17
 aim_time = 0.2
-stray = 0.016
-kick = 0.6
-run_speed = 5.0
+stray = 0.022
+kick = 0.7
+run_speed = 4.9
 catch_up = 0.06
 waver = 0.0
-model = "res://art/smg/smg.glb"
-rear_sight = Vector3(0, 0.05, -0.13)
-front_sight = Vector3(0, 0.0482, -0.43)
-moments = {
-"fire": {
-"case_out": 0.026
-},
-"push_door": {
-"door_pushed": 0.31
-},
-"reload": {
-"magazine_dropped": 0.53
-},
-"reload_empty": {
-"magazine_dropped": 0.548
-}
-}
+model = "res://art/uzi/uzi.glb"
+rear_sight = Vector3(-0.0005, 0.0297, 0.1719)
+front_sight = Vector3(-0.0005, 0.023, -0.1387)
+held = Vector3(-0.01, 0.07, -0.03)
+moments = {"push_door": {"door_pushed": 0.31}, "fire": {"case_out": 0.05}, "reload": {"magazine_dropped": 1.7}, "reload_empty": {"magazine_dropped": 2.35}}
+reload_sounds = {"reload": [1.275, 2.587], "reload_empty": {"bolt_back_smg": 0.515, "rack_smg": 0.86, "mag_out_empty_smg": 1.87, "mag_in_smg": 3.187}}

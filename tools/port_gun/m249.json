@@ -1,0 +1,243 @@
+{
+  "grip": 0.8,
+  "shove": [
+    0,
+    0,
+    0
+  ],
+  "source": "ARC9 FA:S 2 (weapons/fas/support/m249), supplied locally",
+  "vmt": true,
+  "wood_by_color": true,
+  "scale": 0.019,
+  "move": [
+    -0.0,
+    -0.1439,
+    0.2474
+  ],
+  "frame": "Base",
+  "idle": "idle1",
+  "bones": {
+    "ChargingHandle": "Bolt",
+    "Ammobox": "Magazine",
+    "Trigger": "Trigger",
+    "Lid": "Selector",
+    "BeltEnd03": "BeltEnd",
+    "AmmoBelt01": "Belt1",
+    "AmmoBelt02": "Belt2",
+    "AmmoBelt03": "Belt3",
+    "AmmoBelt04": "Belt4",
+    "AmmoBelt05": "Belt5",
+    "AmmoBelt06": "Belt6",
+    "AmmoBelt07": "Belt7",
+    "AmmoBelt08": "Belt8",
+    "AmmoBelt09": "Belt9",
+    "AmmoBelt10": "Belt10",
+    "AmmoBelt11": "Belt11",
+    "AmmoBelt12": "Belt12",
+    "Bullet01": "Belt1",
+    "Bullet02": "Belt2",
+    "Bullet03": "Belt3",
+    "Bullet04": "Belt4",
+    "Bullet05": "Belt5",
+    "Bullet06": "Belt6",
+    "Bullet07": "Belt7",
+    "Bullet08": "Belt8",
+    "Bullet09": "Belt9",
+    "Bullet10": "Belt10",
+    "Bullet11": "Belt11",
+    "Bullet12": "Belt12",
+    "CartridgeRim01": "Belt1",
+    "CartridgeRim02": "Belt2",
+    "CartridgeRim03": "Belt3",
+    "CartridgeRim04": "Belt4",
+    "CartridgeRim05": "Belt5",
+    "CartridgeRim06": "Belt6",
+    "CartridgeRim07": "Belt7",
+    "CartridgeRim08": "Belt8",
+    "CartridgeRim09": "Belt9",
+    "CartridgeRim10": "Belt10",
+    "CartridgeRim11": "Belt11",
+    "CartridgeRim12": "Belt12",
+    "BeltEnd*": "BeltEnd",
+    "Ammobox*": "Magazine",
+    "LidLatch*": null,
+    "Delinker": "Selector",
+    "FeedLever": "Selector",
+    "FeedGear": "Selector",
+    "Prawl*": "Selector",
+    "LidCover": "Selector",
+    "DustcoverSpring*": "Selector",
+    "M249Sight*": "Selector",
+    "LinkCover*": "Selector",
+    "LoadedBeltIndicator*": "Selector"
+  },
+  "parts": {
+    "Bolt": "ChargingHandle",
+    "Magazine": "Ammobox",
+    "Trigger": "Trigger",
+    "Selector": "Lid",
+    "BeltEnd": "BeltEnd03",
+    "Belt1": "AmmoBelt01",
+    "Belt2": "AmmoBelt02",
+    "Belt3": "AmmoBelt03",
+    "Belt4": "AmmoBelt04",
+    "Belt5": "AmmoBelt05",
+    "Belt6": "AmmoBelt06",
+    "Belt7": "AmmoBelt07",
+    "Belt8": "AmmoBelt08",
+    "Belt9": "AmmoBelt09",
+    "Belt10": "AmmoBelt10",
+    "Belt11": "AmmoBelt11",
+    "Belt12": "AmmoBelt12"
+  },
+  "choose": {
+    "Belt": 0,
+    "Sights": 0,
+    "Barrel": 0,
+    "Grip": 0,
+    "Magazine": 0,
+    "Stock": 0,
+    "cover": 0,
+    "heatshield": 0
+  },
+  "old": "game/art/rifle/rifle.glb",
+  "old_pictures": "game/art/rifle/rifle",
+  "keep": [],
+  "out": "game/art/m249/m249",
+  "plastic_magazine": false,
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "rough.png",
+    "metal": "metal.png",
+    "open": "open.png"
+  },
+  "clips": {
+    "reload": {
+      "from": "reload"
+    },
+    "reload_empty": {
+      "from": "reload_empty"
+    },
+    "fire": {
+      "from": "fire1",
+      "seconds": 0.3,
+      "strength": 0.35
+    },
+    "raise": {
+      "from": "deploy"
+    },
+    "lower": {
+      "from": "holster"
+    }
+  },
+  "gun_sounds": {
+    "shot_lmg_1": [
+      "m249_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_lmg_2": [
+      "m249_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_lmg_3": [
+      "m249_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_lmg_4": [
+      "m249_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "far_lmg_1": [
+      "m249_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_lmg_1": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_lmg_1": [
+      null,
+      0.05,
+      null
+    ],
+    "far_lmg_2": [
+      "m249_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_lmg_2": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_lmg_2": [
+      null,
+      0.05,
+      null
+    ],
+    "mag_out_lmg": [
+      "m249_boxremove.wav",
+      1.2,
+      null
+    ],
+    "mag_out_empty_lmg": [
+      "m249_boxremove.wav",
+      1.2,
+      null
+    ],
+    "mag_in_lmg": [
+      "m249_boxinsert.wav",
+      1.2,
+      null
+    ],
+    "rack_lmg": [
+      "m249_charge.wav",
+      1.2,
+      null
+    ],
+    "lid_open_lmg": [
+      "m249_lidopen.wav",
+      1.2,
+      null
+    ],
+    "belt_out_lmg": [
+      "m249_beltremove.wav",
+      1.2,
+      null
+    ],
+    "belt_in_lmg": [
+      "m249_beltload.wav",
+      1.2,
+      null
+    ],
+    "lid_close_lmg": [
+      "m249_lidclose.wav",
+      1.2,
+      null
+    ]
+  },
+  "nodes": {
+    "Muzzle": [
+      0,
+      0.0317,
+      -0.6632
+    ],
+    "Ejector": [
+      0.0883,
+      0.0336,
+      -0.0913
+    ],
+    "Torch": [
+      -0.03,
+      0.0317,
+      -0.5432
+    ]
+  }
+}

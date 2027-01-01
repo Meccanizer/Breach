@@ -7,6 +7,17 @@
 [ext_resource type="Resource" path="res://data/smg.tres" id="5_oprun"]
 [ext_resource type="Resource" path="res://data/sniper.tres" id="6_a8ls1"]
 [ext_resource type="Resource" path="res://data/shotgun.tres" id="7_qfm1y"]
+[ext_resource type="Resource" path="res://data/m4a1.tres" id="12_m4a1"]
+[ext_resource type="Resource" path="res://data/glock.tres" id="13_glock"]
+[ext_resource type="Resource" path="res://data/deagle.tres" id="14_deagle"]
+[ext_resource type="Resource" path="res://data/mp5.tres" id="15_mp5"]
+[ext_resource type="Resource" path="res://data/dmr.tres" id="16_dmr"]
+[ext_resource type="Resource" path="res://data/lmg.tres" id="17_lmg"]
+[ext_resource type="Resource" path="res://data/launcher.tres" id="18_launcher"]
+[ext_resource type="Resource" path="res://data/pistol.tres" id="19_pistol"]
+[ext_resource type="Resource" path="res://data/rpk.tres" id="20_rpk"]
+[ext_resource type="Resource" path="res://data/bizon.tres" id="21_bizon"]
+[ext_resource type="Resource" path="res://data/g36c.tres" id="22_g36c"]
 [ext_resource type="Script" path="res://scripts/gun_flash.gd" id="8_fulsm"]
 [ext_resource type="Script" path="res://scripts/flashlight.gd" id="9_4r5pv"]
 [ext_resource type="Script" path="res://scripts/gun_model.gd" id="10_60mlk"]
@@ -33,8 +44,8 @@ near = 0.03
 [node name="Rifle" type="Node3D" parent="Camera" unique_id=1642443206 node_paths=PackedStringArray("camera", "muzzle", "torch", "model", "shooter")]
 transform = Transform3D(0.9989638, 0.035957087, 0.027901059, -0.034873772, 0.99865425, -0.03838781, -0.029243825, 0.037375014, 0.99887335, 0.075, -0.22, -0.48)
 script = ExtResource("2_3v2ag")
-stats = ExtResource("3_jej6c")
-guns = Array[ExtResource("4_f1ej7")]([ExtResource("5_oprun"), ExtResource("3_jej6c"), ExtResource("6_a8ls1"), ExtResource("7_qfm1y")])
+stats = ExtResource("12_m4a1")
+guns = Array[ExtResource("4_f1ej7")]([ExtResource("5_oprun"), ExtResource("12_m4a1"), ExtResource("6_a8ls1"), ExtResource("7_qfm1y"), ExtResource("3_jej6c"), ExtResource("19_pistol"), ExtResource("13_glock"), ExtResource("14_deagle"), ExtResource("15_mp5"), ExtResource("16_dmr"), ExtResource("17_lmg"), ExtResource("18_launcher"), ExtResource("20_rpk"), ExtResource("21_bizon"), ExtResource("22_g36c")])
 camera = NodePath("..")
 muzzle = NodePath("Muzzle")
 torch = NodePath("Torch")

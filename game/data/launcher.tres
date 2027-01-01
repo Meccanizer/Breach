@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WeaponStats" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "M79"
+gun = 11
+rounds_per_minute = 40.0
+magazine = 1
+chamber = 0
+reload_time = 4.5
+empty_reload_time = 4.5
+aim_time = 0.34
+stray = 0.004
+kick = 3.0
+run_speed = 4.3
+catch_up = 0.15
+waver = 0.0
+model = "res://art/m79/m79.glb"
+rear_sight = Vector3(0, 0.072, -0.1)
+front_sight = Vector3(-0.0008, 0.0728, -0.475)
+moments = {"push_door": {"door_pushed": 0.31}}
+reload_sounds = {"reload": {"mag_out_launcher": 0.8, "shell_out_launcher": 1.5, "mag_in_launcher": 2.65, "rack_launcher": 3.55}, "reload_empty": {"mag_out_launcher": 0.8, "shell_out_launcher": 1.5, "mag_in_launcher": 2.65, "rack_launcher": 3.55}}

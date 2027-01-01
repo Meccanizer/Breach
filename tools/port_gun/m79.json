@@ -1,0 +1,186 @@
+{
+  "fold": {
+    "part": "Bolt",
+    "above": 0.15,
+    "near": [
+      -0.33,
+      -0.2
+    ],
+    "hinge": [
+      0.0555,
+      -0.2715
+    ],
+    "angle": -90
+  },
+  "grip": 0.8,
+  "cut": "m79_warhead",
+  "shove": [
+    0,
+    0,
+    0
+  ],
+  "source": "ARC9 FA:S 2 (weapons/fas/explosives/m79), supplied locally",
+  "vmt": true,
+  "wood_by_color": true,
+  "scale": 0.019,
+  "move": [
+    -0.065,
+    0.058,
+    0.2407
+  ],
+  "frame": "m79_frame",
+  "idle": "idle",
+  "bones": {
+    "m79_tube": "Bolt",
+    "m79_grenade": "Magazine",
+    "m79_trigger": "Trigger",
+    "m79_barrel_lock": "Selector",
+    "m79_sight": "Bolt",
+    "m79_warhead": "Magazine"
+  },
+  "parts": {
+    "Bolt": "m79_tube",
+    "Magazine": "m79_grenade",
+    "Trigger": "m79_trigger",
+    "Selector": "m79_barrel_lock"
+  },
+  "choose": {},
+  "old": "game/art/rifle/rifle.glb",
+  "old_pictures": "game/art/rifle/rifle",
+  "keep": [],
+  "out": "game/art/m79/m79",
+  "plastic_magazine": false,
+  "easy_wrists": true,
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "rough.png",
+    "metal": "metal.png",
+    "open": "open.png"
+  },
+  "clips": {
+    "reload": {
+      "from": "reload",
+      "gone": [
+        1.85,
+        2.1
+      ]
+    },
+    "reload_empty": {
+      "from": "reload",
+      "gone": [
+        1.85,
+        2.1
+      ]
+    },
+    "fire": {
+      "from": "shoot",
+      "seconds": 0.3,
+      "strength": 0.35
+    },
+    "raise": {
+      "from": "deploy",
+      "frames": [
+        6,
+        46
+      ]
+    },
+    "lower": {
+      "from": "holster"
+    }
+  },
+  "gun_sounds": {
+    "shot_launcher_1": [
+      "m79_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_launcher_2": [
+      "m79_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_launcher_3": [
+      "m79_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_launcher_4": [
+      "m79_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "far_launcher_1": [
+      "m79_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_launcher_1": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_launcher_1": [
+      null,
+      0.05,
+      null
+    ],
+    "far_launcher_2": [
+      "m79_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_launcher_2": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_launcher_2": [
+      null,
+      0.05,
+      null
+    ],
+    "mag_out_launcher": [
+      "m79_open.wav",
+      1.2,
+      null
+    ],
+    "mag_out_empty_launcher": [
+      "m79_open.wav",
+      1.2,
+      null
+    ],
+    "mag_in_launcher": [
+      "m79_insert.wav",
+      1.2,
+      null
+    ],
+    "rack_launcher": [
+      "m79_close.wav",
+      1.2,
+      null
+    ],
+    "shell_out_launcher": [
+      "m79_remove.wav",
+      1.2,
+      null
+    ]
+  },
+  "nodes": {
+    "Muzzle": [
+      0,
+      0.0155,
+      -0.488
+    ],
+    "Ejector": [
+      0.0494,
+      0.0361,
+      -0.2956
+    ],
+    "Torch": [
+      -0.03,
+      0.0155,
+      -0.368
+    ]
+  }
+}

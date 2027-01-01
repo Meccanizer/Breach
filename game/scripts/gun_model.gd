@@ -6,6 +6,7 @@ extends Node3D
 ##
 ## A rule for every weapon: only a shot and the reload of an empty gun may move the bolt (or slide). With a round still in
 ## the chamber a reload is just a magazine swap. The rule is enforced here: a clip that breaks it has no effect on the bolt.
+## The one exception is a gun worked by hand: rounds go in through its open bolt, so every reload opens it.
 ## A gun whose bolt stays open after the last round has a clip named "locked" that shows it; one without it closes again.
 ## A gun whose bolt is worked by hand has a clip named "work_bolt". It is played after every shot that leaves a round in the
 ## magazine, and the gun is not ready before it is over: see needs_bolt. After the last round the bolt waits for the reload.
@@ -329,7 +330,7 @@ func _layers(made: Gun, clips: AnimationPlayer) -> AnimationNodeBlendTree:
 			_limit(mix, clips.get_animation(clip), _is_bolt)
 		elif clip == "finger":
 			_limit(mix, clips.get_animation("RESET"), func(path: NodePath) -> bool: return path.get_concatenated_subnames().begins_with(FINGER))
-		elif clip in TASKS and not clip in MOVE_BOLT:
+		elif clip in TASKS and not clip in MOVE_BOLT and not (clip == "reload" and made.by_hand):
 			_limit(mix, clips.get_animation(clip), func(path: NodePath) -> bool: return not _is_bolt(path))
 		tree.add_node(clip + "_mix", mix)
 		tree.connect_node(clip + "_mix", 0, below)
@@ -387,7 +388,7 @@ func _dress(made: Gun) -> void:
 		m.set_shader_parameter("surface", load(file + "_orm.png"))
 		m.set_shader_parameter("shine", 0.5 if part == "Rifle" else 0.12)
 		m.set_shader_parameter("bump_strength", 0.55)
-		looks[part] = m
+		looks[part] = m if part == "Arms" or made.stats.gun < 0 else preload("res://scripts/gun_look.gd").of(made.stats.model)
 	for mesh: MeshInstance3D in made.model.find_children("*", "MeshInstance3D", true, false):
 		if made.stats.gun < 0 and mesh.name != "Arms": # bare hands
 			mesh.hide()

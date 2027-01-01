@@ -36,6 +36,11 @@ struct Rooms {
     }
 };
 
+BulletDef smokeless(BulletDef gun) { // to look at something else
+    gun.smoke = 0;
+    return gun;
+}
+
 const Vec3 NEAR_END{0, 1.5f, 0.3f}, FAR_END{0, 1.5f, 5.7f};
 
 } // namespace
@@ -99,7 +104,7 @@ TEST_CASE("bullets cut a gap that closes again") {
     const float before = r.w.smoke_between(a, b);
     CHECK_FALSE(r.w.can_see(a, b));
     for (int i = 0; i < 12; i++) {
-        r.w.fire(RIFLE, a, {0, 0, 1});
+        r.w.fire(smokeless(RIFLE), a, {0, 0, 1});
         r.run(0.1f);
     }
     CHECK(r.w.smoke_between(a, b) < 0.7f);
@@ -163,6 +168,9 @@ TEST_CASE("shots leave gun smoke and dust in the color of the wall") {
     CHECK(count(dust_of(Material::Brick)) == 0);
     CHECK(r.w.can_see(NEAR_END, FAR_END)); // far too little to hide anyone
     r.run(3);
+    CHECK(count(Cloud::Gun) >= 1); // it hangs in the air
+    CHECK(count(Cloud::Gun) == int(r.w.smoke().puffs().size()));
+    r.run(7);
     CHECK(r.w.smoke().puffs().empty());
 }
 
@@ -193,7 +201,7 @@ TEST_CASE("shooting a wall to pieces clouds the view") {
     Rooms r;
     const Vec3 a{0, 1.5f, 2}, b{0, 1.5f, 5.7f};
     for (int i = 0; i < 25; i++) {
-        r.w.fire(MACHINE_GUN, {-0.5f + 0.04f * i, 1.2f + 0.3f * (i % 3), 4}, {0, 0, 1});
+        r.w.fire(smokeless(CARBINE), {-0.5f + 0.04f * i, 1.2f + 0.3f * (i % 3), 4}, {0, 0, 1});
         r.run(0.1f);
     }
     CHECK(r.w.smoke_between(a, b) > 0.8f); // the dust adds up
@@ -206,7 +214,7 @@ TEST_CASE("firing into one spot hides what is there, a few shots don't") {
         Rooms r(m);
         const Vec3 a{0, 1.5f, 2}, b{0, 1.5f, 5.9f};
         for (int i = 0; i < 20; i++) {
-            r.w.fire(RIFLE, {0.05f * (i % 3), 1.45f + 0.05f * (i % 4), 1}, {0, 0, 1});
+            r.w.fire(smokeless(RIFLE), {0.05f * (i % 3), 1.45f + 0.05f * (i % 4), 1}, {0, 0, 1});
             r.run(0.1f);
             if (i == 2) CHECK(r.w.smoke_between(a, b) < 0.7f);
         }
@@ -214,6 +222,74 @@ TEST_CASE("firing into one spot hides what is there, a few shots don't") {
         r.run(7);
         CHECK(r.w.smoke_between(a, b) < 0.05f);
     }
+}
+
+TEST_CASE("gun smoke shoots out ahead and stops a few steps away") {
+    for (const BulletDef &gun : GUNS) {
+        World w;
+        w.fire(gun, {0, 1.5f, 0}, {0, 0, 1}, 0, 5);
+        for (int i = 0; i < 6; i++) w.step(); // a tenth of a second
+        for (const Puff &p : w.smoke().puffs()) CHECK(p.pos.z > 0.5f);
+        for (int i = 0; i < 90; i++) w.step();
+        CHECK(!w.smoke().puffs().empty());
+        for (const Puff &p : w.smoke().puffs()) {
+            CHECK(p.pos.z > 1.3f);
+            CHECK(p.pos.z < 3.5f);
+            CHECK(std::abs(p.pos.y - 1.5f) < 0.8f);
+            CHECK(p.vel.length() < 0.6f);
+        }
+        CHECK(w.smoke_between({0, 1.5f, -0.6f}, {0, 1.5f, 0.6f}) < 0.05f); // not in the sights
+    }
+}
+
+TEST_CASE("a few shots are a haze, a magazine or two into one place hide it") {
+    const auto hidden = [](const BulletDef &gun, int shots, float per_minute) {
+        World w;
+        w.add_box({-20, -1, -20}, {20, 0, 20});
+        for (int i = 0, tick = 0; i < shots; tick++) {
+            if (tick >= i * 3600 / per_minute) w.fire(gun, {0.02f * (i % 4), 1.5f, 0}, {0.03f * (i % 3), 0.02f * (i % 2), 1}, 0.01f, ++i);
+            w.step();
+        }
+        for (int i = 0; i < 30; i++) w.step();
+        float sum = 0; // from somebody the shooter fires at
+        for (float x : {-0.3f, 0.0f, 0.3f}) sum += w.smoke_between({x, 1.5f, -0.5f}, {0, 1.5f, 12}) / 3;
+        return sum;
+    };
+    MESSAGE("rifle 3: " << hidden(RIFLE, 3, 600) << ", 10: " << hidden(RIFLE, 10, 600) << ", 30: " << hidden(RIFLE, 30, 600) << ", 60: " << hidden(RIFLE, 60, 600)
+        << "; pistol 7: " << hidden(PISTOL, 7, 300) << "; UZI 32: " << hidden(SMG, 32, 600) << ", 64: " << hidden(SMG, 64, 600) << "; LMG 100: " << hidden(LMG, 100, 800)
+        << "; shotgun 1: " << hidden(SHOTGUN, 1, 70) << ", 6: " << hidden(SHOTGUN, 6, 70) << "; sniper 1: " << hidden(SNIPER, 1, 40));
+    CHECK(hidden(RIFLE, 3, 600) < 0.5f);
+    CHECK(hidden(RIFLE, 3, 600) > 0.1f);
+    CHECK(hidden(RIFLE, 30, 600) > 0.8f);
+    CHECK(hidden(RIFLE, 60, 600) > tuning::SMOKE_HIDES);
+    CHECK(hidden(LMG, 100, 800) > tuning::SMOKE_HIDES);
+    CHECK(hidden(PISTOL, 7, 300) < 0.6f);
+    CHECK(hidden(SHOTGUN, 1, 70) > hidden(PISTOL, 1, 70));
+}
+
+TEST_CASE("a long fight with many guns keeps the smoke within bounds") {
+    World w;
+    w.add_box({-20, -1, -20}, {20, 0, 20});
+    for (int i = 0; i < 200; i++) {
+        const float x = float(i % 10) * 4 - 20, z = float(i / 20) * 4 - 20;
+        const bool turned = (i / 10) % 2;
+        w.add_panel({{x, 0, z}, turned ? Vec3{0, 0, 1} : Vec3{1, 0, 0}, {0, 1, 0}, turned ? Vec3{-1, 0, 0} : Vec3{0, 0, 1}}, PanelGrid(Material::Concrete, 24, 22, 0.12f));
+    }
+    size_t most = 0;
+    std::vector<double> took;
+    for (int i = 0; i < 60 * 40; i++) {
+        if (i % 5 == 0)
+            for (int k = 0; k < 10; k++) w.fire(LMG, {k * 3 - 15.0f, 1.5f, 0}, {0, 0.1f, 1}, 0, i * 16 + k + 1);
+        const auto start = std::chrono::steady_clock::now();
+        w.step();
+        took.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+        const auto &all = w.smoke().puffs();
+        most = std::max(most, size_t(std::count_if(all.begin(), all.end(), [](const Puff &p) { return p.kind == Cloud::Gun; })));
+    }
+    std::nth_element(took.begin(), took.begin() + took.size() * 19 / 20, took.end());
+    MESSAGE("most gun puffs: " << most << ", slow step: " << took[took.size() * 19 / 20] << " ms");
+    CHECK(most < 700);
+    CHECK(took[took.size() * 19 / 20] < 1.5);
 }
 
 TEST_CASE("dust sinks to the floor") {
@@ -279,6 +355,18 @@ TEST_CASE("smoke is lit by the lamps it can see") {
     CHECK(lit.x > 0.3f);
     CHECK(lit.x > lit.z);
     CHECK(dark.x == doctest::Approx(0.05f));
+}
+
+TEST_CASE("smoke is bright under the open sky and not under a roof") {
+    World w;
+    w.add_box({-3, 3, -3}, {3, 3.2f, 3});
+    w.light_smoke({0.1f, 0.1f, 0.1f}, {{{0, 2, 0}, {1, 1, 1}, 0.1f, false}});
+    w.puff({0, 1.5f, 0}, {}, Cloud::Gun, 0.6f, 0.5f, 5);
+    w.puff({9, 1.5f, 0}, {}, Cloud::Gun, 0.6f, 0.5f, 5);
+    for (int i = 0; i < 60; i++) w.step();
+    REQUIRE(w.smoke().puffs().size() == 2);
+    CHECK(w.smoke().puffs()[0].light.x == doctest::Approx(0.1f));
+    CHECK(w.smoke().puffs()[1].light.x > 0.45f);
 }
 
 TEST_CASE("the same smoke happens on every machine") {

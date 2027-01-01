@@ -12,12 +12,12 @@ const WIDEST := 1.2 ## meters a stain grows to that way
 const POOL := 1.1 ## meters across when it has grown
 const POOL_TIME := 14.0
 const SPURTS := 3.2 ## seconds a stump bleeds
-const BLOWS := 6 ## fist and gun butt come after all guns, and tear nothing off
-const HEAVY := 2 ## guns from here on tear the body: rifle, machine gun, sniper rifle
+const BLOWS := 15 ## fist and gun butt come after all guns, and tear nothing off
+const HEAVY: Array[int] = [2, 3, 4, 5, 7, 9, 10, 11, 12, 14] ## guns that tear the body: all but small pistols and SMGs
 const TORN := 70.0 ## damage of a blast that takes limbs off
 const BLOWN_UP := 105.0 ## and that leaves nothing whole
 const PELLETS := {5: 8} ## by gun: how many share its kick
-const HURTS: Array[float] = [37.0, 31.0, 44.0, 34.0, 125.0, 24.8] ## by gun: what a bullet does to the dead, see core/tuning.h
+const HURTS: Array[float] = [42.0, 27.0, 44.0, 37.0, 125.0, 24.8, 33.0, 68.0, 28.0, 78.0, 36.0, 40.0, 44.0, 24.0, 35.0] ## by gun: what a bullet does to the dead, see core/tuning.h
 const LIMB_HOLDS := 90.0 ## damage a dead arm, leg or head takes before it comes off
 const TRUNK_HOLDS := 260.0 ## and chest or belly before the next limb goes
 const SETTLED := 3 ## physics frames after a death in which bullets still belong to the living
@@ -109,7 +109,7 @@ func fell(one: Avatar, gun: int, zone: int, at: Vector3, way: Vector3, force: fl
 func _tear(one: Avatar, cuts: Array[String], gun: int, zone: int, at: Vector3, way: Vector3, along: Vector3) -> void:
 	if sounds:
 		sounds.at("gore", at)
-	var burst := gun >= HEAVY and zone == 0
+	var burst := gun in HEAVY and zone == 0
 	var middle := one.body.middle() - Vector3.UP * 0.3 if one.is_dead else one.global_position + Vector3.UP * 0.9
 	for part in one.body.take_apart(cuts):
 		if burst and part.name == "Head":
@@ -134,7 +134,7 @@ static func cuts_for(gun: int, zone: int, force: float, number: int, at_wound: S
 	var cuts: Array[String] = []
 	if gun >= BLOWS:
 		return cuts
-	if gun >= HEAVY:
+	if gun in HEAVY:
 		if zone == 0:
 			cuts.append("Neck")
 		elif zone >= 3 and at_wound:
@@ -259,7 +259,7 @@ func shoot_dead(one: Avatar, piece: String, zone: int, gun: int, at: Vector3, wa
 		sounds.at("hit_body", at)
 	var limb := piece != "Torso" and piece != "Pelvis"
 	var cut := ""
-	if taken >= (LIMB_HOLDS if limb else TRUNK_HOLDS) or limb and gun >= HEAVY and pellets == 1:
+	if taken >= (LIMB_HOLDS if limb else TRUNK_HOLDS) or limb and gun in HEAVY and pellets == 1:
 		cut = one.body.cut_at(piece, at)
 	one.body.wound(at, clampf(0.035 + force * 0.0009, 0.04, 0.10))
 	if cut:
@@ -268,7 +268,7 @@ func shoot_dead(one: Avatar, piece: String, zone: int, gun: int, at: Vector3, wa
 
 
 func _on_exploded(_panel: BreakablePanel, at: Vector3, normal: Vector3, heavy: bool) -> void:
-	var blast: Vector2 = Match.BLASTS[heavy]
+	var blast := Match.blast_of(world, heavy)
 	for one in _dead():
 		var middle := one.body.middle() + Vector3.UP * 0.1
 		var far := middle.distance_to(at)

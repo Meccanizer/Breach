@@ -40,12 +40,21 @@ const LOWERED := 0.8 ## radians
 const DEFAULT_GUN := "res://art/rifle/rifle.glb"
 ## By the core's number: the model, the values for the player's own gun, and where the left hand goes, seen from its place on the rifle.
 const GUNS := {
-	0: ["res://art/pistol/pistol.glb", "res://data/pistol.tres", Vector3(0.0, -0.05, 0.27)],
-	1: ["res://art/smg/smg.glb", "res://data/smg.tres", Vector3(0.0, -0.01, 0.05)],
+	0: ["res://art/m1911/m1911.glb", "res://data/pistol.tres", Vector3(0.0, -0.05, 0.27)],
+	1: ["res://art/uzi/uzi.glb", "res://data/smg.tres", Vector3(0.0, -0.01, 0.05)],
 	2: ["res://art/ak47/ak47.glb", "res://data/rifle.tres", Vector3.ZERO],
 	3: ["res://art/m4a1/m4a1.glb", "res://data/m4a1.tres", Vector3.ZERO],
-	4: ["res://art/sniper/sniper.glb", "res://data/sniper.tres", Vector3.ZERO],
-	5: ["res://art/shotgun/shotgun.glb", "res://data/shotgun.tres", Vector3.ZERO],
+	4: ["res://art/m24/m24.glb", "res://data/sniper.tres", Vector3.ZERO],
+	5: ["res://art/m870/m870.glb", "res://data/shotgun.tres", Vector3.ZERO],
+	6: ["res://art/glock20/glock20.glb", "res://data/glock.tres", Vector3(0.0, -0.05, 0.27)],
+	7: ["res://art/deagle/deagle.glb", "res://data/deagle.tres", Vector3(0.0, -0.05, 0.27)],
+	8: ["res://art/mp5/mp5.glb", "res://data/mp5.tres", Vector3(0.0, -0.01, 0.05)],
+	9: ["res://art/svd/svd.glb", "res://data/dmr.tres", Vector3.ZERO],
+	10: ["res://art/m249/m249.glb", "res://data/lmg.tres", Vector3.ZERO],
+	11: ["res://art/m79/m79.glb", "res://data/launcher.tres", Vector3.ZERO],
+	12: ["res://art/rpk/rpk.glb", "res://data/rpk.tres", Vector3.ZERO],
+	13: ["res://art/bizon/bizon.glb", "res://data/bizon.tres", Vector3(0.0, -0.01, 0.05)],
+	14: ["res://art/g36c/g36c.glb", "res://data/g36c.tres", Vector3.ZERO],
 }
 ## The spots the capsules hang between. SKULL is a place on the head, not a bone.
 const JOINTS: Array[String] = ["Hips", "Spine", "Chest", "Neck", "Head", "Skull",
@@ -268,7 +277,7 @@ func _ready() -> void:
 func shoot() -> void:
 	_shot = 0.0
 	if gun >= 0:
-		flash.fire()
+		flash.fire(gun)
 
 
 ## Hits with the gun butt, or the fist.
@@ -702,11 +711,20 @@ static func make_gun(path: String) -> Node3D:
 			if other is AnimationPlayer or other.find_children("*", "Skeleton3D", true, false):
 				other.free()
 	if not _gun_looks.has(path):
-		_gun_looks[path] = _paint(path.get_basename(), 0.5, 0.55)
+		_gun_looks[path] = preload("res://scripts/gun_look.gd").of(path)
+	drop_parked(whole)
 	for mesh: MeshInstance3D in whole.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = _gun_looks[path]
 		_draw_as_moving(mesh)
 	return whole
+
+
+## Some models keep the next round waiting out of sight, far from the gun; only a hand animation brings it in.
+static func drop_parked(gun: Node) -> void:
+	var rifle := gun.find_child("Rifle", true, false) as MeshInstance3D
+	var spare := gun.find_child("Magazine", true, false) as MeshInstance3D
+	if rifle and spare and not (rifle.transform * rifle.get_aabb()).grow(0.08).intersects(spare.transform * spare.get_aabb()):
+		spare.free()
 
 
 ## In the left hand from the moment it leaves the gun until the full one is in.

@@ -28,8 +28,10 @@ func build() -> Node:
 func _give_rifle(player: Player, camera: Camera3D) -> void:
 	var rifle := Rifle.new()
 	rifle.name = "Rifle"
-	rifle.stats = load("res://data/rifle.tres")
-	rifle.guns.assign([load("res://data/smg.tres"), rifle.stats, load("res://data/sniper.tres"), load("res://data/shotgun.tres")]) # keys 1 to 4
+	rifle.stats = load("res://data/m4a1.tres")
+	rifle.guns.assign([load("res://data/smg.tres"), rifle.stats, load("res://data/sniper.tres"), load("res://data/shotgun.tres"), load("res://data/rifle.tres"),
+			load("res://data/pistol.tres"), load("res://data/glock.tres"), load("res://data/deagle.tres"), load("res://data/mp5.tres"), load("res://data/dmr.tres"), load("res://data/lmg.tres"), load("res://data/launcher.tres"),
+			load("res://data/rpk.tres"), load("res://data/bizon.tres"), load("res://data/g36c.tres")]) # keys 1 to 4, the others on the wheel
 	# held low and close to the middle, the stock out of view: it covers about 3 % of the screen. It points just enough
 	# inward for the barrel to meet the middle of the view far off
 	rifle.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(2.2), deg_to_rad(1.6), deg_to_rad(-2.0))), Vector3(0.075, -0.22, -0.48))

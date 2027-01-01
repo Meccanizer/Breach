@@ -423,6 +423,7 @@ void World::remove_box(int id) {
 uint32_t World::fire(const BulletDef &def, Vec3 pos, Vec3 dir, float stray, uint32_t seed, uint32_t owner, int kind, int rewind) {
     const uint32_t first = next_bullet_;
     rewind = std::clamp(rewind, 0, HISTORY);
+    muzzle_smoke(def, pos, dir.normalized(), seed ? seed : first);
     if (def.pellets < 2) return send(def, pos, dir, stray, seed, owner, kind, first, rewind);
     if (!seed) seed = first;
     const Vec3 ahead = dir.normalized();
@@ -485,9 +486,22 @@ uint32_t World::send(const BulletDef &def, Vec3 pos, Vec3 dir, float stray, uint
     e.pos = pos;
     e.normal = dir.normalized();
     events_.push_back(e);
-    for (int i = 0; i < 2; i++)
-        puff(pos + e.normal * (0.04f + 0.08f * i), e.normal * (0.9f + 0.9f * chance(b.id, i, 3)) + Vec3{0, 0.3f, 0}, Cloud::Gun, 0.1f + 0.07f * chance(b.id, i, 4), 0.35f, 0.6f + 0.5f * chance(b.id, i, 5));
     return b.id;
+}
+
+// A jet out of the barrel that stops a few steps ahead of the shooter and hangs there.
+void World::muzzle_smoke(const BulletDef &def, Vec3 pos, Vec3 ahead, uint32_t seed) {
+    using namespace tuning;
+    if (def.smoke <= 0) return;
+    const Vec3 side = (std::abs(ahead.y) < 0.9f ? Vec3{-ahead.z, 0, ahead.x} : Vec3{0, ahead.z, -ahead.y}).normalized();
+    const Vec3 up = side.cross(ahead);
+    const int count = int(std::ceil(def.smoke));
+    for (int i = 0; i < count; i++) {
+        const Vec3 way = (ahead + side * (chance(seed, i, 21) * 0.36f - 0.18f) + up * (chance(seed, i, 22) * 0.3f - 0.17f)).normalized();
+        const float far = GUN_SMOKE_NEAR + (GUN_SMOKE_FAR - GUN_SMOKE_NEAR) * (i + chance(seed, i, 23)) / count;
+        puff(pos + ahead * 0.05f, way * (far * GUN_SMOKE_DRAG), Cloud::Gun, GUN_SMOKE_SIZE + 0.05f * def.smoke + 0.1f * chance(seed, i, 24),
+                std::min(1.0f, GUN_SMOKE_THICK * def.smoke / count), GUN_SMOKE_LIFE + 2 * chance(seed, i, 25));
+    }
 }
 
 std::vector<std::pair<uint32_t, Vec2>> World::in_line_with(uint32_t id) const {
@@ -514,6 +528,11 @@ std::vector<std::pair<uint32_t, Vec2>> World::in_line_with(uint32_t id) const {
 }
 
 std::vector<uint32_t> World::apply(const Change &change) {
+    if (change.type == Change::Burst) {
+        if (change.panel > panels_.size()) return {};
+        explode(change);
+        return bursts_.back().walls;
+    }
     if (change.panel == 0 || change.panel > panels_.size()) return {};
     PanelGrid &grid = panel(change.panel);
     switch (change.type) {
@@ -542,6 +561,7 @@ std::vector<uint32_t> World::apply(const Change &change) {
             if (gone > 0) dust(at, change.from_back ? pose.normal * -1 : pose.normal, grid.material(), gone);
             break;
         }
+        case Change::Burst: break;
     }
     return {change.panel};
 }
@@ -663,7 +683,7 @@ bool World::exposed_seam(uint32_t id, uint32_t other, Area seam, bool back) cons
                 : *std::max_element(ends, ends + 4) >= 0.06f;
 }
 
-std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_t seed, bool from_back) {
+std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_t seed, bool from_back, bool tell) {
     if (is_board(id)) { // what it is nailed across takes the blast
         const Pose &from = panels_[id - 1].pose;
         const Vec3 at = from.origin + from.right * center.x + from.up * center.y;
@@ -686,7 +706,7 @@ std::vector<uint32_t> World::blast(uint32_t id, Vec2 center, Blast kind, uint32_
     change.panel = id;
     change.seed = seed;
     change.at = center;
-    note(change);
+    if (tell) note(change);
 
     // The walls that were reached, each with the middle of its opening and how far that goes, in its own measures.
     struct Reached {
@@ -1139,6 +1159,65 @@ void World::blast_dust(uint32_t id, Vec2 center, float gone) {
     }
 }
 
+// Only the world that leads decides; the others hear of it as a change. Too close to the shooter it is a dud.
+void World::burst(const Bullet &b, Vec3 normal, const Contact *wall) {
+    if (follows_ || b.travelled < tuning::GRENADE_ARMS) return;
+    Change change;
+    change.type = Change::Burst;
+    change.seed = b.seed;
+    change.owner = b.owner;
+    change.spot = b.pos;
+    change.normal = normal;
+    bool from_back = false;
+    if (wall) {
+        change.panel = wall->panel;
+        change.at = wall->at;
+        from_back = wall->from_back;
+        const PanelGrid &grid = panel(wall->panel);
+        // plasterboard and floors get a hole to walk or fall through, not the whole piece
+        change.heavy = grid.material() != Material::Drywall && std::abs(pose(wall->panel).normal.y) < 0.5f;
+    } else {
+        change.panel = wall_near(b.pos + normal * 0.05f, tuning::GRENADE_NEAR, change.at, from_back);
+    }
+    change.from_back = from_back;
+    note(change);
+    explode(change);
+}
+
+void World::explode(const Change &change) {
+    Burst done{change.spot, change.normal, change.panel, change.owner, {}};
+    if (change.panel) done.walls = blast(change.panel, change.at, change.heavy ? Blast::Heavy : Blast::Strip, change.seed, change.from_back, false);
+    const Vec3 from = change.spot + change.normal * 0.15f;
+    smoke_.push(from, tuning::BLAST_REACH, *this);
+    for (int i = 0; i < tuning::GRENADE_PUFFS; i++) {
+        const Vec3 way = Vec3{chance(change.seed, i, 31) - 0.5f, chance(change.seed, i, 32) * 0.8f - 0.25f, chance(change.seed, i, 33) - 0.5f}.normalized() + change.normal * 0.5f;
+        puff(from, way * (3 + 6 * chance(change.seed, i, 34)), Cloud::Gun, 0.7f + 0.3f * chance(change.seed, i, 35), 0.7f, 4 + 3 * chance(change.seed, i, 36));
+    }
+    bursts_.push_back(std::move(done));
+}
+
+// The nearest upright wall, pane or door around something else that was hit.
+uint32_t World::wall_near(Vec3 at, float reach, Vec2 &center, bool &from_back) const {
+    uint32_t found = 0;
+    for (uint32_t id = 1; id <= panels_.size(); id++) {
+        const Panel &one = panels_[id - 1];
+        if (one.away || is_board(id) || !one.grid.solid_count() || std::abs(one.pose.normal.y) > 0.5f) continue;
+        const Vec3 on = to_local(one.pose, at - one.pose.origin);
+        const Vec2 near{std::clamp(on.x, 0.001f, box_width(one.grid) - 0.001f), std::clamp(on.y, 0.001f, box_height(one.grid) - 0.001f)};
+        const float z = std::clamp(on.z, -one.grid.thickness(), 0.0f);
+        const float away = Vec3{on.x - near.x, on.y - near.y, on.z - z}.length();
+        if (away >= reach) continue;
+        const Vec3 spot = one.pose.origin + one.pose.right * near.x + one.pose.up * near.y + one.pose.normal * z;
+        const Contact first = first_contact(at, (spot - at) * 1.05f, nullptr, Meets::Building);
+        if (first.t <= 1 && first.panel != id) continue; // something else is in between
+        reach = away;
+        found = id;
+        center = near;
+        from_back = on.z < -one.grid.thickness() / 2;
+    }
+    return found;
+}
+
 uint32_t World::throw_can(Vec3 pos, Vec3 vel) {
     Can can;
     can.id = next_can_++;
@@ -1207,7 +1286,7 @@ bool World::fly(Bullet &b) {
     forget_passed(b);
     b.vel = b.vel * (1 / (1 + push));
     b.age += TICK;
-    if (b.age < tuning::BULLET_MAX_AGE && b.vel.length() > b.gun.speed * tuning::SPENT) return true;
+    if (b.age < (b.gun.bursts ? tuning::GRENADE_MAX_AGE : tuning::BULLET_MAX_AGE) && b.vel.length() > b.gun.speed * tuning::SPENT) return true;
     Event e;
     e.type = Event::Expired;
     e.bullet = b.id;
@@ -1245,6 +1324,7 @@ bool World::fly_straight(Bullet &b, float time) {
             e.normal = e.way * -1;
             e.ended = !b.gun.through_brick;
             events_.push_back(e);
+            if (b.gun.bursts) burst(b, e.normal, nullptr);
             if (e.ended) return false;
             b.struck.push_back(body);
             b.power *= tuning::PASS_BODY;
@@ -1268,10 +1348,11 @@ bool World::fly_straight(Bullet &b, float time) {
             // Thin panels cost less than a long or glancing path through the same material.
             const float keep = box.keeps > 0 ? std::pow(box.keeps, std::clamp(hit.thickness / 0.30f, 0.35f, 6.0f)) : 0;
             const float speed = std::sqrt(keep); // kinetic energy follows the square of speed
-            e.ended = keep <= 0.07f || b.vel.length() * speed <= b.gun.speed * tuning::SPENT;
+            e.ended = b.gun.bursts || keep <= 0.07f || b.vel.length() * speed <= b.gun.speed * tuning::SPENT;
             if (!box.thing) dust(b.pos, hit.normal, Material::Concrete, 0, b.gun.pellets > 1 ? tuning::PELLET_DUST : 1);
             events_.push_back(e);
             hurt_frame(hit.box, e.damage, b.pos, e.way);
+            if (b.gun.bursts) burst(b, hit.normal, nullptr);
             if (e.ended) return false;
             b.power *= keep;
             b.prop_energy *= keep;
@@ -1279,6 +1360,12 @@ bool World::fly_straight(Bullet &b, float time) {
             b.passing_boxes.emplace_back(hit.box, e.box_serial);
             time *= 1 - t;
             continue;
+        }
+        if (b.gun.bursts && b.travelled >= tuning::GRENADE_ARMS) { // the explosion does the rest
+            e.type = Event::Expired;
+            events_.push_back(e);
+            burst(b, hit.normal, &hit);
+            return false;
         }
         e.type = Event::PanelHit;
         PanelGrid &grid = panel(hit.panel);
@@ -1297,7 +1384,7 @@ bool World::fly_straight(Bullet &b, float time) {
                 hit_wall_edges(hit.panel, hit.at, b.pos, b.vel.normalized(), impact, hit.from_back, seed, 0,
                                b.gun.pellets > 1 ? tuning::PELLET_DUST : 1);
         }
-        e.ended = grid.stops(b.gun);
+        e.ended = b.gun.bursts || grid.stops(b.gun);
         dust(b.pos, hit.normal, grid.material(), (whole - grid.solid_count()) * grid.piece() * grid.piece(), b.gun.pellets > 1 ? tuning::PELLET_DUST : 1);
         events_.push_back(e);
         check_board(hit.panel, b.pos, b.vel.normalized());

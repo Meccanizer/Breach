@@ -5,6 +5,8 @@
 
 namespace core {
 
+static_assert(sizeof(PIERCES) / sizeof(PIERCES[0]) == KIND_COUNT);
+
 static float share_of(Zone zone, float far) {
     const float share = ZONE_SHARE[int(zone)];
     if (zone != Zone::Head) return share;

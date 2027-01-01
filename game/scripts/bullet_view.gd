@@ -7,11 +7,15 @@ const FAR_SIZE := 0.6 ## of the smallest size other things are drawn at far away
 const SLIM := 1.7 ## how much longer than a real bullet it is drawn
 const WIDE := 1.4 ## times the drawn radius: the trail starts a little wider than the slug
 const TRAIL := 1.3 ## meters, never reaching back past where the bullet started
+const STREAK := 0.2 ## of the way it covers in a step: the trail of a fast one is longer, or only dots would be left
 const LONG := 75.0 ## times the drawn radius: far away the trail grows with the slug, or it would hide inside it
 const NOSE_TO_BASE := 5.6 ## of the slug mesh, in radii
 const COLOR := Color(1.0, 0.16, 0.04)
 const LINGER := 0.45 ## seconds the trail takes to fade once the bullet is gone
 const MOST := 512
+const GRENADE := 11 ## this gun shoots something large and dull
+const GRENADE_RADIUS := 0.02
+const GRENADE_COLOR := Color(0.33, 0.36, 0.24)
 
 
 ## One bullet as it is drawn. The world moves it 60 times a second; between those steps it glides from `from` to `to`.
@@ -24,6 +28,7 @@ class Shot:
 	var direction := Vector3.FORWARD
 	var length := 0.0 ## of its trail, when last drawn
 	var radius := RADIUS
+	var grenade := false
 
 	func _init(at: Vector3) -> void:
 		start = at
@@ -35,7 +40,7 @@ class Shot:
 
 var _cores: MultiMeshInstance3D
 var _tails: MultiMeshInstance3D
-var _flown: Array = [] ## trails of bullets that are gone, oldest first: [tail, head, radius, when]
+var _flown: Array = [] ## trails of bullets that are gone, oldest first: [tail, head, radius, when, color]
 var _clock := 0.0
 var _shots := {} ## Shot by bullet id
 var _trails: Array = []
@@ -86,13 +91,15 @@ func _physics_process(_delta: float) -> void:
 		var shot: Shot = _shots[id]
 		if shot.ended >= 0 and Engine.get_physics_frames() > shot.ended and shot.drawn:
 			_shots.erase(id)
-			_flown.append([shot.to - shot.from.direction_to(shot.to) * shot.length, shot.to, shot.radius, _clock])
+			_flown.append([shot.to - shot.from.direction_to(shot.to) * shot.length, shot.to, shot.radius, _clock, GRENADE_COLOR if shot.grenade else COLOR])
 	var ids := world.bullet_ids()
 	var places := world.bullet_positions()
+	var guns := world.bullet_guns()
 	for i in ids.size():
 		var shot := _shot(ids[i], places[i])
 		shot.from = shot.to
 		shot.to = places[i]
+		shot.grenade = guns[i] == GRENADE
 
 
 func _set_up(mesh: Mesh, material: Material) -> MultiMeshInstance3D:
@@ -192,30 +199,30 @@ func _process(delta: float) -> void:
 		var at := shot.from.lerp(shot.to, part)
 		if way == Vector3.ZERO:
 			way = shot.direction
-		var radius := maxf(RADIUS, RetroView.visual_radius(0.0, eye.distance_to(at), view_angle) * FAR_SIZE)
-		var length := minf(maxf(TRAIL, radius * LONG), shot.start.distance_to(at))
+		var radius := maxf(GRENADE_RADIUS if shot.grenade else RADIUS, RetroView.visual_radius(0.0, eye.distance_to(at), view_angle) * FAR_SIZE)
+		var length := minf(maxf(maxf(TRAIL, shot.from.distance_to(shot.to) * STREAK), 0.0 if shot.grenade else radius * LONG), shot.start.distance_to(at))
 		var base := radius * NOSE_TO_BASE * SLIM # the trail starts behind the slug
 		var turned := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.99 else Vector3.RIGHT)
 		_cores.multimesh.set_instance_transform(i, Transform3D(turned.scaled_local(Vector3(radius, radius, radius * SLIM)), at))
-		_cores.multimesh.set_instance_color(i, COLOR.lerp(Color.WHITE, 0.55))
+		_cores.multimesh.set_instance_color(i, GRENADE_COLOR if shot.grenade else COLOR.lerp(Color.WHITE, 0.55))
 		shot.length = length
 		shot.radius = radius
-		_draw_trail(i, at - way * length, at - way * minf(base, length), radius, 1.0)
+		_draw_trail(i, at - way * length, at - way * minf(base, length), radius, 0.35 if shot.grenade else 1.0, GRENADE_COLOR if shot.grenade else COLOR)
 		_trails.append([at - way * length, at])
 		i += 1
 	_cores.multimesh.visible_instance_count = i
 	for one: Array in _flown:
 		if i >= MOST:
 			break
-		_draw_trail(i, one[0], one[1], one[2], 1.0 - (_clock - one[3]) / LINGER)
+		_draw_trail(i, one[0], one[1], one[2], 1.0 - (_clock - one[3]) / LINGER, one[4])
 		i += 1
 	_tails.multimesh.visible_instance_count = i
 
 
-func _draw_trail(i: int, tail: Vector3, head: Vector3, radius: float, left: float) -> void:
+func _draw_trail(i: int, tail: Vector3, head: Vector3, radius: float, left: float, color: Color) -> void:
 	var way := tail.direction_to(head)
 	if way == Vector3.ZERO:
 		way = Vector3.FORWARD
 	var turned := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.99 else Vector3.RIGHT)
 	_tails.multimesh.set_instance_transform(i, Transform3D(turned.scaled_local(Vector3(radius * WIDE, radius * WIDE, maxf(tail.distance_to(head), 0.0001))), head))
-	_tails.multimesh.set_instance_color(i, Color(COLOR.lerp(Color.WHITE, 0.15), left))
+	_tails.multimesh.set_instance_color(i, Color(color.lerp(Color.WHITE, 0.15), left))

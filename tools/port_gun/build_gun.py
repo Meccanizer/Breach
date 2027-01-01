@@ -216,8 +216,10 @@ def main():
     before = [np.asarray(Image.open("%s_%s.png" % (gun["old_pictures"], k)).convert("RGB")) for k in ("color", "normal", "orm")]
     kept = {name: old.mesh(name) for name in gun["keep"]}
     body = old.mesh("Rifle")
-    low, top = np.array(gun["keep_pieces"]["box"], np.float32)
-    pieces = [f for f in groups(body, body[0]) if (body[0][body[3][f]] >= low).all() and (body[0][body[3][f]] <= top).all()]
+    pieces = []
+    if "keep_pieces" in gun:
+        low, top = np.array(gun["keep_pieces"]["box"], np.float32)
+        pieces = [f for f in groups(body, body[0]) if (body[0][body[3][f]] >= low).all() and (body[0][body[3][f]] <= top).all()]
     if pieces:
         kept["Rifle"] = only(body, np.concatenate(pieces))
     patches = []
@@ -244,8 +246,17 @@ def main():
     if "Rifle" in kept:
         parts["Rifle"] = joined([parts["Rifle"], kept.pop("Rifle")] + [box(*b, (6 / SIDE, (SIDE + 6) / high)) for b in gun.get("boxes", [])])
     for name, m in {**parts, **kept}.items():
+        if name not in [n.get("name") for n in old.j["nodes"]]: # a part the old gun has none of, such as a belt: beside the magazine
+            beside = next(i for i, n in enumerate(old.j["nodes"]) if n.get("name") == "Magazine")
+            old.j["meshes"].append({"name": name, "primitives": [{}]})
+            old.j["nodes"].append({"name": name, "mesh": len(old.j["meshes"]) - 1})
+            next(n for n in old.j["nodes"] if beside in n.get("children", []))["children"].append(len(old.j["nodes"]) - 1)
         old.put(name, m)
         print(name, len(m[3]), "triangles")
+    # a part this gun doesn't have keeps its node, which clips and code look for, but not the old gun's shape
+    for n in old.j["nodes"]:
+        if "mesh" in n and n["name"] != "Arms" and n["name"] not in parts and n["name"] not in gun["keep"]:
+            del n["mesh"]
     for name, where in gun.get("nodes", {}).items():
         old.node(name)["translation"] = where
     # clips may hold these still at their old place

@@ -1,7 +1,8 @@
 """After build_gun.py: puts a Source model's own movements on the game's arms and on the gun's parts.
   python tools/port_gun/anim_from_mdl.py <gun.json> <model without .mdl>     from the project root
 Rewrites the clips of <out>.glb. The gun and the hands' places relative to it are copied; the elbows are worked out for the
-game's longer arms. Clips the model has none of (walk, sprint and so on) keep the old gun's movement on top of the new hold.
+game's longer arms. A part in "rest" (see from_mdl.py) stays there; a clip moves it only if its "moves" names it:
+{part: [from, to]} in seconds, and a third value true hides it until then. Clips the model has none of (walk, sprint and so on) keep the old gun's movement on top of the new hold.
 """
 import json
 import sys
@@ -61,11 +62,11 @@ mdl.load(sys.argv[2])
 g, old = Glb(gun["out"] + ".glb"), Glb(gun["old"])
 bone = {b["name"]: i for i, b in enumerate(mdl.bones)}
 bind = mdl_anim.bind()
-idle = mdl_anim.pose("idle", 0)
+idle = mdl_anim.pose(gun.get("idle", "idle"), 0)
 F = bone[gun.get("frame", "ak_frame")]
 PARTS = gun.get("parts", PARTS)
 # an assembled gun's meshes were placed against the frame bone itself
-frame_bind = np.eye(4) if "assembly" in gun else bind[F]
+frame_bind = np.eye(4) if "assembly" in gun else mdl_anim.yawed(bind[F], gun.get("yaw", 0))
 M = np.eye(4)
 M[:3, :3] = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]]) * gun["scale"]
 M[:3, 3] = gun["move"]
@@ -111,18 +112,118 @@ def pose_of(clip, t):
     return {k: at(v, t) for k, v in before[clip].items()}
 
 
+RESTS = {part: mdl_anim.pose(*where) for part, where in gun.get("rest", {}).items()}
+LEAP = 4.0 # units between two frames: the model swaps the part for another there, so it must not be seen on the way
+
+
 def source(clip, f):
     fps, frames = mdl_anim.animations()[clip][:2]
     a = min(int(f), frames - 1)
     b = min(a + 1, frames - 1)
     pa, pb, k = mdl_anim.pose(clip, a), mdl_anim.pose(clip, b), f - int(f)
     out = []
+    swapped = {bone[name] for name in PARTS.values() if np.linalg.norm((np.linalg.inv(pa[F]) @ pa[bone[name]] - np.linalg.inv(pb[F]) @ pb[bone[name]])[:3, 3]) > LEAP}
     for x, y in zip(pa, pb):
         m = x * (1 - k) + y * k
         u, _, v = np.linalg.svd(m[:3, :3])
         m[:3, :3] = u @ v
         out.append(m)
+    near = pa if k < 0.5 else pb
+    for i in swapped: # where the nearer frame has it, against the gun as it is now
+        out[i] = out[F] @ np.linalg.inv(near[F]) @ near[i]
     return out
+
+
+def easy_arm(side, shoulder, elbow, wrist, palm, R_hand, theirs, l1, l2):
+    """An arm for "easy_wrists": where the hand would be bent too far back, the forearm comes from where the model's own does, and
+    the shoulder, which is out of sight, gives way. The forearm turns with the hand, so the wrist is never wrung."""
+    upper, fore, mid, hand = side + "_upper_arm", side + "_forearm", side + "_forearm_twist", side + "_hand"
+    mine, theirs = unit(wrist - elbow), unit(theirs)
+    bent = np.degrees(np.arccos(np.clip(palm @ mine, -1, 1)))
+    k = np.clip((bent - 45) / 25, 0, 1)
+    k = k * k * (3 - 2 * k)
+    way = unit(mine * (1 - k) + theirs * k)
+    elbow = wrist - way * l2
+    R_up = quat_matrix(held("idle", upper, "rotation", 0))
+    along = unit(elbow - shoulder + R_up[:, 1]) # as if from a meter further back, so that it can't swing round when the elbow comes close
+    R_up = arc(R_up[:, 1], along) @ R_up
+    first = quat_matrix(held("idle", hand, "rotation", 0))
+    R_fore = R_hand @ first.T
+    R_fore = arc(R_fore[:, 1], way) @ R_fore
+    out = {upper: (elbow - along * l1, R_up), fore: (rest_t[fore], R_up.T @ R_fore), hand: (rest_t[hand], R_fore.T @ R_hand)}
+    for name in (side + "_forearm_twist_1", side + "_forearm_twist_2", mid):
+        out[name] = (rest_t[name], np.eye(3))
+    return out
+
+
+GRIP = gun.get("grip", 0) # how far the game's longer fingers close onto the gun where a hand holds it: 1 as near as the model's own
+
+
+def holds(P, n):
+    """GRIP when this hand of the model is where it holds the gun or the pump in its standing clip, 0 from 3 cm away."""
+    hand = bone[n + "Hand"]
+    off = min(np.linalg.norm((np.linalg.inv(P[k]) @ P[hand] - np.linalg.inv(idle[k]) @ idle[hand])[:3, 3]) for k in (F, bone[PARTS["Bolt"]]))
+    k = np.clip(1 - off * gun["scale"] / 0.03, 0, 1)
+    return GRIP * k * k * (3 - 2 * k)
+
+
+def closed(joints, tip, l1, l2, share):
+    """Directions of a finger's three bones: its third joint is drawn to where the model has it, the second bends outward for that."""
+    first, second = unit(joints[1] - joints[0]), unit(joints[2] - joints[1])
+    to = first * l1 + second * l2
+    to = to + (joints[2] - joints[0] - to) * share
+    d = np.clip(np.linalg.norm(to), abs(l1 - l2) * 1.2, (l1 + l2) * 0.999)
+    line = unit(to)
+    outward = -(tip - line * (line @ tip))
+    if np.linalg.norm(outward) < 0.15: # straight: nothing says which way it bends
+        return first, second, tip
+    x = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
+    joint = line * x + unit(outward) * np.sqrt(max(0, l1 * l1 - x * x))
+    now = unit(line * d - joint)
+    return unit(joint), now, arc(second, now) @ tip
+
+
+def fingers_of(side, n, R_hand, local, P, point, way):
+    out = {}
+    grip = holds(P, n) if GRIP else 0
+    for finger, digit in FINGERS.items():
+        parent, made_at = R_hand, np.eye(3)
+        knuckles = unit(local["index"] - local["little"])
+        knuckles_src = unit(bind[bone[n + "Finger1"]][:3, 3] - bind[bone[n + "Finger4"]][:3, 3])
+        chain = [n + "Finger" + digit, n + "Finger%s1" % digit, n + "Finger%s2" % digit]
+        ways = None
+        if grip and finger != "thumb" and (side, finger) != ("right", "index"):
+            l1, l2 = (np.linalg.norm(rest_t["%s_%s_%d" % (side, finger, j)]) for j in (2, 3))
+            ways = closed([point(c) for c in chain], unit(way(chain[2])[:, 0]), l1, l2, grip)
+        for j in range(3):
+            name = "%s_%s_%d" % (side, finger, j + 1)
+            base = parent @ quat_matrix(rest_q[name])
+            target = ways[j] if ways else point(chain[j + 1]) - point(chain[j]) if j < 2 else way(chain[j])[:, 0]
+            # which way round it is: the line of the knuckles, carried along with this joint, the same on both hands
+            made_at = made_at @ quat_matrix(rest_q[name])
+            mine = made_at.T @ knuckles
+            theirs = turn @ P[bone[chain[j]]][:3, :3] @ bind[bone[chain[j]]][:3, :3].T @ knuckles_src
+            ahead = np.array([0.0, 1.0, 0.0])
+            R = hand_frame(np.zeros(3), mine, ahead, np.zeros(3))
+            R = hand_frame(np.zeros(3), theirs, unit(target), np.zeros(3)) @ R.T
+            out[name] = (rest_t[name], parent.T @ R)
+            parent = R
+    return out
+
+
+def dipped(P, how, t):
+    """"dip" of a clip: {"times": [starts, is down, still down, is back], "depth": meters, "magazine_from": seconds}. The left hand
+    and the magazine sink out of view meanwhile: the model changes one magazine for the other there, within a frame."""
+    if "dip" not in how:
+        return P
+    a, b, c, d = how["dip"]["times"]
+    k = np.clip(min((t - a) / (b - a), (d - t) / (d - c)), 0, 1)
+    down = np.eye(4)
+    down[:3, 3] = np.linalg.inv(turn) @ np.array([0, -how["dip"]["depth"] * k * k * (3 - 2 * k), 0]) / gun["scale"]
+    moved = {bone[name] for name in bone if name.startswith("ValveBiped.Bip01_L_")}
+    if t >= how["dip"].get("magazine_from", 0):
+        moved.add(bone[PARTS["Magazine"]])
+    return [down @ m if i in moved else m for i, m in enumerate(P)]
 
 
 def posed(P, rolls):
@@ -134,7 +235,7 @@ def posed(P, rolls):
     out["Gun"] = (G[:3, 3], G[:3, :3])
     for part, name in PARTS.items():
         d = lambda Q: frame_bind @ np.linalg.inv(Q[F]) @ Q[bone[name]] @ np.linalg.inv(bind[bone[name]]) # the part against the gun
-        E = M @ d(P) @ np.linalg.inv(d(idle)) @ np.linalg.inv(M)
+        E = M @ d(P) @ np.linalg.inv(d(RESTS.get(part, idle))) @ np.linalg.inv(M)
         out[part] = (E[:3, :3] @ rest_t[part] + E[:3, 3], E[:3, :3])
     for side, S in (("left", "L"), ("right", "R")):
         n = "ValveBiped.Bip01_%s_" % S
@@ -160,6 +261,10 @@ def posed(P, rolls):
         pole = unit(pole - axis * (axis @ pole))
         along = (l1 * l1 - l2 * l2 + far * far) / (2 * far)
         elbow = shoulder + axis * along + pole * np.sqrt(max(0, l1 * l1 - along * along))
+        if gun.get("easy_wrists"):
+            out.update(easy_arm(side, shoulder, elbow, wrist, unit(palm - wrist), R_hand, turn @ (P[bone[n + "Hand"]] - P[bone[n + "Forearm"]])[:3, 3], l1, l2))
+            out.update(fingers_of(side, n, R_hand, local, P, point, way))
+            continue
         R_up = arc(R_up0[:, 1], elbow - shoulder) @ R_up0
         # the forearm's roll starts from the old hold, and follows the hand without ever jumping round
         R_fore0 = arc(R_up0[:, 1], elbow - shoulder) @ R_up0 @ quat_matrix(held("idle", fore, "rotation", 0))
@@ -179,24 +284,7 @@ def posed(P, rolls):
             out[name] = (rest_t[name], about_y(roll * share))
         R_mid = R_fore @ about_y(roll * 0.75)
         out[side + "_hand"] = (rest_t[side + "_hand"], R_mid.T @ R_hand)
-        for finger, digit in FINGERS.items():
-            parent, made_at = R_hand, np.eye(3)
-            knuckles = unit(local["index"] - local["little"])
-            knuckles_src = unit(bind[bone[n + "Finger1"]][:3, 3] - bind[bone[n + "Finger4"]][:3, 3])
-            chain = [n + "Finger" + digit, n + "Finger%s1" % digit, n + "Finger%s2" % digit]
-            for j in range(3):
-                name = "%s_%s_%d" % (side, finger, j + 1)
-                base = parent @ quat_matrix(rest_q[name])
-                target = point(chain[j + 1]) - point(chain[j]) if j < 2 else way(chain[j])[:, 0]
-                # which way round it is: the line of the knuckles, carried along with this joint, the same on both hands
-                made_at = made_at @ quat_matrix(rest_q[name])
-                mine = made_at.T @ knuckles
-                theirs = turn @ P[bone[chain[j]]][:3, :3] @ bind[bone[chain[j]]][:3, :3].T @ knuckles_src
-                ahead = np.array([0.0, 1.0, 0.0])
-                R = hand_frame(np.zeros(3), mine, ahead, np.zeros(3))
-                R = hand_frame(np.zeros(3), theirs, unit(target), np.zeros(3)) @ R.T
-                out[name] = (rest_t[name], parent.T @ R)
-                parent = R
+        out.update(fingers_of(side, n, R_hand, local, P, point, way))
     return {k: (t, to_quat(R)) for k, (t, R) in out.items()}
 
 
@@ -210,6 +298,11 @@ def values(posed_):
 
 hold = {}
 stand = values(posed(idle, hold))
+# clips may hide the magazine for a while with "gone": [from, to] in seconds: after the old one is thrown, until the new one is in the hand
+if any("gone" in how for how in gun["clips"].values()):
+    stand[("Magazine", "scale")] = np.ones(3)
+for part in RESTS:
+    stand.update({(part, "translation"): rest_t[part], (part, "rotation"): rest_q[part], (part, "scale"): np.ones(3)})
 # nodes the model does not move keep the old hold
 for key, v in pose_of("RESET", 0).items():
     stand.setdefault(key, v)
@@ -225,6 +318,28 @@ def rebased(clip, t):
         else:
             out[key] = stand[key] + v - first
     return out
+
+
+def shoved(p, t, length):
+    """"shove" of a gun, [x, y, z] like "held" in its .tres: the left arm pushes the door exactly as it was made (shove.json), from and back
+    to this gun's hold. Without it the arm only repeats the turns on top of its own hold, and the hand ends up anywhere."""
+    if "shove" not in gun:
+        return p
+    made = json.load(open("tools/port_gun/shove.json", encoding="utf-8"))
+    k = np.clip(min(t / 0.12, (length - t) / 0.2), 0, 1)
+    k = k * k * (3 - 2 * k)
+    for name, rows in made.items():
+        key = tuple(name.split(" "))
+        if name == "times" or key not in p:
+            continue
+        v = at((np.array(made["times"]), np.array(rows)), t) if len(rows) > 1 else np.array(rows[0])
+        if key == ("left_upper_arm", "translation"):
+            v = v - gun["shove"]
+        if key[1] == "rotation":
+            p[key] = unit(p[key] * (1 - k) + (v if v @ p[key] >= 0 else -v) * k)
+        else:
+            p[key] = p[key] * (1 - k) + v * k
+    return p
 
 
 def whole(key_of, t, clip):
@@ -254,6 +369,8 @@ for name in ("idle", "walk", "sprint", "dry_fire", "push_door"):
     frames = []
     for t in np.linspace(0, length, int(round(length * RATE)) + 1):
         p = carried(name, t) if name in ("idle", "walk", "sprint") else rebased(name, t)
+        if name == "push_door":
+            p = shoved(p, t, length)
         if name == "idle": # the shooting finger lies along the guard, as before
             for key in before[name]:
                 if key[0].startswith("right_index"):
@@ -263,11 +380,22 @@ for name in ("idle", "walk", "sprint", "dry_fire", "push_door"):
 for name, how in gun["clips"].items():
     fps, count = mdl_anim.animations()[how["from"]][:2]
     first, last = how.get("frames", [0, count - 1])
+    if how.get("still"): # one pose, such as the slide held back: the source's last, or the last of "frames"
+        posed_ = dict(stand)
+        posed_.update(values(posed(source(how["from"], last), dict(hold))))
+        clips[name] = [(0.0, posed_), (0.1, posed_)]
+        continue
     seconds = how.get("seconds", (last - first) / fps)
     frames, rolls = [], dict(hold)
     for t in np.linspace(0, seconds, int(round(seconds * RATE)) + 1):
         p = dict(stand)
-        p.update(values(posed(source(how["from"], first + (last - first) * t / seconds), rolls)))
+        p.update(values(posed(dipped(source(how["from"], first + (last - first) * t / seconds), how, t), rolls)))
+        for part in RESTS:
+            begin, end, hidden = (*how.get("moves", {}).get(part, [1, 0]), False)[:3]
+            if not begin <= t <= end:
+                p.update({key: stand[key] for key in stand if key[0] == part})
+                if hidden and t < begin:
+                    p[(part, "scale")] = np.full(3, 0.001)
         if name == "fire": # the end settles into the hold
             k = np.clip((t / seconds - 0.75) / 0.25, 0, 1)
             for key in p:
@@ -295,6 +423,10 @@ for name, how in gun["clips"].items():
         weights = np.exp(-0.5 * (np.arange(-6, 7) / 3.0) ** 2)
         for i, (_, p) in enumerate(frames):
             p[key] = unit(weights @ padded[i:i + 13])
+    if "gone" in how:
+        for t, p in frames:
+            if how["gone"][0] <= t < how["gone"][1]:
+                p[("Magazine", "scale")] = np.full(3, 0.001)
     clips[name] = frames
     # when the magazine has left the gun and when the bolt is furthest back, for the .tres
     away = [(t, np.linalg.norm(p[("Magazine", "translation")] - stand[("Magazine", "translation")])) for t, p in frames]

@@ -13,7 +13,8 @@ class GameWorld : public godot::Node3D {
     GDCLASS(GameWorld, godot::Node3D)
 
 public:
-    // gun: 0 pistol, 1 SMG, 2 rifle, 3 machine gun, 4 sniper, 5 shotgun
+    // gun: 0 pistol (M1911), 1 SMG (UZI), 2 rifle (AKM), 3 carbine (M4A1), 4 sniper, 5 shotgun, 6 Glock, 7 Deagle, 8 MP5,
+    // 9 DMR (SVD), 10 LMG (M249), 11 grenade launcher (M79), 12 RPK, 13 Bizon, 14 G36C
     // stray: meters off course after 10 m, at most. The same seed flies the same way on every computer.
     // owner: number of the person who fires; their own bullets never strike them.
     int fire(int gun, const godot::Vector3 &pos, const godot::Vector3 &dir, float stray, int64_t seed, int64_t owner, int rewind);
@@ -28,6 +29,8 @@ public:
     int panel_number(BreakablePanel *panel) const { return int(id_of(panel)); } // the same on every computer; 0 for none
     BreakablePanel *panel_by_number(int number) const { return panel_for(uint32_t(number)); }
     void blast(BreakablePanel *panel, const godot::Vector3 &world_pos, bool heavy);
+    // While `exploded` tells of a grenade: who fired it, 0 for nobody. -1 when it was a charge.
+    int64_t grenade_owner() const { return burst_by; }
     void use_door(BreakablePanel *door, const godot::Vector3 &user); // swings it open, away from the user, or shut
     void set_door(BreakablePanel *door, float angle, float target);  // in degrees: where it is and where it is going
     float door_target(BreakablePanel *door) const;
@@ -86,6 +89,7 @@ public:
     godot::Color smoke_at(const godot::Vector3 &pos) const; // its light, and how thick it is per meter as alpha
 
     godot::PackedInt32Array bullet_ids() const;
+    godot::PackedInt32Array bullet_guns() const; // in the same order
     godot::PackedVector3Array bullet_positions() const;
     godot::PackedVector3Array bullet_velocities() const;
 
@@ -99,7 +103,7 @@ private:
     void step();
     void redraw_walls(double delta);
     void announce(const core::Event &event);
-    void show_blast(BreakablePanel *panel, const std::vector<uint32_t> &walls, const godot::Vector3 &pos, bool heavy);
+    void show_blast(BreakablePanel *panel, const std::vector<uint32_t> &walls, const godot::Vector3 &pos, const godot::Vector3 &normal, bool heavy);
     BreakablePanel *panel_for(uint32_t id) const;
     uint32_t id_of(BreakablePanel *panel) const; // 0 when it is not part of this world
     void show_doors();
@@ -115,6 +119,7 @@ private:
     std::set<uint32_t> blasted;                          // and which of them were blown open
     std::vector<float> shown_angles;                     // where each door was last drawn
     uint32_t blasts = 0;
+    int64_t burst_by = -1;
     std::vector<std::pair<float, int>> order; // puffs by distance
     godot::PackedFloat32Array buffer;
     godot::PackedFloat32Array bit_buffers[2];

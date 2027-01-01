@@ -44,6 +44,8 @@ func run() -> void:
 	game._lead(10.0)
 	game._lead(40.0)
 	check(game.phase == MatchRules.FIGHT, "Fight phase")
+	game.pack.items.clear() # whatever the dice gave the role, there is room for these two
+	game._packs[1].items.clear()
 	game.give_item("charge")
 	game.give_item("medkit")
 	player.held = false

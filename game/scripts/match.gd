@@ -30,6 +30,7 @@ const SHOULDER := 200.0 ## joules of somebody pushing through a broken window
 const REACH := 4.5 ## meters: things further away can't be taken, however late the message is
 const HEAL := Vector2(40.0, 10.0) ## health a medkit gives, and how much per second
 const BLASTS := {false: Vector2(110.0, 2.4), true: Vector2(190.0, 3.6)} ## damage right beside it, and how far it reaches
+const GRENADE := Vector2(190.0, 5.0) ## the same for one from the launcher
 const CHARGES: Array[String] = ["strip", "charge"] ## small and heavy
 const MOST_SHOWN_ROLES := 5 ## players per team; in bigger teams friends can't hurt each other
 const RING := [Vector2(0, 0), Vector2(1.1, 0), Vector2(-1.1, 0), Vector2(0, 1.1), Vector2(0, -1.1), Vector2(1.1, 1.1), Vector2(-1.1, -1.1), Vector2(1.1, -1.1),
@@ -851,16 +852,22 @@ static func is_armored(who: Vitals, gun: int, zone: int, shot := 0) -> bool:
 	return who.helmet_protects(shot) if gun >= 0 and zone == 0 else who.vest > 0 and (gun < 0 or zone in [1, 2])
 
 
+## For whoever hears `exploded`: the strength of what just went off.
+static func blast_of(from: GameWorld, heavy: bool) -> Vector2:
+	return GRENADE if from and from.grenade_owner() >= 0 else BLASTS[heavy]
+
+
 ## People right beside it get it worst; walls that still stand keep it off.
 func _on_exploded(_panel: BreakablePanel, at: Vector3, normal: Vector3, heavy: bool) -> void:
-	var blast: Vector2 = BLASTS[heavy]
+	var blast := blast_of(world, heavy)
+	var by := _blames if _blames else world.grenade_owner()
 	for id: int in teams:
 		if _gone.has(id):
 			continue
 		var chest: Vector3 = _place_of(id) + Vector3.UP * (_states[id][9] * 0.65 if _states.has(id) else 1.2)
 		var far := chest.distance_to(at)
 		if far < blast.y and BlastEffects.exposed(world, at, normal, chest):
-			hurt(id, 1, -1, blast.x * (1.0 - far / blast.y), chest, (chest - at).normalized(), _blames if _blames else id)
+			hurt(id, 1, -1, blast.x * (1.0 - far / blast.y), chest, (chest - at).normalized(), by if by > 0 else id)
 
 
 ## The stripes block players. Charges must touch the first physical surface beyond them.
@@ -984,7 +991,7 @@ func _on_exposed(about: Array) -> void:
 
 
 func _tell_equipment(id: int) -> void:
-	var items: int = _packs[id].appearance()
+	var items: PackedInt64Array = _packs[id].appearance()
 	if appearances.get(id) != items and not is_dead(id):
 		_say(&"equipment", [id, items])
 
@@ -1271,6 +1278,10 @@ func practice_pack() -> void:
 		pack.guns.append(gun_name(gun.gun))
 		pack.rounds[pack.guns[-1]] = gun.magazine
 	fill_magazines()
+	for gun in pack.guns: # with everything carried the pouches would run out
+		if pack.guns.size() > Gear.MOST_GUNS and pack.magazines.get(gun, []).size() < 2:
+			pack.magazines[gun] = [Gear.magazine_of(gun), Gear.magazine_of(gun)]
+	_arm()
 
 
 ## Full guns, as many full magazines as fit, the same number for each gun, and charges to try out.

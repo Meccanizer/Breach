@@ -190,11 +190,11 @@ void GameWorld::apply_changes(const PackedByteArray &bytes) {
     std::memcpy(changes.data(), bytes.ptr(), size_t(bytes.size()));
     for (const core::Change &change : changes) {
         const std::vector<uint32_t> walls = world.apply(change);
-        if (walls.empty()) continue;
+        if (walls.empty() || change.type == core::Change::Burst) continue; // grenades are shown in the next step
         BreakablePanel *panel = panel_for(change.panel);
         if (change.type == core::Change::Blasted && panel) {
             const float z = change.from_back ? -panel->get_thickness() : 0;
-            show_blast(panel, walls, panel->get_global_transform().xform(Vector3(change.at.x, change.at.y, z)), change.heavy);
+            show_blast(panel, walls, panel->get_global_transform().xform(Vector3(change.at.x, change.at.y, z)), panel->get_global_transform().basis.get_column(2).normalized(), change.heavy);
             continue;
         }
         (world.panel(change.panel).any_removed() ? changed : undrawn).insert(change.panel);
@@ -215,10 +215,10 @@ void GameWorld::blast(BreakablePanel *panel, const Vector3 &world_pos, bool heav
     const core::Blast kind = heavy ? core::Blast::Heavy : core::Blast::Strip;
     const uint32_t seed = found->second * 7919u + ++blasts;
     const bool from_back = local.z < -panel->get_thickness() * 0.5f;
-    show_blast(panel, world.blast(found->second, {float(local.x), float(local.y)}, kind, seed, from_back), world_pos, heavy);
+    show_blast(panel, world.blast(found->second, {float(local.x), float(local.y)}, kind, seed, from_back), world_pos, panel->get_global_transform().basis.get_column(2).normalized(), heavy);
 }
 
-void GameWorld::show_blast(BreakablePanel *panel, const std::vector<uint32_t> &walls, const Vector3 &world_pos, bool heavy) {
+void GameWorld::show_blast(BreakablePanel *panel, const std::vector<uint32_t> &walls, const Vector3 &world_pos, const Vector3 &normal, bool heavy) {
     for (uint32_t id : walls) {
         if (world.panel(id).any_removed()) {
             changed.insert(id);
@@ -227,7 +227,7 @@ void GameWorld::show_blast(BreakablePanel *panel, const std::vector<uint32_t> &w
             undrawn.insert(id); // held, but blackened
         }
     }
-    emit_signal("exploded", panel, world_pos, panel->get_global_transform().basis.get_column(2).normalized(), heavy);
+    emit_signal("exploded", panel, world_pos, normal, heavy);
 }
 
 bool GameWorld::strike(BreakablePanel *panel, const Vector3 &pos, const Vector3 &way, float energy) {
@@ -346,6 +346,11 @@ void GameWorld::step() {
     world.step();
     show_doors();
     for (const core::Event &event : world.take_events()) announce(event);
+    for (const core::Burst &burst : world.take_bursts()) {
+        burst_by = burst.owner;
+        show_blast(panel_for(burst.panel), burst.walls, to_godot(burst.pos), to_godot(burst.normal), true);
+        burst_by = -1;
+    }
     stepped = true;
     // However many bullets hit a wall in this step, it is opened once.
     for (uint32_t id : std::exchange(changed, {})) {
@@ -560,6 +565,12 @@ PackedInt32Array GameWorld::bullet_ids() const {
     return out;
 }
 
+PackedInt32Array GameWorld::bullet_guns() const {
+    PackedInt32Array out;
+    for (const core::Bullet &b : world.bullets()) out.push_back(b.kind);
+    return out;
+}
+
 PackedVector3Array GameWorld::bullet_positions() const {
     PackedVector3Array out;
     for (const core::Bullet &b : world.bullets()) out.push_back(to_godot(b.pos));
@@ -587,6 +598,7 @@ void GameWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_door", "door", "angle", "target"), &GameWorld::set_door);
     ClassDB::bind_method(D_METHOD("door_target", "door"), &GameWorld::door_target);
     ClassDB::bind_method(D_METHOD("blast", "panel", "world_pos", "heavy"), &GameWorld::blast);
+    ClassDB::bind_method(D_METHOD("grenade_owner"), &GameWorld::grenade_owner);
     ClassDB::bind_method(D_METHOD("adopt", "panel"), &GameWorld::adopt);
     ClassDB::bind_method(D_METHOD("draw_up", "blind", "share"), &GameWorld::draw_up);
     ClassDB::bind_method(D_METHOD("wreck", "panel"), &GameWorld::wreck);
@@ -634,6 +646,7 @@ void GameWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("bit_places", "form"), &GameWorld::bit_places);
     ClassDB::bind_method(D_METHOD("draw_bits", "onto", "chunks", "eye", "ahead", "fraction"), &GameWorld::draw_bits);
     ClassDB::bind_method(D_METHOD("bullet_ids"), &GameWorld::bullet_ids);
+    ClassDB::bind_method(D_METHOD("bullet_guns"), &GameWorld::bullet_guns);
     ClassDB::bind_method(D_METHOD("bullet_positions"), &GameWorld::bullet_positions);
     ClassDB::bind_method(D_METHOD("bullet_velocities"), &GameWorld::bullet_velocities);
 

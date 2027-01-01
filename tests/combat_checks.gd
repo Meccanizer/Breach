@@ -32,6 +32,8 @@ func run() -> void:
 	root.add_child(play)
 	game = play.game
 	game._on_asked(2, [], &"loaded")
+	while play.has_node("WarmUp"):
+		await process_frame
 	for frame in 15:
 		await physics_frame
 	game._lead(10.0)
@@ -134,7 +136,7 @@ func blast_checks() -> void:
 ## The gun in hand sets the pace, and bare hands don't keep the last gun's.
 func speed_checks() -> void:
 	var rifle = play.rifle
-	var expected := {"pistol": 5.2, "smg": 5.0, "shotgun": 4.5, "rifle": 4.2, "sniper": 3.6}
+	var expected := {"pistol": 5.2, "smg": 4.9, "shotgun": 4.5, "rifle": 4.2, "sniper": 3.7}
 	for gun: String in expected:
 		var stats := Gear.stats_of(gun)
 		rifle.give([stats], [stats.magazine], {})
@@ -150,7 +152,7 @@ func speed_checks() -> void:
 	rifle.switch_to(1)
 	await physics_frame
 	await physics_frame
-	check(is_equal_approx(play.player.run_speed, 5.0), "Switching guns changes the speed")
+	check(is_equal_approx(play.player.run_speed, 4.9), "Switching guns changes the speed")
 	game._arm()
 
 

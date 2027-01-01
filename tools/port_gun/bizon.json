@@ -1,0 +1,160 @@
+{
+  "shove": [
+    0,
+    0,
+    0
+  ],
+  "source": "ARC9 FA:S 2 (weapons/fas/smgs/bizon), supplied locally",
+  "vmt": true,
+  "wood_by_color": true,
+  "scale": 0.019,
+  "move": [
+    -0.0329,
+    0.0016,
+    0.1465
+  ],
+  "frame": "Framebone",
+  "idle": "idle",
+  "bones": {
+    "boltbone": "Bolt",
+    "magbone": "Magazine",
+    "triggerbone": "Trigger",
+    "safetybone": "Selector",
+    "mag2bone": null
+  },
+  "parts": {
+    "Bolt": "boltbone",
+    "Magazine": "magbone",
+    "Trigger": "triggerbone",
+    "Selector": "safetybone"
+  },
+  "choose": {
+    "hg": 0
+  },
+  "old": "game/art/rifle/rifle.glb",
+  "old_pictures": "game/art/rifle/rifle",
+  "keep": [],
+  "out": "game/art/bizon/bizon",
+  "plastic_magazine": false,
+  "easy_wrists": true,
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "rough.png",
+    "metal": "metal.png",
+    "open": "open.png"
+  },
+  "clips": {
+    "reload": {
+      "from": "reload"
+    },
+    "reload_empty": {
+      "from": "reload_empty"
+    },
+    "fire": {
+      "from": "fire",
+      "seconds": 0.3,
+      "strength": 0.35
+    },
+    "raise": {
+      "from": "holster",
+      "frames": [
+        31,
+        0
+      ],
+      "seconds": 0.45
+    },
+    "lower": {
+      "from": "holster"
+    }
+  },
+  "gun_sounds": {
+    "shot_bizon_1": [
+      "bizon_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_bizon_2": [
+      "bizon_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_bizon_3": [
+      "bizon_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_bizon_4": [
+      "bizon_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "far_bizon_1": [
+      "bizon_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_bizon_1": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_bizon_1": [
+      null,
+      0.05,
+      null
+    ],
+    "far_bizon_2": [
+      "bizon_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_bizon_2": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_bizon_2": [
+      null,
+      0.05,
+      null
+    ],
+    "mag_out_bizon": [
+      "bizon_magout.wav",
+      1.2,
+      null
+    ],
+    "mag_out_empty_bizon": [
+      "bizon_magout_empty.wav",
+      1.2,
+      null
+    ],
+    "mag_in_bizon": [
+      "bizon_magin.wav",
+      1.2,
+      null
+    ],
+    "rack_bizon": [
+      "bizon_boltpull.wav",
+      1.2,
+      null
+    ]
+  },
+  "nodes": {
+    "Muzzle": [
+      0,
+      -0.0187,
+      -0.3131
+    ],
+    "Ejector": [
+      0.0332,
+      -0.0109,
+      -0.0631
+    ],
+    "Torch": [
+      -0.03,
+      -0.0187,
+      -0.1931
+    ]
+  }
+}

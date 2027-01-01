@@ -1,0 +1,273 @@
+{
+  "rest": {
+    "Magazine": [
+      "reload_empty",
+      180
+    ],
+    "Round2": [
+      "reload_empty",
+      180
+    ],
+    "Round3": [
+      "reload_empty",
+      180
+    ],
+    "Round4": [
+      "reload_empty",
+      180
+    ],
+    "Round5": [
+      "reload_empty",
+      180
+    ]
+  },
+  "grip": 0.8,
+  "shove": [
+    0,
+    0,
+    0
+  ],
+  "source": "ARC9 FA:S 2 (weapons/fas/support/m24), supplied locally",
+  "vmt": true,
+  "wood_by_color": true,
+  "scale": 0.019,
+  "move": [
+    -0.0524,
+    0.0566,
+    0.0903
+  ],
+  "frame": "Dummy04",
+  "idle": "idle",
+  "bones": {
+    "Bone05": "Bolt",
+    "Bone15": "Magazine",
+    "Bone07": "Trigger",
+    "Bone79": "Round2",
+    "Bone81": "Round3",
+    "Bone83": "Round4",
+    "Bone85": "Round5",
+    "Dummy05": "Bolt",
+    "Bone17": "Bolt"
+  },
+  "parts": {
+    "Bolt": "Bone05",
+    "Magazine": "Bone15",
+    "Trigger": "Bone07",
+    "Round2": "Bone79",
+    "Round3": "Bone81",
+    "Round4": "Bone83",
+    "Round5": "Bone85"
+  },
+  "choose": {
+    "Cartridge": 0,
+    "Bipod": 0,
+    "Rail": 0
+  },
+  "old": "game/art/rifle/rifle.glb",
+  "old_pictures": "game/art/rifle/rifle",
+  "keep": [],
+  "out": "game/art/m24/m24",
+  "plastic_magazine": false,
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "rough.png",
+    "metal": "metal.png",
+    "open": "open.png"
+  },
+  "clips": {
+    "reload": {
+      "from": "reload_2",
+      "moves": {
+        "Round2": [
+          2.1,
+          4.1,
+          true
+        ],
+        "Round5": [
+          2.1,
+          4.1,
+          true
+        ],
+        "Round3": [
+          0,
+          4.1
+        ]
+      }
+    },
+    "reload_empty": {
+      "from": "reload_empty",
+      "moves": {
+        "Magazine": [
+          1.05,
+          9,
+          true
+        ],
+        "Round2": [
+          1.05,
+          9,
+          true
+        ],
+        "Round3": [
+          1.05,
+          9,
+          true
+        ],
+        "Round4": [
+          1.05,
+          9,
+          true
+        ],
+        "Round5": [
+          1.05,
+          9,
+          true
+        ]
+      }
+    },
+    "fire": {
+      "from": "fire",
+      "seconds": 0.3,
+      "strength": 0.35
+    },
+    "work_bolt": {
+      "from": "cock01",
+      "moves": {
+        "Round3": [
+          0,
+          0.9
+        ]
+      }
+    },
+    "raise": {
+      "from": "draw"
+    },
+    "lower": {
+      "from": "holster"
+    }
+  },
+  "gun_sounds": {
+    "shot_sniper_1": [
+      "m24_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_sniper_2": [
+      "m24_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_sniper_3": [
+      "m24_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_sniper_4": [
+      "m24_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "far_sniper_1": [
+      "m24_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_sniper_1": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_sniper_1": [
+      null,
+      0.05,
+      null
+    ],
+    "far_sniper_2": [
+      "m24_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_sniper_2": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_sniper_2": [
+      null,
+      0.05,
+      null
+    ],
+    "mag_out_sniper": [
+      "m24_boltback.wav",
+      1.2,
+      null
+    ],
+    "mag_out_empty_sniper": [
+      "m24_boltback.wav",
+      1.2,
+      null
+    ],
+    "mag_in_sniper": [
+      "m24_insert1.wav",
+      1.2,
+      null
+    ],
+    "rack_sniper": [
+      "m24_boltforward.wav",
+      1.2,
+      null
+    ],
+    "bolt_up_sniper": [
+      "m24_boltup.wav",
+      1.2,
+      null
+    ],
+    "bolt_down_sniper": [
+      "m24_boltdown.wav",
+      1.2,
+      null
+    ],
+    "load_sniper_1": [
+      "m24_insert1.wav",
+      1.2,
+      null
+    ],
+    "load_sniper_2": [
+      "m24_insert2.wav",
+      1.2,
+      null
+    ],
+    "load_sniper_3": [
+      "m24_insert3.wav",
+      1.2,
+      null
+    ],
+    "load_sniper_4": [
+      "m24_insert4.wav",
+      1.2,
+      null
+    ],
+    "load_sniper_5": [
+      "m24_insert5.wav",
+      1.2,
+      null
+    ]
+  },
+  "nodes": {
+    "Muzzle": [
+      0,
+      0.0192,
+      -0.8511
+    ],
+    "Ejector": [
+      0.0508,
+      0.0106,
+      -0.0146
+    ],
+    "Torch": [
+      -0.03,
+      0.0192,
+      -0.7311
+    ]
+  }
+}

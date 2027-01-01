@@ -4,34 +4,23 @@
 
 [resource]
 script = ExtResource("1")
-title = "Pistol"
+title = "M1911"
 gun = 0
-rounds_per_minute = 350.0
-magazine = 15
-reload_time = 1.1
-empty_reload_time = 1.4
+rounds_per_minute = 380.0
+magazine = 8
+chamber = 1
+reload_time = 2.17
+empty_reload_time = 2.33
 aim_time = 0.18
-stray = 0.016
-kick = 0.9
+stray = 0.015
+kick = 1.35
 run_speed = 5.2
 catch_up = 0.03
 waver = 0.0
-model = "res://art/pistol/pistol.glb"
-rear_sight = Vector3(0, 0.0032, 0.066)
-front_sight = Vector3(0, 0.0026, -0.105)
+model = "res://art/m1911/m1911.glb"
+rear_sight = Vector3(0.0001, -0.0107, 0.0439)
+front_sight = Vector3(0.0001, -0.0107, -0.0935)
 eye_to_rear = 0.44
-held = Vector3(0, 0.075, 0)
-moments = {
-"fire": {
-"case_out": 0.024
-},
-"push_door": {
-"door_pushed": 0.31
-},
-"reload": {
-"magazine_dropped": 0.42
-},
-"reload_empty": {
-"magazine_dropped": 0.265
-}
-}
+held = Vector3(-0.02, 0.13, -0.11)
+moments = {"push_door": {"door_pushed": 0.31}, "fire": {"case_out": 0.024}, "reload": {"magazine_dropped": 0.5}, "reload_empty": {"magazine_dropped": 0.417}}
+reload_sounds = {"reload": [0.345, 1.14], "reload_empty": [0.345, 1.14, 1.44]}

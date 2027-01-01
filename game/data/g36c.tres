@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WeaponStats" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "G36C"
+gun = 14
+rounds_per_minute = 750.0
+magazine = 30
+chamber = 1
+reload_time = 2.17
+empty_reload_time = 3.0
+aim_time = 0.25
+stray = 0.01
+kick = 0.95
+run_speed = 4.5
+catch_up = 0.11
+waver = 0.0
+model = "res://art/g36c/g36c.glb"
+rear_sight = Vector3(0, 0.0804, 0.0432)
+front_sight = Vector3(0, 0.0804, -0.2234)
+moments = {"push_door": {"door_pushed": 0.31}, "fire": {"case_out": 0.05}, "reload": {"magazine_dropped": 1.07}, "reload_empty": {"magazine_dropped": 1.07}}
+reload_sounds = {"reload": [0.43, 1.49], "reload_empty": [0.43, 1.49, 2.14]}

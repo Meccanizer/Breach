@@ -5,6 +5,7 @@ extends Node3D
 signal fired(muzzle: Transform3D)
 signal shot(gun: int, from: Vector3, way: Vector3, stray: float, dice: int) ## all it takes to repeat it on another computer
 signal reloaded ## the new magazine is in, or one more shell
+signal loading(step: String, seconds: float) ## one step of loading loose shells begins: the clip of GunModel, and how long it takes
 signal racked ## loading shells ends with working the pump
 signal clicked ## the trigger was pulled on an empty gun
 signal recoiled(turn: Vector2) ## the view should turn by this many degrees: x left, y up
@@ -489,8 +490,10 @@ func reload(wanted := -1) -> void:
 func _load(what: String, seconds: float) -> void:
 	_loading = what
 	_reload_left += seconds # what the last step ran over is not lost
+	var clip := "load_end_empty" if what == "end" and racks else "load_" + what
+	loading.emit(clip, seconds)
 	if model:
-		model.load_shells("load_end_empty" if what == "end" and racks else "load_" + what, seconds)
+		model.load_shells(clip, seconds)
 
 
 ## One step of loading shells is over: the next one.

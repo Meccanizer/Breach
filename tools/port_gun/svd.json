@@ -1,0 +1,156 @@
+{
+  "grip": 0.8,
+  "shove": [
+    0,
+    0,
+    0
+  ],
+  "source": "ARC9 FA:S 2 (weapons/fas/support/svd), supplied locally",
+  "vmt": true,
+  "wood_by_color": true,
+  "scale": 0.019,
+  "move": [
+    -0.045,
+    0.0542,
+    0.0563
+  ],
+  "frame": "SVD Receiver",
+  "idle": "idle",
+  "bones": {
+    "Magazine001": "Bolt",
+    "Magazine": "Magazine",
+    "Safety": "Selector"
+  },
+  "parts": {
+    "Bolt": "Magazine001",
+    "Magazine": "Magazine",
+    "Selector": "Safety"
+  },
+  "choose": {},
+  "old": "game/art/rifle/rifle.glb",
+  "old_pictures": "game/art/rifle/rifle",
+  "keep": [],
+  "out": "game/art/svd/svd",
+  "plastic_magazine": false,
+  "easy_wrists": true,
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "rough.png",
+    "metal": "metal.png",
+    "open": "open.png"
+  },
+  "clips": {
+    "reload": {
+      "from": "reload"
+    },
+    "reload_empty": {
+      "from": "reload_empty"
+    },
+    "fire": {
+      "from": "fire",
+      "seconds": 0.3,
+      "strength": 0.35
+    },
+    "raise": {
+      "from": "deploy"
+    },
+    "lower": {
+      "from": "holster"
+    }
+  },
+  "gun_sounds": {
+    "shot_dmr_1": [
+      "svd_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_dmr_2": [
+      "svd_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_dmr_3": [
+      "svd_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_dmr_4": [
+      "svd_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "far_dmr_1": [
+      "svd_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_dmr_1": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_dmr_1": [
+      null,
+      0.05,
+      null
+    ],
+    "far_dmr_2": [
+      "svd_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_dmr_2": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_dmr_2": [
+      null,
+      0.05,
+      null
+    ],
+    "mag_out_dmr": [
+      "svd_magout.wav",
+      1.2,
+      null
+    ],
+    "mag_out_empty_dmr": [
+      "svd_magout_empty.wav",
+      1.2,
+      null
+    ],
+    "mag_in_dmr": [
+      "svd_magin.wav",
+      1.2,
+      null
+    ],
+    "rack_dmr": [
+      "svd_boltforward.wav",
+      1.2,
+      null
+    ],
+    "bolt_back_dmr": [
+      "svd_boltback.wav",
+      1.2,
+      null
+    ]
+  },
+  "nodes": {
+    "Muzzle": [
+      0,
+      0.0101,
+      -0.8702
+    ],
+    "Ejector": [
+      0.0432,
+      0.0177,
+      -0.1664
+    ],
+    "Torch": [
+      -0.03,
+      0.0101,
+      -0.7502
+    ]
+  }
+}

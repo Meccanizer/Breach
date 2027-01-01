@@ -1,6 +1,6 @@
 """A gun's sounds from single recordings of it (16 bit .wav), instead of cut_sounds.py.
   python tools/port_gun/gun_sounds.py <gun.json> <folder with the recordings>     from the project root
-"gun_sounds" in the json: game file -> [recording, seconds to keep, loudness of the first third of a second in dB or null].
+"gun_sounds" in the json: game file -> [recording, or a list of [recording, seconds from the start] to lay over each other, seconds to keep, loudness of the first third of a second in dB or null].
 A recording of null writes silence, for layers the shot's own recording already has.
 """
 import json
@@ -9,15 +9,24 @@ import wave
 
 import numpy as np
 
+
+def read(name):
+    with wave.open("%s/%s" % (folder, name)) as w:
+        assert w.getsampwidth() == 2, "only 16 bit: " + name
+        return np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, w.getnchannels()).mean(1) / 32768, w.getframerate()
+
+
 gun, folder = json.load(open(sys.argv[1], encoding="utf-8")), sys.argv[2]
 for out, (name, seconds, loud) in gun["gun_sounds"].items():
     if name is None:
         x, rate = np.zeros(int(seconds * 44100)), 44100
     else:
-        with wave.open("%s/%s" % (folder, name)) as w:
-            rate = w.getframerate()
-            assert w.getsampwidth() == 2, "only 16 bit: " + name
-            x = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, w.getnchannels()).mean(1) / 32768
+        parts = [(read(file), at) for file, at in ([[name, 0]] if isinstance(name, str) else name)]
+        rate = parts[0][0][1]
+        assert all(part[1] == rate for part, _ in parts), "recordings of different rates: " + out
+        x = np.zeros(max(int(at * rate) + len(part[0]) for part, at in parts))
+        for part, at in parts:
+            x[int(at * rate):int(at * rate) + len(part[0])] += part[0]
         x = x[:int(seconds * rate)]
         if loud is not None:
             x = x * 10 ** (loud / 20) / np.sqrt((x[:int(0.33 * rate)] ** 2).mean())

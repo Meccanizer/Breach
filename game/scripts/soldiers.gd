@@ -63,6 +63,12 @@ func spawn(is_friend: bool, eye: Vector3, ahead: Vector3) -> Avatar:
 			"pitch": 0.0, "velocity": Vector3.ZERO, "height": Avatar.STAND, "in_air": false, "gun": stats.gun if stats else -1, "torch": false}}
 	_all.append(one)
 	one.take_state(_about[_next].state, _clock)
+	var pack := Gear.Pack.of_role(role)
+	one.show_equipment(pack.appearance())
+	var worn := Gear.Pack.new() # nothing drops from a soldier, so armor stays on the body
+	worn.helmet = pack.helmet
+	worn.vest = pack.vest
+	one.stays_on = worn.appearance()[0]
 	_next += 1
 	var wears: Array[String] = []
 	if what.vest:
@@ -127,7 +133,7 @@ func _on_body_hit(id: int, zone: int, gun: int, damage: float, at: Vector3, way:
 
 
 func _on_exploded(_panel: BreakablePanel, at: Vector3, normal: Vector3, heavy: bool) -> void:
-	var blast: Vector2 = Match.BLASTS[heavy]
+	var blast := Match.blast_of(world, heavy)
 	for one: Avatar in _all.duplicate():
 		var chest := one.global_position + Vector3.UP * 1.2
 		var far := chest.distance_to(at)

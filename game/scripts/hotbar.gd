@@ -57,7 +57,9 @@ func _fill() -> void:
 		var spare := 0
 		for left: int in pack.magazines.get(gun, []):
 			spare += left if stats.loose else 1
-		_add(gun, str(rifle.guns.find(stats) + 1), "%d +%d" % [rifle.rounds_in(stats), spare], not busy and rifle.is_armed() and rifle.stats == stats)
+		var at := rifle.guns.find(stats)
+		_add(gun, str(at + 1) if at >= 0 and at < 4 else "", # a fifth gun, in free play, is on the wheel only
+				 "%d +%d" % [rifle.rounds_in(stats), spare], not busy and rifle.is_armed() and rifle.stats == stats)
 	for gun: String in pack.magazines:
 		if not gun in pack.guns:
 			_add("ammo_" + gun, "", "x%d" % pack.magazines[gun].size(), false)
@@ -69,18 +71,24 @@ func _fill() -> void:
 	if busy and not pack.items.has(in_use) and not in_use in Match.CHARGES:
 		_add(in_use, KEYS.get(in_use, ""), "", true) # the last one, just now
 	for i in slots.size():
-		slots[i].middle = _on_circle((i - (slots.size() - 1) / 2.0) * APART)
+		slots[i].middle = _on_circle((i - (slots.size() - 1) / 2.0) * _apart())
+
+
+## Closer together when there are too many to fit above the ammo bar, as in free play.
+func _apart() -> float:
+	var room := size.y - AmmoView.SIZE.y - 28 - ABOVE - PLATE.y
+	return minf(APART, room / maxf(slots.size() - 1, 1.0))
 
 
 ## The place this far below the middle of the half circle.
 func _on_circle(down: float) -> Vector2:
-	var half := (slots.size() - 1) / 2.0 * APART
+	var half := (slots.size() - 1) / 2.0 * _apart()
 	var radius := maxf(half * BEND, 1.0)
 	return Vector2(size.x - EDGE - PLATE.x / 2 - sqrt(maxf(0.0, radius * radius - down * down)) + sqrt(radius * radius - half * half), size.y - AmmoView.SIZE.y - 28 - ABOVE - PLATE.y / 2 - half + down)
 
 
 func _add(item: String, key: String, count: String, chosen: bool) -> void:
-	slots.append({"item": item, "key": Settings.label_for(key), "count": count, "chosen": chosen, "middle": Vector2.ZERO})
+	slots.append({"item": item, "key": Settings.label_for(key) if key else "", "count": count, "chosen": chosen, "middle": Vector2.ZERO})
 
 
 ## Where it is drawn; an empty Rect2 when one doesn't carry it.
@@ -93,7 +101,7 @@ func rect_of(item: String) -> Rect2:
 
 func _rect(slot: Dictionary) -> Rect2:
 	var glow := smoothstep(0.0, 1.0, _glow.get(slot.item, 0.0))
-	var big := PLATE * lerpf(1.0, 1.14, glow)
+	var big := PLATE * lerpf(minf(1.0, _apart() / PLATE.y), 1.14, glow)
 	return Rect2(slot.middle - big / 2 - Vector2(OUT * glow, 0), big)
 
 
@@ -102,7 +110,7 @@ func _rect(slot: Dictionary) -> Rect2:
 func _draw() -> void:
 	if slots.size() > 2: # a thin line behind them holds them together
 		var line := PackedVector2Array()
-		var half := (slots.size() - 1) / 2.0 * APART
+		var half := (slots.size() - 1) / 2.0 * _apart()
 		for i in 33:
 			line.append(_on_circle(lerpf(-half, half, i / 32.0)) + Vector2(PLATE.x / 2 + 14, 0))
 		draw_polyline(line, Color(HudLook.PAPER, 0.3), 1.5, true)

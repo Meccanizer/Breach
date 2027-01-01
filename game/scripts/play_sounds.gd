@@ -3,7 +3,7 @@ extends Node
 ## Lets one hear what people do and how the round goes: steps, guns, hands, clock, winning. Sounds itself hears what
 ## happens to walls, things and bodies.
 
-const HEAVY_GUNS: Array[int] = [2, 3, 4] ## with the deeper magazine sounds
+const HEAVY_GUNS: Array[int] = [2, 3, 4, 9, 10, 12, 14] ## with the deeper magazine sounds
 const MAG_IN := 0.62 ## share of a reload after which the new magazine is in, and the slide or bolt racked
 const RACK := 0.82
 const PUMP := 0.3 ## seconds after the last shell
@@ -34,9 +34,12 @@ func _ready() -> void:
 		if rifle.ammo > 0: # after the last one it is only worked when there are new ones
 			_work(gun, rifle.global_position))
 	rifle.reloaded.connect(func() -> void:
-		if rifle.stats.loose:
+		if rifle.stats.loose and not rifle.stats.reload_sounds.has("load_shell"):
 			sounds.at("shell_in", rifle.global_position))
-	rifle.racked.connect(func() -> void: sounds.later("pump", PUMP, rifle.global_position))
+	rifle.racked.connect(func() -> void:
+		if not rifle.stats.reload_sounds.has("load_end_empty"):
+			sounds.later("pump", PUMP, rifle.global_position))
+	rifle.loading.connect(func(step: String, _seconds: float) -> void: _hear_clip(rifle.stats, step, rifle.global_position))
 	rifle.clicked.connect(func() -> void: sounds.at("dry", rifle.global_position))
 	_gun = rifle.stats
 	if melee:
@@ -179,16 +182,31 @@ func _hear_my_gun() -> void:
 	_reloading = rifle.reloading
 
 
+## Plays what a gun's stats name for a clip, stretched as the clip is. False when they name nothing.
+func _hear_clip(stats: WeaponStats, clip: String, place: Vector3, rate := 1.0, wait := 0.0) -> bool:
+	if stats == null or not stats.reload_sounds.get(clip) is Dictionary:
+		return false
+	for sound: String in stats.reload_sounds[clip]:
+		var times: Variant = stats.reload_sounds[clip][sound]
+		for at: float in (times if times is Array else [times]):
+			sounds.later(sound, wait + at * rate, place)
+	return true
+
+
 func _reload_at(place: Vector3, gun: int, seconds: float, racks: bool) -> void:
 	var stats := Gear.stats_of(Match.gun_name(gun))
 	if stats and stats.loose:
 		var shells := roundi((seconds - stats.load_start - stats.load_end) / stats.load_shell)
 		for i in shells:
+			if _hear_clip(stats, "load_shell", place, 1.0, stats.load_start + stats.load_shell * i):
+				continue
 			sounds.later("shell_in", stats.load_start + stats.load_shell * (i + 1), place)
 		return
 	var kind := "_heavy" if gun in HEAVY_GUNS else "_light"
 	var when := [seconds * 0.22, seconds * (MAG_IN if racks else 0.75), seconds * RACK]
 	var clip := "reload_empty" if racks else "reload"
+	if stats and _hear_clip(stats, clip, place, seconds / (stats.empty_reload_time if racks else stats.reload_time)):
+		return
 	if stats and stats.reload_sounds.has(clip): # measured on this gun's own movements
 		var length := stats.empty_reload_time if racks else stats.reload_time
 		when = stats.reload_sounds[clip].map(func(at: float) -> float: return at * seconds / length)
@@ -220,7 +238,9 @@ func _work(gun: int, place: Vector3) -> void:
 	if not gun in Sounds.BY_HAND:
 		return
 	var out: float = Gear.stats_of(Match.gun_name(gun)).moments.get("work_bolt", {}).get("case_out", 0.4)
-	if gun == 5:
+	if _hear_clip(Gear.stats_of(Match.gun_name(gun)), "work_bolt", place):
+		pass
+	elif gun == 5:
 		sounds.later("pump", maxf(0.0, out - 0.11), place)
 	else:
 		sounds.later("bolt_back", maxf(0.0, out - 0.2), place)

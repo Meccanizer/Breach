@@ -65,9 +65,10 @@ func _draw() -> void:
 	var spares := rifle.spares(rifle.stats)
 	var free := maxi(0, game.pack.room() - game.pack.count_magazines()) if game else 0
 	var x := 40.0
+	var squeeze := minf(1.0, (SIZE.x - 150.0) / maxf(spares.size() * 23.0 + free * 17.0, 1.0)) # a deep load stands closer
 	for left: int in spares:
 		HudLook.magazine(self, Vector2(x, 66), 38, gun, left)
-		x += 23
+		x += 23 * squeeze
 	for i in free:
 		HudLook.pouch(self, Vector2(x, 68), 34, 0.28)
-		x += 17
+		x += 17 * squeeze

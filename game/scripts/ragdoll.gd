@@ -10,9 +10,18 @@ const IMPULSE := {
 	0: 18.0, # pistol
 	1: 36.0, # SMG
 	2: 78.0, # rifle
-	3: 96.0, # machine gun
+	3: 74.0, # carbine
 	4: 190.0, # sniper
 	5: 215.0, # shotgun
+	6: 20.0, # Glock
+	7: 60.0, # Deagle
+	8: 36.0, # MP5
+	9: 130.0, # DMR
+	10: 90.0, # LMG
+	11: 110.0, # a grenade that did not go off
+	12: 88.0, # RPK
+	13: 32.0, # Bizon
+	14: 70.0, # G36C
 }
 const MELEE := 44.0
 

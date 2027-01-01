@@ -27,6 +27,30 @@ const ABOUT := {
 	"rack_light": [2, -3.0, 2.7, 23.0], "rack_heavy": [2, -2.0, 3.0, 25.3], "bolt_back": [2, -2.0, 2.7, 23.0], "bolt_forward": [2, -2.0, 2.7, 23.0], "pump": [3, -1.0, 3.3, 28.0], "shell_in": [4, -3.0, 2.7, 20.0],
 	"mag_out_rifle": [1, -2.0, 2.7, 23.0], "mag_out_empty_rifle": [1, -2.0, 2.7, 23.0], "mag_in_rifle": [1, -2.0, 2.7, 23.0], "rack_rifle": [1, -2.0, 3.0, 25.3],
 	"mag_out_mg": [1, -2.0, 2.7, 23.0], "mag_out_empty_mg": [1, -2.0, 2.7, 23.0], "mag_in_mg": [1, -2.0, 2.7, 23.0], "rack_mg": [1, -2.0, 3.0, 25.3],
+	"shot_glock": [4, -2.0, 7.2, 84.0], "tail_in_glock": [2, -7.0, 10.8, 72.0], "tail_out_glock": [2, -8.0, 21.0, 120.0], "far_glock": [2, -6.0, 30.0, 160.0],
+	"shot_deagle": [4, -2.0, 7.2, 84.0], "tail_in_deagle": [2, -7.0, 10.8, 72.0], "tail_out_deagle": [2, -8.0, 21.0, 120.0], "far_deagle": [2, -6.0, 30.0, 160.0],
+	"shot_mp5": [4, -2.0, 7.2, 84.0], "tail_in_mp5": [2, -8.0, 10.8, 72.0], "tail_out_mp5": [2, -9.0, 21.0, 120.0], "far_mp5": [2, -6.0, 30.0, 160.0],
+	"shot_dmr": [4, 0.0, 9.0, 96.0], "tail_in_dmr": [2, -5.0, 10.8, 72.0], "tail_out_dmr": [2, -5.0, 27.0, 160.0], "far_dmr": [2, -3.0, 36.0, 220.0],
+	"shot_lmg": [4, 0.0, 9.0, 96.0], "tail_in_lmg": [2, -6.0, 10.8, 72.0], "tail_out_lmg": [2, -6.0, 27.0, 160.0], "far_lmg": [2, -3.0, 36.0, 220.0],
+	"shot_launcher": [4, 1.0, 10.8, 108.0], "tail_in_launcher": [2, -3.0, 12.6, 84.0], "tail_out_launcher": [2, -4.0, 30.0, 180.0], "far_launcher": [2, -2.0, 40.0, 240.0],
+	"mag_out_pistol": [1, -2.0, 2.7, 23.0], "mag_out_empty_pistol": [1, -2.0, 2.7, 23.0], "mag_in_pistol": [1, -2.0, 2.7, 23.0], "rack_pistol": [1, -2.0, 3.0, 25.3],
+	"mag_out_smg": [1, -2.0, 2.7, 23.0], "mag_out_empty_smg": [1, -2.0, 2.7, 23.0], "mag_in_smg": [1, -2.0, 2.7, 23.0], "rack_smg": [1, -2.0, 3.0, 25.3],
+	"mag_out_sniper": [1, -2.0, 2.7, 23.0], "mag_out_empty_sniper": [1, -2.0, 2.7, 23.0], "mag_in_sniper": [1, -2.0, 2.7, 23.0], "rack_sniper": [1, -2.0, 3.0, 25.3],
+	"mag_out_glock": [1, -2.0, 2.7, 23.0], "mag_out_empty_glock": [1, -2.0, 2.7, 23.0], "mag_in_glock": [1, -2.0, 2.7, 23.0], "rack_glock": [1, -2.0, 3.0, 25.3],
+	"mag_out_deagle": [1, -2.0, 2.7, 23.0], "mag_out_empty_deagle": [1, -2.0, 2.7, 23.0], "mag_in_deagle": [1, -2.0, 2.7, 23.0], "rack_deagle": [1, -2.0, 3.0, 25.3],
+	"mag_out_mp5": [1, -2.0, 2.7, 23.0], "mag_out_empty_mp5": [1, -2.0, 2.7, 23.0], "mag_in_mp5": [1, -2.0, 2.7, 23.0], "rack_mp5": [1, -2.0, 3.0, 25.3],
+	"mag_out_dmr": [1, -2.0, 2.7, 23.0], "mag_out_empty_dmr": [1, -2.0, 2.7, 23.0], "mag_in_dmr": [1, -2.0, 2.7, 23.0], "rack_dmr": [1, -2.0, 3.0, 25.3],
+	"mag_out_lmg": [1, -2.0, 2.7, 23.0], "mag_out_empty_lmg": [1, -2.0, 2.7, 23.0], "mag_in_lmg": [1, -2.0, 2.7, 23.0], "rack_lmg": [1, -2.0, 3.0, 25.3],
+	"mag_out_launcher": [1, -2.0, 2.7, 23.0], "mag_out_empty_launcher": [1, -2.0, 2.7, 23.0], "mag_in_launcher": [1, -2.0, 2.7, 23.0], "rack_launcher": [1, -2.0, 3.0, 25.3],
+	"load_sniper": [5, -2.0, 2.7, 23.0], "bolt_up_sniper": [1, -2.0, 2.7, 23.0], "bolt_down_sniper": [1, -2.0, 2.7, 23.0], "bolt_back_dmr": [1, -2.0, 2.7, 23.0], "bolt_back_smg": [1, -2.0, 2.7, 23.0], "bolt_back_mp5": [1, -2.0, 2.7, 23.0], "shell_out_launcher": [1, -2.0, 2.7, 23.0],
+	"lid_open_lmg": [1, -2.0, 2.7, 23.0], "belt_out_lmg": [1, -2.0, 2.7, 23.0], "belt_in_lmg": [1, -2.0, 2.7, 23.0], "lid_close_lmg": [1, -2.0, 2.7, 23.0],
+	"shell_in_shotgun": [3, -2.0, 2.7, 20.0], "pump_back_shotgun": [1, -2.0, 3.3, 28.0], "pump_forward_shotgun": [1, -2.0, 3.3, 28.0],
+	"shot_rpk": [4, 0.0, 9.0, 96.0], "tail_in_rpk": [2, -5.0, 10.8, 72.0], "tail_out_rpk": [2, -5.0, 27.0, 160.0], "far_rpk": [2, -3.0, 36.0, 220.0],
+	"mag_out_rpk": [1, -2.0, 2.7, 23.0], "mag_out_empty_rpk": [1, -2.0, 2.7, 23.0], "mag_in_rpk": [1, -2.0, 2.7, 23.0], "rack_rpk": [1, -2.0, 3.0, 25.3],
+	"shot_bizon": [4, -2.0, 7.2, 84.0], "tail_in_bizon": [2, -8.0, 10.8, 72.0], "tail_out_bizon": [2, -9.0, 21.0, 120.0], "far_bizon": [2, -6.0, 30.0, 160.0],
+	"mag_out_bizon": [1, -2.0, 2.7, 23.0], "mag_out_empty_bizon": [1, -2.0, 2.7, 23.0], "mag_in_bizon": [1, -2.0, 2.7, 23.0], "rack_bizon": [1, -2.0, 3.0, 25.3],
+	"shot_g36c": [4, 0.0, 9.0, 96.0], "tail_in_g36c": [2, -5.0, 10.8, 72.0], "tail_out_g36c": [2, -5.0, 27.0, 160.0], "far_g36c": [2, -3.0, 36.0, 220.0],
+	"mag_out_g36c": [1, -2.0, 2.7, 23.0], "mag_out_empty_g36c": [1, -2.0, 2.7, 23.0], "mag_in_g36c": [1, -2.0, 2.7, 23.0], "rack_g36c": [1, -2.0, 3.0, 25.3],
 	"gun_raise": [3, -4.0, 2.2, 10.3], "gun_lower": [3, -4.0, 2.2, 10.3], "case_wood": [4, -3.0, 2.2, 11.5], "case_concrete": [4, -3.0, 2.2, 13.8],
 	"rustle": [5, -5.0, 2.2, 10.3], "jump": [3, -5.0, 2.7, 16.1], "land_soft": [3, -4.0, 3.3, 23.0], "land_hard": [3, 0.0, 4.5, 32.2], "crouch": [3, -5.0, 2.2, 10.3], "stand": [2, -6.0, 2.2, 10.3],
 	"hurt": [5, -3.0, 3.8, 25.3], "die": [3, -1.0, 4.2, 29.9], "medkit": [1, -4.0, 2.7, 16.1], "heart": [1, -6.0, 2.0, 5.0],
@@ -62,7 +86,7 @@ const LIFT := 5.0 ## decibels for everything with a place but shots and explosio
 
 const SURFACES: Array[String] = ["wood", "concrete", "tile", "lino", "carpet", "grass", "metal"]
 const HOW: Array[String] = ["walk", "run", "crouch"]
-const GUNS: Array[String] = ["pistol", "smg", "rifle", "mg", "sniper", "shotgun"] ## in the core's order
+const GUNS: Array[String] = ["pistol", "smg", "rifle", "mg", "sniper", "shotgun", "glock", "deagle", "mp5", "dmr", "lmg", "launcher", "rpk", "bizon", "g36c"] ## in the core's order
 const BY_HAND: Array[int] = [4, 5] ## guns that are worked by hand after each shot
 const OPENED: Array[String] = ["drawer", "cupboard", "wardrobe", "metal", "fridge", "carton"]
 const HITS := {Kit.GLASS: "hit_glass", Kit.WOOD: "hit_wood", Kit.DRYWALL: "hit_drywall", Kit.BRICK: "hit_brick", Kit.CONCRETE: "hit_concrete", Kit.BLIND: "hit_wood"}
@@ -258,7 +282,7 @@ func _load_all() -> void:
 		kind.weight = LOUDER.get(name.left(4), 0.0)
 		kind.in_order = name in IN_ORDER
 		for file in files_of(name):
-			if (name.ends_with("_rifle") or name.ends_with("_mg")) and not ResourceLoader.exists(DIR + file + ".wav"):
+			if (name.ends_with("_rifle") or name.ends_with("_mg") or name.begins_with("mag_") or name.begins_with("rack_")) and not ResourceLoader.exists(DIR + file + ".wav"):
 				continue # recordings of its own are optional
 			var wave: AudioStream = load(DIR + file + ".wav")
 			if wave:

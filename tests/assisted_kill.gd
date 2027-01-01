@@ -112,8 +112,13 @@ func run() -> void:
 			await physics_frame
 	check(game.outside.marked.has(target) == (who != "defender"), "Attacker-only marker")
 	await together("reveal")
+	for frame in 180: # the switch takes a moment to reach the others
+		if avatar.body.gun == 0 and avatar.equipment.models.has("rifle") and avatar.equipment.models.rifle.visible:
+			break
+		await physics_frame
 	check(avatar.body.gun == 0 and avatar.equipment.models.rifle.visible and not avatar.equipment.models.pistol.visible, "Weapon switch and sling")
 	check(avatar.equipment.models.helmet.visible and avatar.equipment.models.vest_light.visible, "Armor")
+	await together("slung") # nobody drops it before everyone has looked
 	if who == "defender":
 		game.player.global_position = Vector3(12, 0, -4)
 		check(game.lay_down("rifle"), "Drop rifle")
@@ -170,6 +175,10 @@ func run() -> void:
 	if host:
 		game.hurt(ids.helper, 1, 2, 1000, game._place_of(ids.helper) + Vector3.UP, Vector3.FORWARD, 1)
 	await create_timer(0.25).timeout
+	for frame in 180: # word of the death may still be on its way
+		if who == "host" or scene.watcher.on:
+			break
+		await physics_frame
 	tap(KEY_I)
 	check(scene.inventory.visible, "Remapped scoreboard while alive or watching")
 	if who != "host":

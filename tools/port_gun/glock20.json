@@ -1,0 +1,185 @@
+{
+  "shove": [
+    -0.02,
+    0.13,
+    -0.11
+  ],
+  "source": "ARC9 FA:S 2 (weapons/fas/pistols/glock20), supplied locally",
+  "vmt": true,
+  "wood_by_color": true,
+  "scale": 0.019,
+  "move": [
+    -0.0275,
+    -0.0173,
+    0.2133
+  ],
+  "frame": "glock_main",
+  "idle": "idle",
+  "bones": {
+    "glock_slide": "Bolt",
+    "glock_magazine": "Magazine",
+    "glock_trigger": "Trigger",
+    "glock_bullet_indicator": "Bolt",
+    "glock_bullet": "Magazine",
+    "glock_magazine_2": null,
+    "glock_bullet_2": null
+  },
+  "parts": {
+    "Bolt": "glock_slide",
+    "Magazine": "glock_magazine",
+    "Trigger": "glock_trigger"
+  },
+  "choose": {
+    "Barrel": 0,
+    "Sights": 0,
+    "Slide": 0
+  },
+  "old": "game/art/pistol/pistol.glb",
+  "old_pictures": "game/art/pistol/pistol",
+  "keep": [],
+  "out": "game/art/glock20/glock20",
+  "plastic_magazine": false,
+  "easy_wrists": true,
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "rough.png",
+    "metal": "metal.png",
+    "open": "open.png"
+  },
+  "clips": {
+    "reload": {
+      "from": "reload",
+      "dip": {
+        "times": [
+          0.55,
+          0.75,
+          1.54,
+          1.74
+        ],
+        "depth": 0.3
+      }
+    },
+    "reload_empty": {
+      "from": "reload_empty",
+      "dip": {
+        "times": [
+          0.2,
+          0.45,
+          1.1,
+          1.3
+        ],
+        "depth": 0.4,
+        "magazine_from": 0.55
+      },
+      "gone": [
+        0.55,
+        0.67
+      ]
+    },
+    "fire": {
+      "from": "fire_1",
+      "seconds": 0.3,
+      "strength": 0.35
+    },
+    "raise": {
+      "from": "draw"
+    },
+    "lower": {
+      "from": "holster"
+    },
+    "locked": {
+      "from": "fire_last",
+      "still": true
+    }
+  },
+  "gun_sounds": {
+    "shot_glock_1": [
+      "glock20_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_glock_2": [
+      "glock20_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_glock_3": [
+      "glock20_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_glock_4": [
+      "glock20_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "far_glock_1": [
+      "glock20_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_glock_1": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_glock_1": [
+      null,
+      0.05,
+      null
+    ],
+    "far_glock_2": [
+      "glock20_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_glock_2": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_glock_2": [
+      null,
+      0.05,
+      null
+    ],
+    "mag_out_glock": [
+      "glock20_magout.wav",
+      1.2,
+      null
+    ],
+    "mag_out_empty_glock": [
+      "glock20_magout_empty.wav",
+      1.2,
+      null
+    ],
+    "mag_in_glock": [
+      "glock20_magin.wav",
+      1.2,
+      null
+    ],
+    "rack_glock": [
+      "glock20_sliderelease.wav",
+      1.2,
+      null
+    ]
+  },
+  "nodes": {
+    "Muzzle": [
+      0,
+      -0.0295,
+      -0.0923
+    ],
+    "Ejector": [
+      0.0115,
+      -0.0204,
+      0.0373
+    ],
+    "Torch": [
+      -0.03,
+      -0.0295,
+      0.0277
+    ]
+  }
+}

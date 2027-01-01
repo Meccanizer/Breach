@@ -358,6 +358,8 @@ func run() -> void:
 	root.add_child(scene)
 	for id in [2, 3]:
 		game._on_asked(id, [], &"loaded")
+	while scene.has_node("WarmUp"):
+		await process_frame
 	for frame in 20:
 		await physics_frame
 	check(game.phase == MatchRules.LOOTING, "Loot phase")

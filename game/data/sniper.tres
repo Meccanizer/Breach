@@ -4,33 +4,21 @@
 
 [resource]
 script = ExtResource("1")
-title = "Sniper rifle"
+title = "M24"
 gun = 4
-rounds_per_minute = 50.0
+rounds_per_minute = 45.0
 magazine = 5
-reload_time = 2.3
-empty_reload_time = 3.0
+chamber = 1
+reload_time = 4.5
+empty_reload_time = 4.5
 aim_time = 0.5
-stray = 0.0015
+stray = 0.001
 kick = 3.2
-run_speed = 3.6
+run_speed = 3.7
 catch_up = 0.35
 waver = 0.1
-model = "res://art/sniper/sniper.glb"
-rear_sight = Vector3(0, 0.05, -0.215)
-front_sight = Vector3(0, 0.0472, -0.675)
-moments = {
-"push_door": {
-"door_pushed": 0.31
-},
-"reload": {
-"magazine_dropped": 0.742
-},
-"reload_empty": {
-"case_out": 2.3545,
-"magazine_dropped": 0.697
-},
-"work_bolt": {
-"case_out": 0.565
-}
-}
+model = "res://art/m24/m24.glb"
+rear_sight = Vector3(0, 0.0402, -0.0115)
+front_sight = Vector3(0, 0.0407, -0.796)
+moments = {"push_door": {"door_pushed": 0.31}, "work_bolt": {"case_out": 0.567}, "reload_empty": {"case_out": 0.57}}
+reload_sounds = {"work_bolt": {"bolt_up_sniper": 0.19, "mag_out_sniper": 0.4, "rack_sniper": 0.67, "bolt_down_sniper": 0.79}, "reload": {"bolt_up_sniper": 0.4, "mag_out_sniper": 0.58, "load_sniper": [1.2, 2.72, 3.2], "rack_sniper": 3.83, "bolt_down_sniper": 3.97}, "reload_empty": {"bolt_up_sniper": 0.3, "mag_out_empty_sniper": 0.47, "load_sniper": [1.64, 2.04, 2.44, 2.84, 3.28], "rack_sniper": 3.82, "bolt_down_sniper": 3.99}}

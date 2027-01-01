@@ -67,7 +67,7 @@ func _small_burst(pos: Vector3, normal: Vector3, kind: int) -> void:
 
 func _on_exploded(panel: BreakablePanel, pos: Vector3, normal: Vector3, heavy: bool) -> void:
 	if particles:
-		particles.explode(pos, normal, panel.panel_material, 1.25 if heavy else 0.85)
+		particles.explode(pos, normal, panel.panel_material if panel else Kit.CONCRETE, 1.25 if heavy else 0.85)
 
 
 func _on_pieces_broken(panel: BreakablePanel, places: PackedVector3Array, blast: bool) -> void:

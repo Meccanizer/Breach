@@ -1,0 +1,173 @@
+{
+  "shove": [
+    0,
+    0,
+    0
+  ],
+  "source": "ARC9 FA:S 2 (weapons/fas/rifles/g36c), supplied locally",
+  "vmt": true,
+  "wood_by_color": true,
+  "scale": 0.019,
+  "move": [
+    -0.0441,
+    0.0653,
+    0.199
+  ],
+  "frame": "Dummy01",
+  "idle": "idle",
+  "bones": {
+    "Dummy02": "Bolt",
+    "Dummy06": "Magazine",
+    "Bone03": "Trigger",
+    "Dummy03": "Bolt",
+    "Dummy10": "Magazine",
+    "Dummy08": null,
+    "Dummy09": null
+  },
+  "parts": {
+    "Bolt": "Dummy02",
+    "Magazine": "Dummy06",
+    "Trigger": "Bone03"
+  },
+  "choose": {
+    "mag": 0
+  },
+  "old": "game/art/rifle/rifle.glb",
+  "old_pictures": "game/art/rifle/rifle",
+  "keep": [],
+  "out": "game/art/g36c/g36c",
+  "plastic_magazine": false,
+  "easy_wrists": true,
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "rough.png",
+    "metal": "metal.png",
+    "open": "open.png"
+  },
+  "clips": {
+    "reload": {
+      "from": "reload"
+    },
+    "reload_empty": {
+      "from": "reload_empty"
+    },
+    "fire": {
+      "from": "fire1",
+      "seconds": 0.3,
+      "strength": 0.35
+    },
+    "raise": {
+      "from": "deploy"
+    },
+    "lower": {
+      "from": "holster"
+    },
+    "locked": {
+      "from": "reload_empty",
+      "frames": [
+        0,
+        0
+      ],
+      "still": true
+    }
+  },
+  "gun_sounds": {
+    "shot_g36c_1": [
+      "g36c_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_g36c_2": [
+      "g36c_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_g36c_3": [
+      "g36c_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_g36c_4": [
+      "g36c_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "far_g36c_1": [
+      "g36c_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_g36c_1": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_g36c_1": [
+      null,
+      0.05,
+      null
+    ],
+    "far_g36c_2": [
+      "g36c_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_g36c_2": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_g36c_2": [
+      null,
+      0.05,
+      null
+    ],
+    "mag_out_g36c": [
+      "g36c_magout.wav",
+      1.2,
+      null
+    ],
+    "mag_out_empty_g36c": [
+      "g36c_magout_empty.wav",
+      1.2,
+      null
+    ],
+    "mag_in_g36c": [
+      "g36c_magin.wav",
+      1.2,
+      null
+    ],
+    "rack_g36c": [
+      [
+        [
+          "g36c_handle.wav",
+          0
+        ],
+        [
+          "g36c_boltforward.wav",
+          0.2
+        ]
+      ],
+      1.2,
+      null
+    ]
+  },
+  "nodes": {
+    "Muzzle": [
+      0,
+      0.0036,
+      -0.3849
+    ],
+    "Ejector": [
+      0.015,
+      0.0317,
+      -0.1407
+    ],
+    "Torch": [
+      -0.03,
+      0.0036,
+      -0.2649
+    ]
+  }
+}

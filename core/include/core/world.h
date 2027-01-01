@@ -62,7 +62,7 @@ struct Event {
 
 // Something that happened to a wall. The same changes in the same order make the same wall on every computer.
 struct Change {
-    enum Type : uint8_t { Struck, Blasted, Wrecked, Cleared, Unlocked, Snapped, FrameWrecked };
+    enum Type : uint8_t { Struck, Blasted, Wrecked, Cleared, Unlocked, Snapped, FrameWrecked, Burst };
     Type type = Struck;
     uint8_t heavy = 0;         // Blasted: a heavy charge
     uint8_t from_back = 0;     // Struck, Blasted, Unlocked, Snapped
@@ -72,6 +72,15 @@ struct Change {
     Vec2 at;
     float hole = 0;
     int32_t wear = 0;
+    Vec3 spot, normal;         // Burst: where, and away from what it hit
+    uint32_t owner = 0;
+};
+
+// A grenade that went off.
+struct Burst {
+    Vec3 pos, normal;
+    uint32_t panel = 0, owner = 0; // the wall it broke, 0 for none, and who fired it
+    std::vector<uint32_t> walls;   // all that changed
 };
 
 // A panel that hangs on one of its upright edges.
@@ -131,7 +140,8 @@ public:
 
     // Blows a wall open around a point on it, measured from its lower-left corner. The opening carries on into every
     // wall beside it that it reaches, in line or around any kind of junction. Returns every wall that changed, this one first.
-    std::vector<uint32_t> blast(uint32_t panel, Vec2 center, Blast kind, uint32_t seed, bool from_back = false);
+    std::vector<uint32_t> blast(uint32_t panel, Vec2 center, Blast kind, uint32_t seed, bool from_back = false, bool tell = true);
+    std::vector<Burst> take_bursts() { return std::exchange(bursts_, {}); }
 
     // Something thrown lands on a wall. energy: in joules. True if something of the wall broke.
     bool strike(uint32_t panel, Vec3 pos, Vec3 way, float energy, bool melee = false);
@@ -309,6 +319,10 @@ private:
     void unlist_box(int id) const;
     int put_box(const Pose &middle, Vec3 half, float keeps);
     void check_panel(uint32_t id, Vec3 pos, Vec3 delta, Contact &best) const;
+    void burst(const Bullet &b, Vec3 normal, const Contact *wall); // a grenade arrived
+    void explode(const Change &change);
+    uint32_t wall_near(Vec3 at, float reach, Vec2 &center, bool &from_back) const;
+    void muzzle_smoke(const BulletDef &def, Vec3 pos, Vec3 ahead, uint32_t seed);
     void blast_dust(uint32_t panel, Vec2 center, float gone);
     void roll(Can &can);
     void forget_passed(Bullet &b) const;
@@ -333,6 +347,7 @@ private:
     std::vector<int> free_boxes_;
     std::vector<Bullet> bullets_;
     std::vector<Event> events_;
+    std::vector<Burst> bursts_;
     uint32_t next_bullet_ = 1;
     std::vector<Body> bodies_;
     std::vector<Change> changes_;

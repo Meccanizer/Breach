@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="WeaponStats" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Glock 20"
+gun = 6
+rounds_per_minute = 420.0
+magazine = 15
+chamber = 1
+reload_time = 2.92
+empty_reload_time = 3.3
+aim_time = 0.17
+stray = 0.016
+kick = 1.05
+run_speed = 5.2
+catch_up = 0.03
+waver = 0.0
+model = "res://art/glock20/glock20.glb"
+rear_sight = Vector3(-0.0004, -0.0083, 0.0675)
+front_sight = Vector3(-0.0003, -0.0078, -0.0784)
+eye_to_rear = 0.44
+held = Vector3(-0.02, 0.13, -0.11)
+moments = {"push_door": {"door_pushed": 0.31}, "fire": {"case_out": 0.024}, "reload": {"magazine_dropped": 1.0}, "reload_empty": {"magazine_dropped": 0.517}}
+reload_sounds = {"reload": [0.37, 1.7], "reload_empty": [0.4, 1.385, 1.805]}

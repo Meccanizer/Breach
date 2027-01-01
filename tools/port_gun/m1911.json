@@ -1,0 +1,181 @@
+{
+  "shove": [
+    -0.02,
+    0.13,
+    -0.11
+  ],
+  "source": "ARC9 FA:S 2 (weapons/fas/pistols/m1911), supplied locally",
+  "vmt": true,
+  "wood_by_color": true,
+  "scale": 0.019,
+  "move": [
+    -0.0352,
+    -0.0163,
+    0.2003
+  ],
+  "frame": "Frame_BONE",
+  "idle": "Idle",
+  "bones": {
+    "Slide_BONE": "Bolt",
+    "Magazine_BONE": "Magazine",
+    "Trigger_BONE": "Trigger",
+    "Safety_BONE": "Selector",
+    "Bullet_BONE": "Magazine",
+    "Suppressor_BONE": null
+  },
+  "parts": {
+    "Bolt": "Slide_BONE",
+    "Magazine": "Magazine_BONE",
+    "Trigger": "Trigger_BONE",
+    "Selector": "Safety_BONE"
+  },
+  "choose": {},
+  "old": "game/art/pistol/pistol.glb",
+  "old_pictures": "game/art/pistol/pistol",
+  "keep": [],
+  "out": "game/art/m1911/m1911",
+  "plastic_magazine": false,
+  "easy_wrists": true,
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "rough.png",
+    "metal": "metal.png",
+    "open": "open.png"
+  },
+  "clips": {
+    "reload": {
+      "from": "Reload",
+      "dip": {
+        "times": [
+          0.36,
+          0.48,
+          0.56,
+          0.72
+        ],
+        "depth": 0.35
+      }
+    },
+    "reload_empty": {
+      "from": "Reload_Empty",
+      "dip": {
+        "times": [
+          0.3,
+          0.44,
+          0.56,
+          0.72
+        ],
+        "depth": 0.35,
+        "magazine_from": 0.45
+      },
+      "gone": [
+        0.45,
+        0.54
+      ]
+    },
+    "fire": {
+      "from": "Fire1",
+      "seconds": 0.3,
+      "strength": 0.35
+    },
+    "raise": {
+      "from": "Draw"
+    },
+    "lower": {
+      "from": "Holster"
+    },
+    "locked": {
+      "from": "Fire_Last",
+      "still": true
+    }
+  },
+  "gun_sounds": {
+    "shot_pistol_1": [
+      "1911_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_pistol_2": [
+      "1911_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_pistol_3": [
+      "1911_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_pistol_4": [
+      "1911_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "far_pistol_1": [
+      "1911_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_pistol_1": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_pistol_1": [
+      null,
+      0.05,
+      null
+    ],
+    "far_pistol_2": [
+      "1911_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_pistol_2": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_pistol_2": [
+      null,
+      0.05,
+      null
+    ],
+    "mag_out_pistol": [
+      "1911_magout.wav",
+      1.2,
+      null
+    ],
+    "mag_out_empty_pistol": [
+      "1911_magout_empty.wav",
+      1.2,
+      null
+    ],
+    "mag_in_pistol": [
+      "1911_magin.wav",
+      1.2,
+      null
+    ],
+    "rack_pistol": [
+      "1911_sliderelease.wav",
+      1.2,
+      null
+    ]
+  },
+  "nodes": {
+    "Muzzle": [
+      0,
+      -0.0233,
+      -0.1022
+    ],
+    "Ejector": [
+      0.0093,
+      -0.0261,
+      0.0087
+    ],
+    "Torch": [
+      -0.03,
+      -0.0233,
+      0.0178
+    ]
+  }
+}

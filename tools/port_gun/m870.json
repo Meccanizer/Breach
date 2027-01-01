@@ -1,0 +1,189 @@
+{
+  "yaw": 1.72,
+  "rest": {
+    "Magazine": [
+      "reload",
+      20
+    ]
+  },
+  "grip": 0.8,
+  "shove": [
+    0,
+    0,
+    0
+  ],
+  "source": "ARC9 FA:S 2 (weapons/fas/shotguns/870), supplied locally",
+  "vmt": true,
+  "wood_by_color": true,
+  "scale": 0.019,
+  "move": [
+    -0.0619,
+    0.0579,
+    0.2661
+  ],
+  "frame": "Body",
+  "idle": "idle",
+  "bones": {
+    "pump": "Bolt",
+    "shell01": "Magazine",
+    "trigger": "Trigger",
+    "shellinsert": "Selector",
+    "shell02": null
+  },
+  "parts": {
+    "Bolt": "pump",
+    "Magazine": "shell01",
+    "Trigger": "trigger",
+    "Selector": "shellinsert"
+  },
+  "choose": {
+    "shell": 0
+  },
+  "old": "game/art/rifle/rifle.glb",
+  "old_pictures": "game/art/rifle/rifle",
+  "keep": [],
+  "out": "game/art/m870/m870",
+  "plastic_magazine": false,
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "rough.png",
+    "metal": "metal.png",
+    "open": "open.png"
+  },
+  "clips": {
+    "fire": {
+      "from": "fire02",
+      "seconds": 0.3,
+      "strength": 0.35
+    },
+    "work_bolt": {
+      "from": "pump02"
+    },
+    "reload": {
+      "from": "reload"
+    },
+    "reload_empty": {
+      "from": "reload_end_pump"
+    },
+    "load_start": {
+      "from": "reload_start"
+    },
+    "load_shell": {
+      "from": "reload",
+      "moves": {
+        "Magazine": [
+          0.05,
+          9,
+          true
+        ]
+      }
+    },
+    "load_end": {
+      "from": "reload_end"
+    },
+    "load_end_empty": {
+      "from": "reload_end_pump"
+    },
+    "raise": {
+      "from": "draw"
+    },
+    "lower": {
+      "from": "holster"
+    }
+  },
+  "gun_sounds": {
+    "shot_shotgun_1": [
+      "rem870_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_shotgun_2": [
+      "rem870_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_shotgun_3": [
+      "rem870_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_shotgun_4": [
+      "rem870_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "far_shotgun_1": [
+      "rem870_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_shotgun_1": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_shotgun_1": [
+      null,
+      0.05,
+      null
+    ],
+    "far_shotgun_2": [
+      "rem870_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_shotgun_2": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_shotgun_2": [
+      null,
+      0.05,
+      null
+    ],
+    "shell_in_shotgun_1": [
+      "rem870_insert1.wav",
+      1.2,
+      null
+    ],
+    "shell_in_shotgun_2": [
+      "rem870_insert2.wav",
+      1.2,
+      null
+    ],
+    "shell_in_shotgun_3": [
+      "rem870_insert3.wav",
+      1.2,
+      null
+    ],
+    "pump_back_shotgun": [
+      "rem870_pump_back1.wav",
+      1.2,
+      null
+    ],
+    "pump_forward_shotgun": [
+      "rem870_pump_forward1.wav",
+      1.2,
+      null
+    ]
+  },
+  "nodes": {
+    "Muzzle": [
+      0,
+      -0.0045,
+      -0.6172
+    ],
+    "Ejector": [
+      0.0184,
+      -0.0234,
+      -0.2883
+    ],
+    "Torch": [
+      -0.03,
+      -0.0045,
+      -0.4972
+    ]
+  }
+}

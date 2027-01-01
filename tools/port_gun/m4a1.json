@@ -1,4 +1,9 @@
 {
+  "shove": [
+    0,
+    0,
+    0
+  ],
   "source": "M4A1 assembled from ARC9 EFT parts (weapons/arc9/darsu_eft), supplied locally",
   "scale": 0.0254,
   "move": [
@@ -88,7 +93,11 @@
       "from": "reload0"
     },
     "reload_empty": {
-      "from": "reload_empty0"
+      "from": "reload_empty0",
+      "gone": [
+        0.57,
+        0.92
+      ]
     },
     "fire": {
       "from": "fire",
@@ -100,6 +109,14 @@
     },
     "lower": {
       "from": "holster"
+    },
+    "locked": {
+      "from": "reload_empty0",
+      "frames": [
+        0,
+        0
+      ],
+      "still": true
     }
   },
   "frame": "weapon",
@@ -296,5 +313,6 @@
       1.0,
       null
     ]
-  }
+  },
+  "easy_wrists": true
 }

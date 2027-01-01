@@ -7,7 +7,7 @@ using namespace core;
 
 namespace {
 
-constexpr int PISTOL_ = 0, SMG_ = 1, RIFLE_ = 2, SNIPER_ = 4;
+constexpr int PISTOL_ = 0, SMG_ = 1, RIFLE_ = 2, SNIPER_ = 4, GLOCK_ = 6, DEAGLE_ = 7, MP5_ = 8, DMR_ = 9, LMG_ = 10;
 
 int shots_to_kill(Vitals v, int gun, Zone zone, float far = 10) {
     int shots = 0;
@@ -55,13 +55,45 @@ TEST_CASE("the head stays the best place to hit") {
     }
 }
 
-TEST_CASE("every bullet leaves the barrel at 456 m/s") {
-    for (const BulletDef &gun : GUNS) CHECK(gun.speed == 456);
+TEST_CASE("precise guns shoot fast and kill far away, small ones are for close up") {
+    for (int small : {PISTOL_, SMG_, 5, GLOCK_, MP5_, 13}) {
+        for (int large : {RIFLE_, 3, SNIPER_, DMR_, LMG_, 12, 14}) {
+            CHECK(GUNS[small].speed < 0.6f * GUNS[large].speed);
+            CHECK(GUNS[small].half_at < GUNS[large].full_to + 15);
+        }
+    }
+    for (int gun = 0; gun < GUN_COUNT; gun++) CHECK(GUNS[gun].speed <= GUNS[SNIPER_].speed);
+    CHECK(damage_at(SNIPER, 75) * ZONE_SHARE[int(Zone::Chest)] > 100); // one shot, across the map
+    CHECK(damage_at(DEAGLE, 15) > damage_at(PISTOL, 15));
+    CHECK(DEAGLE.damage > RIFLE.damage);
+    CHECK(damage_at(RPK, 50) > damage_at(RIFLE, 50));
+    CHECK(damage_at(BIZON, 5) < damage_at(MP5, 5));
+    CHECK(damage_at(G36C, 30) < damage_at(CARBINE, 30));
+}
+
+// At 1000 m/s it covers 17 m in a step: nothing on the way may be skipped.
+TEST_CASE("the fastest bullet misses nobody and no thin wall") {
+    for (float z = 3; z < 60; z += 1.37f) {
+        World w;
+        w.set_body(7, {{{0, 1.0f, z}, {0, 1.4f, z}, 0.1f, Zone::Chest}});
+        w.fire(SNIPER, {0, 1.2f, 0}, {0, 0, 1});
+        for (int i = 0; i < 10; i++) w.step();
+        int hits = 0;
+        for (const Event &e : w.take_events()) hits += e.type == Event::BodyHit;
+        CHECK(hits == 1);
+        World wall;
+        wall.add_panel({{1, 0, z}, {-1, 0, 0}, {0, 1, 0}, {0, 0, -1}}, PanelGrid(Material::Glass, 32, 32, 0.01f));
+        wall.fire(SNIPER, {0, 1.2f, 0}, {0, 0, 1}, 0.01f);
+        for (int i = 0; i < 10; i++) wall.step();
+        CHECK(wall.panel(1).missing() > 0);
+    }
 }
 
 TEST_CASE("a helmet stops one-shot kills from weak guns only") {
     const Vitals v = wearing(true, Vest::None);
-    CHECK(shots_to_kill(v, PISTOL_, Zone::Head, 3) == 2);
+    CHECK(shots_to_kill(v, GLOCK_, Zone::Head, 3) == 2);
+    CHECK(shots_to_kill(v, PISTOL_, Zone::Head, 3) == 1); // .45, and only right in front
+    CHECK(shots_to_kill(v, PISTOL_, Zone::Head, 10) == 2);
     CHECK(shots_to_kill(v, SMG_, Zone::Head, 3) == 2);
     CHECK(shots_to_kill(v, RIFLE_, Zone::Head, 3) == 1);
     CHECK(shots_to_kill(v, RIFLE_, Zone::Head, 10) == 2);
@@ -79,11 +111,11 @@ TEST_CASE("more armor means more shots, and only where it covers") {
     CHECK(shots_to_kill({}, RIFLE_, Zone::Chest) == 3);
     CHECK(shots_to_kill(wearing(false, Vest::Light), RIFLE_, Zone::Chest) == 4);
     CHECK(shots_to_kill(wearing(false, Vest::Heavy), RIFLE_, Zone::Chest) == 4);
-    CHECK(shots_to_kill({}, PISTOL_, Zone::Chest) == 4);
+    CHECK(shots_to_kill({}, PISTOL_, Zone::Chest) == 3);
     CHECK(shots_to_kill({}, 3, Zone::Chest) == 4);
-    CHECK(shots_to_kill({}, SMG_, Zone::Chest) == 4);
+    CHECK(shots_to_kill({}, SMG_, Zone::Chest) == 5);
     CHECK(shots_to_kill(wearing(false, Vest::Light), SMG_, Zone::Chest) == 7);
-    CHECK(shots_to_kill(wearing(false, Vest::Heavy), SMG_, Zone::Chest) == 8); // longer fights, not endless ones
+    CHECK(shots_to_kill(wearing(false, Vest::Heavy), SMG_, Zone::Chest) == 9); // longer fights, not endless ones
     CHECK(shots_to_kill(wearing(false, Vest::Heavy), SMG_, Zone::Chest) > shots_to_kill(wearing(false, Vest::Light), SMG_, Zone::Chest));
     for (Zone zone : {Zone::Arm, Zone::Leg}) CHECK(shots_to_kill(wearing(true, Vest::Heavy), SMG_, zone) == shots_to_kill({}, SMG_, zone));
     CHECK(shots_to_kill({}, RIFLE_, Zone::Leg) > shots_to_kill({}, RIFLE_, Zone::Chest));

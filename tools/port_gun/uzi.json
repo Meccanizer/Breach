@@ -1,0 +1,176 @@
+{
+  "shove": [
+    -0.01,
+    0.07,
+    -0.03
+  ],
+  "source": "ARC9 FA:S 2 (weapons/fas/smgs/uzi), supplied locally",
+  "vmt": true,
+  "wood_by_color": true,
+  "scale": 0.019,
+  "move": [
+    -0.0443,
+    0.018,
+    0.2589
+  ],
+  "frame": "frame",
+  "idle": "idle",
+  "bones": {
+    "chargingbone": "Bolt",
+    "magbone": "Magazine",
+    "triggerbone": "Trigger",
+    "safetybone": "Selector",
+    "bulletbone": "Magazine"
+  },
+  "parts": {
+    "Bolt": "chargingbone",
+    "Magazine": "magbone",
+    "Trigger": "triggerbone",
+    "Selector": "safetybone"
+  },
+  "choose": {},
+  "old": "game/art/rifle/rifle.glb",
+  "old_pictures": "game/art/rifle/rifle",
+  "keep": [],
+  "out": "game/art/uzi/uzi",
+  "plastic_magazine": false,
+  "easy_wrists": true,
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "rough.png",
+    "metal": "metal.png",
+    "open": "open.png"
+  },
+  "clips": {
+    "reload": {
+      "from": "reload",
+      "dip": {
+        "times": [
+          1.38,
+          1.6,
+          1.9,
+          2.15
+        ],
+        "depth": 0.35
+      }
+    },
+    "reload_empty": {
+      "from": "reload_empty",
+      "dip": {
+        "times": [
+          2.12,
+          2.3,
+          2.42,
+          2.6
+        ],
+        "depth": 0.35
+      }
+    },
+    "fire": {
+      "from": "shoot1",
+      "seconds": 0.3,
+      "strength": 0.35
+    },
+    "raise": {
+      "from": "draw"
+    },
+    "lower": {
+      "from": "holster"
+    }
+  },
+  "gun_sounds": {
+    "shot_smg_1": [
+      "uzi_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_smg_2": [
+      "uzi_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_smg_3": [
+      "uzi_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "shot_smg_4": [
+      "uzi_fire1.wav",
+      1.4,
+      -18.7
+    ],
+    "far_smg_1": [
+      "uzi_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_smg_1": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_smg_1": [
+      null,
+      0.05,
+      null
+    ],
+    "far_smg_2": [
+      "uzi_distance_fire1.wav",
+      1.6,
+      -25.2
+    ],
+    "tail_in_smg_2": [
+      null,
+      0.05,
+      null
+    ],
+    "tail_out_smg_2": [
+      null,
+      0.05,
+      null
+    ],
+    "mag_out_smg": [
+      "uzi_magout.wav",
+      1.2,
+      null
+    ],
+    "mag_out_empty_smg": [
+      "uzi_magout_empty.wav",
+      1.2,
+      null
+    ],
+    "mag_in_smg": [
+      "uzi_magin.wav",
+      1.2,
+      null
+    ],
+    "rack_smg": [
+      "uzi_boltforward.wav",
+      1.2,
+      null
+    ],
+    "bolt_back_smg": [
+      "uzi_boltback.wav",
+      1.2,
+      null
+    ]
+  },
+  "nodes": {
+    "Muzzle": [
+      0,
+      -0.0205,
+      -0.2428
+    ],
+    "Ejector": [
+      0.0089,
+      0.0171,
+      -0.0602
+    ],
+    "Torch": [
+      -0.03,
+      -0.0205,
+      -0.1228
+    ]
+  }
+}

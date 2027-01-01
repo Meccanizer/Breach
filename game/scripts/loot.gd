@@ -23,7 +23,8 @@ const WALL := 4.0 ## meters longer a way counts with a wall in between
 const ROOM_REACH := 9.0 ## furniture that sees each other over at most this is in one room
 const ROOM_SHARE := 2.0 ## no room has more than this times what it would have if all were spread evenly
 const START_GUNS := {"pistol": 5.0, "smg": 4.0, "shotgun": 2.0, "rifle": 1.2}
-const EXTRA_GUNS := {"pistol": [2.0, 0.0], "smg": [3.0, 0.4], "rifle": [3.0, 1.5], "shotgun": [2.5, 0.8], "sniper": [2.0, 2.5]} ## draw weight and additional preference for nearby rooms
+const HOUSE_GUNS: Array[String] = ["pistol", "smg", "shotgun", "rifle", "deagle", "dmr", "bizon"] ## one of each is somewhere; the rest attackers bring
+const EXTRA_GUNS := {"pistol": [2.0, 0.0], "smg": [3.0, 0.4], "rifle": [3.0, 1.5], "shotgun": [2.5, 0.8], "deagle": [0.6, 1.0], "dmr": [0.8, 2.5], "bizon": [1.0, 0.6]} ## draw weight and additional preference for nearby rooms
 const REST := {"medkit": 0.65, "vest_light": 1.7, "vest_heavy": 0.8, "helmet": 1.7, "smoke": 0.5, "charge": 0.2, "strip": 0.2, "ammo": 4.0}
 const WET: Array[String] = ["washing_machine", "sink_unit", "kitchen_cabinet", "wall_cabinet", "fridge", "wash_basin", "mirror"] ## kitchens and bathrooms, where medkits are
 const TABLES := {"dining_table": "top", "coffee_table": "top", "stool": "seat", "workbench": "top", "tv_stand": "top", "nightstand": "top", "telephone_table": "top",
@@ -31,7 +32,7 @@ const TABLES := {"dining_table": "top", "coffee_table": "top", "stool": "seat", 
 	"cutting_table": "top", "radio_table": "top"} ## things may lie openly on these
 const BESIDE_THESE: Array[String] = ["dining_table", "coffee_table", "sofa_bed", "armchair", "wardrobe", "wall_unit", "iron_bed", "bookshelf", "crate", "workbench", "tool_cabinet", "stove", "fridge", "nightstand", "kitchen_cabinet",
 	"hay_bales", "cart", "potato_bin", "wine_rack", "stacked_furniture", "tool_bench", "bar_counter"] ## and on the floor next to these
-const OPEN := {"ammo": 4.0, "pistol": 1.7, "smg": 1.5, "shotgun": 0.9, "rifle": 0.9, "carbine": 0.9, "sniper": 0.4, "helmet": 1.0, "vest_light": 1.0, "medkit": 0.4, "smoke": 0.3, "strip": 0.1} ## how often each lies openly
+const OPEN := {"ammo": 4.0, "pistol": 1.7, "smg": 1.5, "shotgun": 0.9, "rifle": 0.9, "carbine": 0.9, "sniper": 0.4, "glock": 1.2, "deagle": 0.6, "mp5": 1.0, "dmr": 0.4, "lmg": 0.2, "launcher": 0.2, "rpk": 0.2, "bizon": 0.8, "g36c": 0.6, "helmet": 1.0, "vest_light": 1.0, "medkit": 0.4, "smoke": 0.3, "strip": 0.1} ## how often each lies openly
 ## Room for what is too long for a drawer. Such places are not counted among the containers.
 const LONG := {
 	"wardrobe": [{"behind": "door_m", "on": "base", "box": [0.133, 0.81, -0.02, 0.114, 1.4, 0.44], "stands": true}], # between the coats and the shelves
@@ -382,7 +383,7 @@ func _deal(starts: Array[Vector3]) -> void:
 		if gun:
 			guns.append(gun)
 	# Every round offers the complete loadout, even with one defender.
-	for gun in Gear.GUNS:
+	for gun in HOUSE_GUNS:
 		if not gun in guns and _put_somewhere(gun):
 			guns.append(gun)
 	for item: String in ["helmet", "vest_light", "vest_heavy", "medkit", "smoke", "strip", "charge"]:
@@ -826,8 +827,8 @@ static func _model(item: String) -> Dictionary:
 	if Gear.is_gun(item):
 		var own := Gear.stats_of(item).model
 		var parts := func(name: String) -> bool: return not name in ["Arms", "Cartridge"]
-		model = _merge(own, on_side, parts)
-		model.look = _gun_look(item)
+		model = _merge(own, on_side, parts, true)
+		model.look = _gun_look(item, on_side)
 	elif Gear.gun_of(item):
 		var gun := Gear.gun_of(item)
 		if Gear.stats_of(gun).loose: # a carton of shells
@@ -835,7 +836,7 @@ static func _model(item: String) -> Dictionary:
 			model.look = _gun_look(gun)
 		else: # the very one that goes into the gun
 			model = _merge(Gear.stats_of(gun).model, Basis(Vector3.BACK, -PI / 2), func(name: String) -> bool: return name == "Magazine")
-			model.look = _gun_look(gun)
+			model.look = _gun_look(gun, Basis(Vector3.BACK, -PI / 2))
 	elif item == "smoke":
 		model = _merge("res://art/rifle/smoke_grenade.glb", Basis(Vector3.BACK, -PI / 2), func(_name: String) -> bool: return true)
 		model.look = _look_of(SHARED)
@@ -847,7 +848,7 @@ static func _model(item: String) -> Dictionary:
 	elif item == "plank":
 		model = _from("res://art/small/plank.obj", "res://art/small/small.tres")
 	else:
-		model = _from("res://art/items/%s.obj" % item, "res://art/items/items.tres")
+		model = _from("res://art/items/%s.obj" % item, "res://art/items/%s.tres" % ("vest" if item.begins_with("vest_") else "items"))
 	model.bright = STEEL if Gear.is_gun(item) or Gear.gun_of(item) or item in ["smoke", "strip"] else 1.0
 	model.hull = LootMark.hull_of(model.mesh)
 	_models[item] = model
@@ -861,11 +862,13 @@ static func _from(mesh: String, look: String) -> Dictionary:
 
 
 ## All meshes of a scene whose names are wanted, as one.
-static func _merge(path: String, turn: Basis, wanted: Callable) -> Dictionary:
+static func _merge(path: String, turn: Basis, wanted: Callable, whole := false) -> Dictionary:
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return {"mesh": null}
 	var scene: Node3D = packed.instantiate()
+	if whole:
+		AvatarBody.drop_parked(scene)
 	var all := SurfaceTool.new()
 	var found := false
 	for part: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -894,8 +897,8 @@ static func _settle(mesh: Mesh, turn: Basis) -> Dictionary:
 	return {"mesh": mesh, "size": box.size}
 
 
-static func _gun_look(gun: String) -> ShaderMaterial:
-	return _look_of(Gear.stats_of(gun).model.get_basename())
+static func _gun_look(gun: String, turned := Basis()) -> ShaderMaterial:
+	return preload("res://scripts/gun_look.gd").of(Gear.stats_of(gun).model, turned)
 
 
 ## Pictures of a gun's model, which lie beside it.

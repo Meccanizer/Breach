@@ -131,6 +131,8 @@ func run() -> void:
 				scene.rifle.aim = float(aiming)
 				scene.rifle._process(0.05)
 				scene.get_node("Hud")._process(0.01)
+				# A heavy gun is still swinging after the camera jumped; measure from the middle of the screen, not its aim dot.
+				scene.get_node("Hud/Dot").visible = false
 				tags._process(0.5)
 				var label: Label = tags.labels[2]
 				check(label.visible and label.modulate.a > 0.2 and label.modulate.a < 0.36, "Crosshair fade %s at %s ADS %s" % [resolution, distance, aiming])

@@ -35,6 +35,7 @@ var died_at := -1 ## physics frame
 var body: AvatarBody
 const Equipment := preload("res://scripts/body_equipment.gd")
 var equipment: Equipment
+var stays_on := 0 ## bits of equipment left on the dead body; with none, Match has dropped the loadout as loot
 
 var _states: Array[Pose] = [] ## oldest first
 var _lags: Array[float] = []
@@ -130,10 +131,10 @@ func _exit_tree() -> void:
 
 # --- what the network says ---
 
-func show_equipment(bits: int) -> void:
+func show_equipment(about: PackedInt64Array) -> void:
 	if not equipment:
 		equipment = Equipment.new(body)
-	equipment.update(bits)
+	equipment.update(about[0], about[1])
 	if body.gun >= 0 and not equipment.guns.has(body.gun):
 		body.take_gun(-1, true)
 
@@ -544,9 +545,12 @@ func die(way: Vector3, zone: int, gun: int, at: Vector3, damage := 60.0) -> void
 	var left := _ray(chest, chest - across * 1.5)
 	if right and (left.is_empty() or chest.distance_to(left.position) > chest.distance_to(right.position)):
 		across = -across
-	if equipment: # Match already drops the complete loadout as real loot.
+	if equipment and not stays_on: # Match already drops the complete loadout as real loot.
 		body.take_gun(-1, true)
 		equipment.update(0)
 		equipment.present("")
 	body.drop_gun(velocity * 0.4 + across * 2.0)
+	if equipment and stays_on:
+		equipment.update(stays_on)
+		equipment.present("")
 	body.fall(velocity, way, zone, gun, at, damage)

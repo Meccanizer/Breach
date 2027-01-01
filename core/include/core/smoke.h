@@ -37,6 +37,7 @@ struct Puff {
     Vec3 low, high;           // the free space around it, so it never shows or hides anything on the far side of a wall
     Vec3 light;
     float seen[LAMPS] = {};   // how much of each lamp reaches it
+    float sky = 0;            // how open it is above
     float crowd = 0;          // how many others are packed around it; the middle of a cloud is darker
 
     float radius = 0;         // right now

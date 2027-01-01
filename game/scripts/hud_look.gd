@@ -12,6 +12,7 @@ const SLANT := 0.35 ## how far a slanted end leans, per pixel of height
 ## How each magazine is built: its width for its height, how far it curves, and its height compared with the longest.
 const MAGAZINES := {
 	"pistol": [0.36, 0.0, 0.72], "smg": [0.26, 0.0, 1.0], "rifle": [0.36, 0.55, 1.0], "sniper": [0.62, 0.0, 0.55], "shotgun": [0.5, 0.0, 0.75], "carbine": [0.36, 0.3, 1.0],
+	"glock": [0.36, 0.0, 0.72], "deagle": [0.42, 0.0, 0.78], "mp5": [0.26, 0.5, 0.95], "dmr": [0.4, 0.2, 0.75], "lmg": [0.75, 0.0, 0.8], "launcher": [0.5, 0.0, 0.6], "rpk": [0.4, 0.6, 1.0], "bizon": [0.26, 0.0, 1.0], "g36c": [0.36, 0.3, 1.0],
 }
 const SLICES := 10
 

@@ -63,8 +63,26 @@ inline constexpr float HEAP_DUST_LIFE = 5.0f;
 inline constexpr float DUST_HEAP = 3.5f;        // full clouds within reach at which it is all of that; higher takes more shots
 inline constexpr float PELLET_DUST = 0.45f;     // one of many at once raises this share
 
+// What a shot blows out of the barrel. BulletDef::smoke says how much; one or two magazines into one place hide it.
+inline constexpr float GUN_SMOKE_DRAG = 5.0f;   // 1/s: it leaves fast and stands still soon
+inline constexpr float GUN_SMOKE_NEAR = 1.6f, GUN_SMOKE_FAR = 3.0f; // meters from the muzzle where that is
+inline constexpr float GUN_SMOKE_SIZE = 0.58f;  // meters once it has spread, and a little more for larger guns
+inline constexpr float GUN_SMOKE_THICK = 0.5f;  // 0 to 1, for a rifle
+inline constexpr float GUN_SMOKE_LIFE = 7.0f;   // seconds, up to two more
+inline constexpr float GUN_SMOKE_GROWS = 1.4f;  // seconds until it has its full size
+inline constexpr float GUN_SMOKE_RISES = 0.03f; // m/s^2
+inline constexpr float GUN_SMOKE_PRESSURE = 0.25f; // of SMOKE_PRESSURE: it stays together where one fires
+inline constexpr float GUN_SMOKE_CUT = 0.06f;   // of SMOKE_CUT: or each shot would clear away the smoke of the last
+inline constexpr int GUN_PUFFS = 200;           // with more than this many in the air, they all fade sooner
+
+inline constexpr float SKY_LIGHT = 0.42f;       // what smoke and dust get under the open sky, where no lamp is near
 inline constexpr float SMOKE_BLAST = 9.0f;      // m/s next to an explosion
 inline constexpr float BLAST_REACH = 4.5f;      // meters
+
+inline constexpr float GRENADE_ARMS = 3.0f;     // meters it flies before it can go off
+inline constexpr float GRENADE_MAX_AGE = 6.0f;  // seconds
+inline constexpr float GRENADE_NEAR = 0.9f;     // meters: a wall this close to what it hit breaks too
+inline constexpr int GRENADE_PUFFS = 14;
 
 inline constexpr float CAN_FUSE = 1.0f;         // seconds until a thrown smoke can starts
 inline constexpr float CAN_POURS = 2.4f;        // seconds
@@ -108,17 +126,29 @@ struct BulletDef {
     int pellets = 1;   // that leave the barrel at once; damage is for each
     float spread = 0;  // meters they may be apart from the middle after 10 m, in a straight line
     float door = 0;    // how much of what holds a shut door each one breaks up close, hole or no hole; at 1 in all it bursts open
+    float smoke = 1;   // from the muzzle, compared with a rifle
+    bool bursts = false; // explodes at the first thing it hits
 };
 
-inline constexpr float BULLET_SPEED = 456; // at the muzzle, the same for every gun
-inline constexpr BulletDef PISTOL{BULLET_SPEED, 37, 10, 0.036f, 12, 30, 7, 0.035f, false};
-inline constexpr BulletDef SMG{BULLET_SPEED, 31, 10, 0.036f, 8, 18, 8, 0.035f, false};
-inline constexpr BulletDef RIFLE{BULLET_SPEED, 44, 9, 0.022f, 20, 45, 20, 0.07f, false};
-inline constexpr BulletDef MACHINE_GUN{BULLET_SPEED, 34, 9, 0.022f, 20, 45, 26, 0.08f, false};
-inline constexpr BulletDef SNIPER{BULLET_SPEED, 125, 6, 0.010f, 60, 100, 120, 0.12f, true};
-inline constexpr BulletDef SHOTGUN{BULLET_SPEED, 24.8f, 10, 0.048f, 5, 14, 14, 0.05f, false, 8, 0.40f, 0.2f};
-inline constexpr BulletDef GUNS[] = {PISTOL, SMG, RIFLE, MACHINE_GUN, SNIPER, SHOTGUN};
-inline constexpr int GUN_COUNT = 6;
+// Slow bullets lose their force early: those guns are for close up. Fast ones keep it across the whole map.
+inline constexpr BulletDef PISTOL{250, 42, 10, 0.040f, 10, 24, 8, 0.040f, false, 1, 0, 0, 0.45f};        // M1911, .45
+inline constexpr BulletDef SMG{290, 27, 10, 0.036f, 9, 20, 7, 0.035f, false, 1, 0, 0, 0.7f};            // UZI, 9 mm
+inline constexpr BulletDef RIFLE{600, 44, 9, 0.022f, 25, 55, 20, 0.070f, false};                        // AKM, 7.62x39
+inline constexpr BulletDef CARBINE{720, 37, 9, 0.018f, 30, 65, 18, 0.065f, false, 1, 0, 0, 0.85f};      // M4A1, 5.56
+inline constexpr BulletDef SNIPER{1000, 125, 6, 0.006f, 80, 160, 120, 0.12f, true, 1, 0, 0, 2.4f};      // M24, .308
+inline constexpr BulletDef SHOTGUN{280, 24.8f, 10, 0.048f, 5, 14, 14, 0.05f, false, 8, 0.40f, 0.2f, 2.4f}; // 870, buckshot
+inline constexpr BulletDef GLOCK{320, 33, 10, 0.036f, 12, 28, 7, 0.035f, false, 1, 0, 0, 0.5f};         // 10 mm
+inline constexpr BulletDef DEAGLE{400, 68, 9, 0.030f, 18, 40, 24, 0.070f, false, 1, 0, 0, 1.0f};        // .50 AE
+inline constexpr BulletDef MP5{330, 28, 10, 0.034f, 12, 26, 8, 0.035f, false, 1, 0, 0, 0.7f};           // 9 mm
+inline constexpr BulletDef DMR{850, 78, 7, 0.010f, 55, 120, 60, 0.09f, false, 1, 0, 0, 1.5f};           // SVD, 7.62x54R
+inline constexpr BulletDef LMG{700, 36, 9, 0.020f, 30, 60, 26, 0.080f, false, 1, 0, 0, 1.3f};           // M249, 5.56
+inline constexpr BulletDef LAUNCHER{60, 40, 10, 0.002f, 100, 200, 0, 0.04f, false, 1, 0, 0, 2.4f, true}; // M79, 40 mm grenade
+inline constexpr BulletDef RPK{745, 44, 9, 0.019f, 30, 64, 24, 0.075f, false, 1, 0, 0, 1.25f};         // 7.62x39, a longer barrel than the AKM
+inline constexpr BulletDef BIZON{340, 24, 10, 0.038f, 10, 22, 6, 0.035f, false, 1, 0, 0, 0.6f};         // PP-19, 9x18
+inline constexpr BulletDef G36C{690, 35, 9, 0.019f, 26, 58, 17, 0.065f, false, 1, 0, 0, 0.9f};          // 5.56, short barrel
+inline constexpr BulletDef GUNS[] = {PISTOL, SMG, RIFLE, CARBINE, SNIPER, SHOTGUN, GLOCK, DEAGLE, MP5, DMR, LMG, LAUNCHER, RPK, BIZON, G36C};
+inline constexpr int GUN_COUNT = 15;
+static_assert(sizeof(GUNS) / sizeof(GUNS[0]) == GUN_COUNT);
 
 // Hitting with the bare hand or the butt of a gun.
 struct BlowDef {

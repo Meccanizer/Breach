@@ -26,7 +26,8 @@ func run() -> void:
 	check(empty.speed_multiplier() > 1.0, "Empty pack speed boost")
 	for role in Gear.ROLES:
 		var pack := Gear.Pack.of_role(role)
-		check(pack.count_magazines() == 5 and pack.rounds[pack.guns[0]] == Gear.magazine_of(pack.guns[0]) and pack.count_magazines() <= pack.room(), role + " magazines")
+		var about: Dictionary = Gear.ROLES[role]
+		check(pack.count_magazines() == about.magazines + about.sidearm_magazines - 2 and pack.rounds[pack.guns[0]] == Gear.magazine_of(pack.guns[0]) and pack.count_magazines() <= pack.room(), role + " magazines")
 		check(pack.items.get("medkit") == 1, role + " medkit")
 		if role == "breacher":
 			check(pack.items.strip == 5 and pack.items.charge == 2, "Breacher charges")
@@ -44,14 +45,17 @@ func run() -> void:
 		var game = scene.get_node("Match")
 		game.times[0] = 0.1
 		root.add_child(scene)
+		while scene.has_node("WarmUp"):
+			await process_frame
 		for frame in 18:
 			await physics_frame
 		check(game.may_move() and not game.may_fight(), "Preparation movement")
 		check(game.time_left > 34 and game.time_left <= 35, "Loot timer")
 		check(scene.barriers.is_up and scene.barriers.visible, "House boundary")
 		check(game.may_interact(1) == (team == 1), "Scouts cannot enter or interact")
-		for gun in 6:
-			check(is_equal_approx(scene.world.bullet_speed(gun), 456.0), "Muzzle speed")
+		var speeds := [250, 290, 600, 720, 1000, 280, 320, 400, 330, 850, 700, 60, 745, 340, 690]
+		for gun in speeds.size():
+			check(is_equal_approx(scene.world.bullet_speed(gun), speeds[gun]), "Muzzle speed")
 		var loot = scene.loot
 		var kinds := {}
 		var base := int((loot._next + 3) / 4.0)

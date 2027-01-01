@@ -68,7 +68,7 @@ func _lay_out() -> void:
 		cells.append({"rect": Rect2(left, y, inner, GUN), "kind": "gun", "item": gun, "rounds": rifle.rounds_in(Gear.stats_of(gun)) if gun else -1})
 		y += GUN + GAP
 	y = _heading(y, "Magazines   %d of %d" % [pack.count_magazines(), pack.room()], "МАГАЗИНЫ")
-	var most: int = Gear.POUCHES[-1]
+	var most := 6 ## in a row
 	var wide := (inner - GAP * (most - 1)) / most
 	var all: Array[Array] = []
 	for gun in Gear.GUNS:
@@ -76,8 +76,8 @@ func _lay_out() -> void:
 			all.append(["ammo_" + gun, rounds])
 	for i in maxi(most, all.size()):
 		var one: Array = all[i] if i < all.size() else ["", -1]
-		cells.append({"rect": Rect2(left + (wide + GAP) * i, y, wide, MAGAZINE), "kind": "magazine" if i < maxi(pack.room(), all.size()) else "no_room", "item": one[0], "rounds": one[1]})
-	y += MAGAZINE + GAP
+		cells.append({"rect": Rect2(left + (wide + GAP) * (i % most), y + (MAGAZINE + GAP) * (i / most), wide, MAGAZINE), "kind": "magazine" if i < maxi(pack.room(), all.size()) else "no_room", "item": one[0], "rounds": one[1]})
+	y += (MAGAZINE + GAP) * ceili(maxf(maxi(all.size(), pack.room()), most) / most)
 	y = _heading(y, "Items", "СНАРЯЖЕНИЕ")
 	wide = (inner - GAP) / 2
 	var kinds := pack.items.keys()
@@ -165,7 +165,7 @@ func _draw_cell(cell: Dictionary, lit: bool) -> void:
 			if item:
 				var gun := Gear.gun_of(item)
 				var middle := rect.get_center().x
-				HudLook.magazine(self, Vector2(middle + (5.0 if gun in ["rifle", "carbine"] else 0.0), rect.position.y + 9), 56, gun, cell.rounds)
+				HudLook.magazine(self, Vector2(middle + (5.0 if gun in ["rifle", "carbine", "mp5", "rpk", "g36c"] else 0.0), rect.position.y + 9), 56, gun, cell.rounds)
 				HudLook.write(self, Vector2(middle, rect.end.y - 23), str(cell.rounds), 18, HudLook.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 				HudLook.write(self, Vector2(middle, rect.end.y - 7), Gear.title_of(gun).get_slice(" ", 0), 14, Color(HudLook.PAPER, 0.7), HORIZONTAL_ALIGNMENT_CENTER)
 		"item":

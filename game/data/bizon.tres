@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeaponStats" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "PP-19 Bizon"
+gun = 13
+rounds_per_minute = 680.0
+magazine = 64
+chamber = 0
+reload_time = 3.63
+empty_reload_time = 5.17
+aim_time = 0.22
+stray = 0.019
+kick = 0.5
+run_speed = 4.8
+catch_up = 0.07
+waver = 0.0
+model = "res://art/bizon/bizon.glb"
+rear_sight = Vector3(0, 0.022, -0.091)
+front_sight = Vector3(0, 0.022, -0.2675)
+eye_to_rear = 0.33
+moments = {"push_door": {"door_pushed": 0.31}, "fire": {"case_out": 0.05}, "reload": {"magazine_dropped": 1.45}, "reload_empty": {"magazine_dropped": 2.08}}
+reload_sounds = {"reload": [0.86, 2.58], "reload_empty": [1.49, 3.11, 4.21]}

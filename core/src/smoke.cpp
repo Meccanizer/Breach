@@ -12,7 +12,8 @@ namespace {
 using namespace tuning;
 
 constexpr float LARGE = 0.5f;     // puffs this big push each other
-constexpr float HIDES_FROM = 0.28f; // smaller ones, and gun smoke, are only for show
+constexpr float HIDES_FROM = 0.28f; // smaller ones are only for show
+constexpr float SHOOTS = 1.5f;    // m/s: gun smoke faster than this is still on its way out of the barrel
 constexpr float APART = 0.52f;    // they settle at this share of their two radii together
 constexpr float CUBE = 1.4f;      // at least as wide as two puffs push
 constexpr int BUCKETS = 512;
@@ -40,12 +41,19 @@ float distance_to(Vec3 p, Vec3 a, Vec3 way, float length_squared, float &t) {
 } // namespace
 
 void Puff::grow() {
+    if (kind == Cloud::Gun) { // a narrow jet that opens up
+        const float left = 1 - std::min(1.0f, age / std::min(life * 0.5f, GUN_SMOKE_GROWS));
+        radius = full * (0.2f + 0.8f * (1 - left * left));
+        return;
+    }
     const float grown = std::min(1.0f, age / std::min(life * 0.5f, SMOKE_SPREAD_TIME));
     radius = full * (0.35f + 0.65f * (1 - (1 - grown) * (1 - grown) * (1 - grown)));
 }
 
 float Puff::density() const {
-    const float fade = kind == Cloud::Smoke ? std::min(SMOKE_FADE, life * 0.5f) : life * (kind != Cloud::Gun && full >= LARGE ? 0.6f : 0.8f);
+    if (kind == Cloud::Gun) // nothing yet at the muzzle, where the sights are
+        return strength * smooth(age / std::min(0.25f, life * 0.3f)) * smooth((life - age) / (life * 0.6f)) * (1 - thin);
+    const float fade = kind == Cloud::Smoke ? std::min(SMOKE_FADE, life * 0.5f) : life * (full >= LARGE ? 0.6f : 0.8f);
     return strength * smooth(age / 0.12f + 0.3f) * smooth((life - age) / fade) * (1 - thin);
 }
 
@@ -88,14 +96,19 @@ void Smoke::light(Vec3 around, std::vector<Lamp> lamps) {
 void Smoke::step(const World &world, const Workers &workers) {
     tick_++;
     spread();
+    // A long fight must not fill the air with more and more puffs: the more there are, the sooner they go.
+    const float much = float(std::count_if(puffs_.begin(), puffs_.end(), [](const Puff &p) { return p.kind == Cloud::Gun; })) / GUN_PUFFS;
+    const float hurry = std::max(1.0f, much * much);
     for_each(workers, int(puffs_.size()), [&](int i) {
         Puff &p = puffs_[i];
-        p.age += TICK;
+        p.age += p.kind == Cloud::Gun && p.age > GUN_SMOKE_GROWS ? TICK * hurry : TICK;
         if (p.age >= p.life) return;
         p.grow();
         p.thin = std::max(0.0f, p.thin - TICK / SMOKE_HEALS);
         const uint32_t turn = tick_ + p.seed;
         move(p, world);
+        if (p.kind == Cloud::Gun && p.vel.dot(p.vel) > SHOOTS * SHOOTS) // it has left the room it knew
+            for (int side = 0; side < 6; side++) look_around(p, side, world);
         // one direction and one lamp at a time is enough, and small clouds and dust don't need it as often
         const bool often = p.full >= LARGE && !is_dust(p.kind);
         if (often || turn % 3 == 0) look_around(p, int(turn / (often ? 1 : 3) % 6), world);
@@ -149,7 +162,7 @@ void Smoke::spread() {
     }
     for (int i = 0; i < int(puffs_.size()); i++)
         if (puffs_[i].full >= LARGE) {
-            puffs_[i].vel = puffs_[i].vel + places_[i].shove * (is_dust(puffs_[i].kind) ? DUST_PRESSURE : 1.0f);
+            puffs_[i].vel = puffs_[i].vel + places_[i].shove * (is_dust(puffs_[i].kind) ? DUST_PRESSURE : puffs_[i].kind == Cloud::Gun ? GUN_SMOKE_PRESSURE : 1.0f);
             puffs_[i].crowd += (places_[i].crowd - puffs_[i].crowd) * 0.06f;
         }
 }
@@ -165,8 +178,9 @@ void Smoke::look_around(Puff &p, int side, const World &world) const {
 
 void Smoke::move(Puff &p, const World &world) const {
     const bool large = p.full >= LARGE;
-    p.vel = p.vel * (large ? 1 - 1.7f * TICK : 1 - 2.6f * TICK);
-    if (p.kind != Cloud::Smoke) p.vel.y += (p.kind == Cloud::Gun ? 0.35f : p.age > DUST_HANGS ? -DUST_SINKS : 0.0f) * TICK; // warm smoke rises, dust settles
+    if (p.kind == Cloud::Gun && p.vel.dot(p.vel) > 0.25f) p.vel = p.vel * std::exp(-GUN_SMOKE_DRAG * TICK);
+    else p.vel = p.vel * (large ? 1 - 1.7f * TICK : 1 - 2.6f * TICK);
+    if (p.kind != Cloud::Smoke) p.vel.y += (p.kind == Cloud::Gun ? GUN_SMOKE_RISES : p.age > DUST_HANGS ? -DUST_SINKS : 0.0f) * TICK; // warm smoke rises, dust settles
     if (large) {
         // slow stirring, and some room between its middle and the walls
         const int beat = int(p.age * 0.8f);
@@ -206,7 +220,8 @@ void Smoke::shine(Puff &p, const World &world, uint32_t dice) const {
     const bool lit = lamp.sun ? world.lets_light(from, from + lamp.at.normalized() * 40) : (lamp.at - from).length() < lamp.range && world.lets_light(from, lamp.at);
     const float share = p.age < 0.05f ? 1.0f : 0.3f;
     p.seen[which] += ((lit ? 1.0f : 0.0f) - p.seen[which]) * share;
-    p.light = around_;
+    if (dice % 3 == 0) p.sky += ((world.lets_light(from, from + Vec3{0, 40, 0}) ? 1.0f : 0.0f) - p.sky) * share;
+    p.light = around_ + Vec3{0.96f, 1, 1.04f} * (SKY_LIGHT * p.sky);
     for (int i = 0; i < int(lamps_.size()); i++) {
         if (p.seen[i] < 0.004f) continue;
         float fall = 1;
@@ -239,7 +254,7 @@ void Smoke::cut(Vec3 from, Vec3 to) {
         const float gap = distance_to(p.pos, from, way, square, t);
         if (gap >= reach || !within(from + way * t, p.low, p.high, 0.05f)) continue;
         const float share = 1 - gap / reach;
-        const float much = is_dust(p.kind) ? DUST_CUT : 1.0f;
+        const float much = is_dust(p.kind) ? DUST_CUT : p.kind == Cloud::Gun ? GUN_SMOKE_CUT : 1.0f;
         p.thin = std::min(0.95f, p.thin + SMOKE_CUT * much * (0.35f + 0.65f * share));
         if (gap > 0.01f) p.vel = p.vel + (p.pos - (from + way * t)) * (0.5f * much * share / gap);
     }
@@ -272,7 +287,7 @@ float Smoke::between(Vec3 a, Vec3 b) const {
     const float square = way.dot(way), length = std::sqrt(square);
     float thick = 0;
     for (const Puff &p : puffs_) {
-        if (p.full < HIDES_FROM || p.kind == Cloud::Gun) continue;
+        if (p.full < HIDES_FROM) continue;
         const float r = p.radius;
         float t;
         const float gap = distance_to(p.pos, a, way, square, t);
