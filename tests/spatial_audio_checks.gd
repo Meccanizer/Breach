@@ -13,6 +13,7 @@ var recording := PackedByteArray()
 
 
 func _initialize() -> void:
+	create_timer(45.0).timeout.connect(quit.bind(1))
 	run.call_deferred()
 
 
@@ -50,15 +51,36 @@ func run() -> void:
 	var door := Kit.panel(Kit.WOOD, Vector3(-0.5, 0, -1.5), Vector3.BACK, 1, 2.125, 0.05)
 	door.hinge = 1
 	world.add_child(door)
+	var masonry := Kit.panel(Kit.BRICK, Vector3(8, 0, -1.5), Vector3.BACK, 4, 3, 0.15)
+	world.add_child(masonry)
 	root.add_child(world)
 	world.add_box(AABB(Vector3(-6, -1, -1.55), Vector3(5.5, 5, 0.1)))
 	world.add_box(AABB(Vector3(0.5, -1, -1.55), Vector3(5.5, 5, 0.1)))
+	world.add_box(AABB(Vector3(-0.5, 2.125, -1.55), Vector3(1.0, 1.875, 0.1)))
 	sounds.world = world
 	await physics_frame
+	var muzzle := Vector3(0, 1.6, -3)
+	if not baseline:
+		assert(is_zero_approx(sounds.openness(camera.position, muzzle)))
 	await sample("closed", Vector3(0, 0, -3))
-	world.blast(door, Vector3(0, 0.85, -1.5), true)
+	await sample("rifle_closed", muzzle)
+	if baseline:
+		world.blast(door, Vector3(0, 0.85, -1.5), true)
+	else:
+		check_breach_transition(world, door, muzzle)
 	await physics_frame
+	if not baseline:
+		assert(is_equal_approx(sounds.openness(camera.position, muzzle), 1.0))
+		var offset := Vector3.RIGHT * 0.64
+		var nearby: float = sounds.openness(camera.position + offset, muzzle + offset)
+		assert(nearby > 0.0 and nearby < 1.0)
+		var wall_ear := camera.position + Vector3.RIGHT * 10.0
+		var wall_source := muzzle + Vector3.RIGHT * 10.0
+		assert(is_zero_approx(sounds.openness(wall_ear, wall_source)))
+		world.blast(masonry, wall_ear.lerp(wall_source, 0.5), false)
+		assert(is_equal_approx(sounds.openness(wall_ear, wall_source), 1.0))
 	await sample("breach", Vector3(0, 0, -3))
+	await sample("rifle_breach", muzzle)
 	world.add_box(AABB(Vector3(-6, 3.35, -6), Vector3(12, 0.2, 12)))
 	world.add_box(AABB(Vector3(-6, -0.2, -6), Vector3(12, 0.2, 12)))
 	await sample("upstairs", Vector3(3, 3.55, 0))
@@ -77,8 +99,11 @@ func run() -> void:
 		assert(energy.front3 > energy.carpet and peaks.front3.x > peaks.self.x)
 		assert(peaks.same_floor.y > peaks.upstairs.y and peaks.same_floor.y > peaks.downstairs.y)
 		assert(energy.rifle8 > energy.rifle24 and energy.rifle24 > energy.rifle42 and energy.rifle42 > energy.rifle80)
-		assert(peaks.closed.x > db_to_linear(-23.0))
-		assert(peaks.breach.x > peaks.closed.x * db_to_linear(3.0))
+		assert(peaks.closed.x > peaks.front3.x * db_to_linear(-5.0))
+		assert(peaks.breach.x > peaks.closed.x * db_to_linear(1.5))
+		assert(is_equal_approx(peaks.breach.x, peaks.front3.x))
+		assert(energy.rifle_closed > energy.rifle_breach * db_to_linear(-10.0))
+		assert(energy.rifle_breach > energy.rifle_closed * db_to_linear(2.0))
 		assert(peaks.combat.x < 1.0 and peaks.combat.y < 1.0)
 	sounds.hush()
 	sounds.queue_free()
@@ -94,6 +119,22 @@ func run() -> void:
 		assert(wave.save_to_wav(recording_path) == OK)
 	print("Finished mix checks")
 	quit()
+
+
+func check_breach_transition(world: GameWorld, door: BreakablePanel, muzzle: Vector3) -> void:
+	sounds.hush()
+	sounds.shot(2, muzzle)
+	var active: AudioStreamPlayer3D = sounds.voice_of("shot_rifle")
+	assert(active != null)
+	var closed_gain := active.volume_db
+	world.blast(door, Vector3(0, 0.85, -1.5), true)
+	sounds._listens = true
+	for i in sounds.PATH_TICKS:
+		sounds._physics_process(1.0 / 60.0)
+	assert(is_equal_approx(active.volume_db, closed_gain))
+	sounds._process(1.0 / 60.0)
+	assert(active.volume_db > closed_gain and active.volume_db < closed_gain + sounds.THICK)
+	sounds._listens = false
 
 
 func sample(label: String, at: Vector3, how := "walk", surface := "wood") -> void:

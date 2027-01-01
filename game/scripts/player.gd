@@ -175,7 +175,7 @@ func pace() -> Vector3:
 
 ## Climbs over what is right ahead, or jumps if there is nothing. True if it climbs.
 func leap() -> bool:
-	if held or not _vault.is_empty():
+	if free_flight or held or not _vault.is_empty():
 		return false
 	if wants_prone or is_prone():
 		wants_prone = false
@@ -329,9 +329,18 @@ func blast_push(kick: Vector3) -> void:
 	velocity += kick
 
 
+var free_flight := false
+
 func _physics_process(delta: float) -> void:
 	if use_keyboard:
 		_read_keys()
+	if free_flight:
+		var rise := float(Settings.pressed(KEY_SPACE)) - float(wants_crouch) if use_keyboard else 0.0
+		var heading := camera.global_basis * Vector3(move_input.x, 0, -move_input.y)
+		velocity = (heading + Vector3.UP * rise).limit_length() * (14.0 if wants_sprint else 5.0)
+		global_position += velocity * delta
+		_falling = 0
+		return
 	_change_height(delta)
 	_find_lean()
 	if _vault:

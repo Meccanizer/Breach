@@ -38,6 +38,7 @@ public:
     void hold_door(BreakablePanel *door, bool held);                 // while held it doesn't move
     float door_angle(BreakablePanel *door) const;                    // degrees; above 0 towards its front
     int door_turns(BreakablePanel *door) const;                      // -1, 0 or 1: which way it is moving, 1 towards its front
+    void frame_doors(const godot::Array &doors, const godot::PackedInt32Array &boxes);
     int add_box(const godot::AABB &box);
     void move_box(int id, const godot::AABB &box);
     // The same at any angle, for things. keeps: the share of its damage a bullet has left after going through, 0 stops it.
@@ -54,6 +55,8 @@ public:
     bool strike(BreakablePanel *panel, const godot::Vector3 &pos, const godot::Vector3 &way, float energy);
     void adopt(BreakablePanel *panel); // one that was put up during the game; it has to be in the tree already
     void draw_up(BreakablePanel *blind, float share); // 0 hangs down, 1 all the way up
+    void repair(BreakablePanel *panel);
+    godot::PackedInt32Array solid_tiles(BreakablePanel *panel);
     void wreck(BreakablePanel *panel); // blown to bits
     void clear_out(BreakablePanel *panel); // of glass everything, of a frame all but its border
     void retire(BreakablePanel *panel); // taken down in one piece: gone without debris, the node may be freed
@@ -102,6 +105,7 @@ private:
     float speed_scale = 1; // for trying out faster and slower bullets
     std::vector<godot::ObjectID> panels;                 // by panel id - 1
     std::unordered_map<uint64_t, uint32_t> panel_ids;    // by node instance id
+    std::unordered_map<uint32_t, std::vector<uint32_t>> frame_leaves;
     std::set<uint32_t> changed;                          // walls that have lost pieces in this step
     std::set<uint32_t> undrawn;                          // and those that don't look like it yet
     bool stepped = false;                                // since the last frame

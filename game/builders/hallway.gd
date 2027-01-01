@@ -139,7 +139,7 @@ func _props() -> void:
 	_box("Table", Vector3(-4.6, 0.4, -7.2), Vector3(0.8, 0.8, 1.4), planks)
 	_box("Cupboard", Vector3(3.4, 0.9, -8.7), Vector3(1.2, 1.8, 0.45), planks)
 	for side in [[6.22, 0.06], [7.28, 0.06]]:
-		_box("DoorFrame", Vector3(W - 0.02, 1.08, -side[0]), Vector3(0.05, 2.16, side[1]), planks)
+		_box("DoorFrame", Vector3(W - 0.02, 1.065, -side[0]), Vector3(0.05, 2.13, side[1]), planks)
 	_box("DoorTop", Vector3(W - 0.02, 2.16, -6.75), Vector3(0.05, 0.06, 1.12), planks)
 	_put("EndFrame", Kit.window_frame(Vector3(-W + 1, 0.75, -END - 0.075), Vector3.BACK, 1.0, 1.5, 2, 0.87, planks, planks))
 	_put("SunFrame", Kit.window_frame(Vector3(FAR_LEFT - 0.075, 0.75, -2), Vector3.RIGHT, 3.5, 1.75, 4, 0.95, planks, planks))

@@ -1,31 +1,27 @@
 class_name BulletView
 extends Node3D
-## Draws pointed projectiles with occasional bright tracer rounds.
+## Draws a copper-jacketed slug and a short tapered wake along its last simulated step.
 
-const CORE := 0.0056 ## real radius in meters; far away it is drawn larger so it never disappears
-const TRAIL := 0.9 ## meters, never reaching back past where the bullet started
-const COPPER := Color(0.78, 0.49, 0.28)
-const RED := Color(1.0, 0.16, 0.06)
-const GREEN := Color(0.21, 1.0, 0.28)
-const TRACER_SPACING := 10
+const RADIUS := 0.0045 ## meters
+const WAKE_RADIUS := 0.0055
+const TRAIL := 0.16 ## meters
+const COPPER := Color(0.60, 0.33, 0.18)
+const LEAD := Color(0.29, 0.26, 0.23)
+const WAKE := Color(0.82, 0.63, 0.42, 0.23)
 const MOST := 512
 
 
 ## One bullet as it is drawn. The world moves it 60 times a second; between those steps it glides from `from` to `to`.
 class Shot:
-	var start: Vector3
 	var from: Vector3
 	var to: Vector3
 	var ended := -1 ## the step in which it hit something; it is still shown on its way there
 	var drawn := false
-	var tracer := Color.TRANSPARENT
+	var direction := Vector3.FORWARD
 
-	func _init(id: int, at: Vector3) -> void:
-		start = at
+	func _init(at: Vector3) -> void:
 		from = at
 		to = at
-		if id % TRACER_SPACING == 0:
-			tracer = RED if id % (TRACER_SPACING * 2) == 0 else GREEN
 
 
 @export var world: GameWorld
@@ -38,10 +34,10 @@ var _trails: Array = []
 
 func _ready() -> void:
 	top_level = true
-	_cores = _set_up(_make_slug(), _plain(false))
-	_tails = _set_up(_make_needle(), _plain(true))
+	_cores = _set_up(_make_slug(), _slug_material())
+	_tails = _set_up(_make_wake(), _wake_material())
 	if world:
-		world.bullet_fired.connect(func(id: int, pos: Vector3, _way: Vector3) -> void: _shot(id, pos))
+		world.bullet_fired.connect(_on_fired)
 		world.bullet_ended.connect(_on_ended)
 
 
@@ -56,8 +52,14 @@ func trails() -> Array:
 
 func _shot(id: int, at: Vector3) -> Shot:
 	if not _shots.has(id):
-		_shots[id] = Shot.new(id, at)
+		_shots[id] = Shot.new(at)
 	return _shots[id]
+
+
+func _on_fired(id: int, pos: Vector3, way: Vector3) -> void:
+	var shot := _shot(id, pos)
+	if not way.is_zero_approx():
+		shot.direction = way.normalized()
 
 
 func _on_ended(id: int, pos: Vector3) -> void:
@@ -98,46 +100,70 @@ func _set_up(mesh: Mesh, material: Material) -> MultiMeshInstance3D:
 	return view
 
 
-func _plain(see_through: bool) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.disable_fog = true
-	if see_through:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return m
+func _slug_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.metallic = 0.45
+	material.roughness = 0.55
+	material.emission_enabled = true
+	material.emission = Color(0.24, 0.13, 0.065)
+	material.emission_energy_multiplier = 0.12
+	return material
 
 
-## The nose is at the simulation point and the body extends behind it along +Z.
+func _wake_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return material
+
+
+## The nose is the simulation point. The rings form the ogive, jacket and flat base.
 func _make_slug() -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 8:
 		var a := Vector2.from_angle(i * TAU / 8)
 		var b := Vector2.from_angle((i + 1) * TAU / 8)
-		var shoulder_a := Vector3(a.x, a.y, 2.0)
-		var shoulder_b := Vector3(b.x, b.y, 2.0)
-		var base_a := Vector3(a.x * 0.85, a.y * 0.85, 5.0)
-		var base_b := Vector3(b.x * 0.85, b.y * 0.85, 5.0)
+		var nose_a := Vector3(a.x, a.y, 0) * 0.26
+		var nose_b := Vector3(b.x, b.y, 0) * 0.26
+		var shoulder_a := Vector3(a.x, a.y, 2.35)
+		var shoulder_b := Vector3(b.x, b.y, 2.35)
+		var heel_a := Vector3(a.x * 0.9, a.y * 0.9, 5.6)
+		var heel_b := Vector3(b.x * 0.9, b.y * 0.9, 5.6)
+		tool.set_color(COPPER)
 		for vertex: Vector3 in [
-			Vector3.ZERO, shoulder_a, shoulder_b,
-			shoulder_a, base_a, base_b, shoulder_a, base_b, shoulder_b,
-			Vector3.BACK * 5.0, base_b, base_a,
+			Vector3.ZERO, nose_a, nose_b,
+			nose_a, shoulder_a, shoulder_b, nose_a, shoulder_b, nose_b,
+			shoulder_a, heel_a, heel_b, shoulder_a, heel_b, shoulder_b,
 		]:
 			tool.add_vertex(vertex)
+		tool.set_color(LEAD)
+		for vertex: Vector3 in [Vector3.BACK * 5.6, heel_b, heel_a]:
+			tool.add_vertex(vertex)
+	tool.generate_normals()
 	return tool.commit()
 
 
-## Two crossed strips from z = 0, bright and one wide to each side, to nothing at z = 1.
-func _make_needle() -> ArrayMesh:
+## A tapered six-sided volume, fading along Z. It has no camera-facing surfaces.
+func _make_wake() -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side: Vector3 in [Vector3.RIGHT, Vector3.UP]:
-		for corner: Array in [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]:
-			tool.set_color(Color(1, 1, 1, 1.0 - corner[1]))
-			tool.add_vertex(side * corner[0] * (1.0 - 0.6 * corner[1]) + Vector3.BACK * corner[1])
+	for i in 6:
+		var a := Vector2.from_angle(i * TAU / 6)
+		var b := Vector2.from_angle((i + 1) * TAU / 6)
+		tool.set_color(Color.WHITE)
+		tool.add_vertex(Vector3(a.x, a.y, 0))
+		tool.set_color(Color(1, 1, 1, 0))
+		tool.add_vertex(Vector3(a.x * 0.1, a.y * 0.1, 1))
+		tool.add_vertex(Vector3(b.x * 0.1, b.y * 0.1, 1))
+		tool.set_color(Color.WHITE)
+		tool.add_vertex(Vector3(a.x, a.y, 0))
+		tool.set_color(Color(1, 1, 1, 0))
+		tool.add_vertex(Vector3(b.x * 0.1, b.y * 0.1, 1))
+		tool.set_color(Color.WHITE)
+		tool.add_vertex(Vector3(b.x, b.y, 0))
 	return tool.commit()
 
 
@@ -162,16 +188,15 @@ func _process(_delta: float) -> void:
 		shot.drawn = true
 		var way := shot.from.direction_to(shot.to)
 		var at := shot.from.lerp(shot.to, part)
-		var tracer := shot.tracer.a > 0.0
-		var length := minf(TRAIL if tracer else TRAIL * 0.35, shot.start.distance_to(at)) if way != Vector3.ZERO else 0.0
+		var length := minf(TRAIL, shot.from.distance_to(at))
 		if way == Vector3.ZERO:
-			way = Vector3.FORWARD
-		var radius := RetroView.visual_radius(CORE, eye.distance_to(at), view_angle)
+			way = shot.direction
+		var radius := minf(RADIUS * 1.5, RetroView.visual_radius(RADIUS, eye.distance_to(at), view_angle))
 		var turned := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.99 else Vector3.RIGHT)
 		_cores.multimesh.set_instance_transform(i, Transform3D(turned.scaled_local(Vector3.ONE * radius), at))
-		_cores.multimesh.set_instance_color(i, COPPER)
-		_tails.multimesh.set_instance_transform(i, Transform3D(turned.scaled_local(Vector3(radius, radius, maxf(length, 0.0001))), at))
-		_tails.multimesh.set_instance_color(i, shot.tracer if tracer else Color(COPPER, 0.27))
+		_cores.multimesh.set_instance_color(i, Color.WHITE)
+		_tails.multimesh.set_instance_transform(i, Transform3D(turned.scaled_local(Vector3(WAKE_RADIUS, WAKE_RADIUS, maxf(length, 0.0001))), at))
+		_tails.multimesh.set_instance_color(i, WAKE if length > 0.0 else Color.TRANSPARENT)
 		_trails.append([at - way * length, at])
 		i += 1
 	_cores.multimesh.visible_instance_count = i

@@ -164,7 +164,7 @@ func blood(at: Vector3, way: Vector3, damage: float, blast: bool, through := 0.0
 			_drop(at, _spray(-way, 0.6) * randf_range(0.6, 2.2), size, light)
 		else:
 			_drop(out, _spray(way, 0.26) * speed * randf_range(0.45, 1.15), size, light)
-	for i in clampi(int(damage / 14.0), 1, 7): # a red haze hangs there for a moment
+	for i in clampi(int(damage / 14.0), 1, 7) if blast else 0: # only a blast leaves a red haze
 		_add(MIST, out, _spray(way, 0.6 if blast else 0.3) * speed * randf_range(0.2, 0.7), randf_range(0.16, 0.34), randf_range(0.25, 0.5), 0.8, 6.0, _tone(Gore.FLESH, light) * 1.5, ground)
 
 

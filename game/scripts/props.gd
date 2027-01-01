@@ -14,8 +14,8 @@ const GROUP := &"prop"
 const SMALL := 1 << 6 ## the physics layer of things too small to stop a person
 const SMALL_SIZE := 0.32 ## meters; nothing on it is longer
 ## The share of its damage a bullet keeps when it goes through, and what a square meter of it withstands.
-const KEEPS := {"wood": 0.5, "metal": 0.0, "glass": 0.9, "china": 0.5, "cloth": 0.85, "plastic": 0.75, "paper": 0.85, "plant": 0.9, "flesh": 0.6}
-const TOUGH := {"wood": 90.0, "metal": 400.0, "glass": 5.0, "china": 20.0, "cloth": 120.0, "plastic": 60.0, "paper": 30.0, "plant": 30.0, "flesh": 60.0}
+const KEEPS := {"wood": 0.58, "metal": 0.16, "glass": 0.87, "china": 0.52, "cloth": 0.85, "plastic": 0.72, "paper": 0.85, "plant": 0.9, "flesh": 0.6}
+const TOUGH := {"wood": 46.0, "metal": 240.0, "glass": 5.0, "china": 17.0, "cloth": 55.0, "plastic": 34.0, "paper": 18.0, "plant": 22.0, "flesh": 60.0}
 const LOOKS := {"wood": Kit.WOOD, "metal": Kit.CONCRETE, "glass": Kit.GLASS, "china": Kit.DRYWALL, "cloth": Kit.DRYWALL, "plastic": Kit.DRYWALL, "paper": Kit.DRYWALL, "plant": Kit.WOOD, "flesh": Gore.FLESH}
 const DUSTY := {"wood": 0.42, "metal": 0.18, "plastic": 0.25, "plant": 0.25} ## how much dust it gives off, next to a wall. The others: DUSTY_ELSE
 const DUSTY_ELSE := 0.32
@@ -251,6 +251,14 @@ func _on_exploded(_panel: BreakablePanel, at: Vector3, normal: Vector3, heavy: b
 		if near > 0 and BlastEffects.exposed(world, at, normal, middle):
 			var speed := (middle - at).normalized() * near + Vector3.UP * near * 0.45
 			_push(state, speed * BLAST_SPEED * minf(thing.mass, 40.0), middle + Vector3(randf(), randf(), randf()) * 0.15)
+			# A near blast can break joints even when no single panel has taken
+			# enough damage to detach. Heavy metal assemblies and fixed anchors
+			# still take individual part damage below.
+			if _decides(state) and state.parts.size() > 1 and state.kind not in Furniture.STURDY:
+				var joint_strength: float = TOUGH[Furniture.facts(state.kind).get("stuff", "wood")]
+				if BLAST_DAMAGE * near * near >= joint_strength * (0.75 + minf(thing.mass / 90.0, 1.0)):
+					_break(state, "", middle, speed.normalized())
+					continue
 		for part: String in state.parts.keys():
 			if not _states.has(thing) or not state.parts.has(part):
 				continue
@@ -291,7 +299,10 @@ func damage(thing: Node3D, part: String, amount: float, at: Vector3, way: Vector
 func _break(state: State, part: String, at: Vector3, way: Vector3) -> void:
 	if shared:
 		shared.begin_break(state, part, at, way)
-	_take_apart(state, part, at, way)
+	if part.is_empty():
+		_fall_apart(state, at, way)
+	else:
+		_take_apart(state, part, at, way)
 	if shared:
 		shared.end_break()
 

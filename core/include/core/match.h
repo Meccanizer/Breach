@@ -14,6 +14,10 @@ class Match {
 public:
     void add(int id, Team team);
     void loaded(int id); // the countdown starts once everybody has
+    void revive(int id);
+    void adjust_time(float seconds);
+    void skip_prep();
+    void force_win(Team team);
     void died(int id);
     void left(int id);
     void step(float seconds);

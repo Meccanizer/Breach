@@ -789,10 +789,10 @@ shader_parameter/use_baked = false
 [sub_resource type="BoxMesh" id="BoxMesh_5k36v"]
 lightmap_size_hint = Vector2i(5, 27)
 add_uv2 = true
-size = Vector3(0.05, 2.16, 0.06)
+size = Vector3(0.05, 2.13, 0.06)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_5vfhx"]
-size = Vector3(0.05, 2.16, 0.06)
+size = Vector3(0.05, 2.13, 0.06)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_b6mho"]
 render_priority = 0
@@ -815,10 +815,10 @@ shader_parameter/use_baked = false
 [sub_resource type="BoxMesh" id="BoxMesh_qmgq5"]
 lightmap_size_hint = Vector2i(5, 27)
 add_uv2 = true
-size = Vector3(0.05, 2.16, 0.06)
+size = Vector3(0.05, 2.13, 0.06)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_g54il"]
-size = Vector3(0.05, 2.16, 0.06)
+size = Vector3(0.05, 2.13, 0.06)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_obfvk"]
 render_priority = 0
@@ -2199,7 +2199,7 @@ mesh = SubResource("BoxMesh_6caij")
 shape = SubResource("BoxShape3D_vh8ma")
 
 [node name="DoorFrame" type="StaticBody3D" parent="Props" unique_id=132629681 groups=["solid"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.48, 1.08, -6.22)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.48, 1.065, -6.22)
 
 [node name="Mesh" type="MeshInstance3D" parent="Props/DoorFrame" unique_id=1671121965]
 material_override = SubResource("ShaderMaterial_x5wba")
@@ -2209,7 +2209,7 @@ mesh = SubResource("BoxMesh_5k36v")
 shape = SubResource("BoxShape3D_5vfhx")
 
 [node name="DoorFrame2" type="StaticBody3D" parent="Props" unique_id=1698006354 groups=["solid"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.48, 1.08, -7.28)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.48, 1.065, -7.28)
 
 [node name="Mesh" type="MeshInstance3D" parent="Props/DoorFrame2" unique_id=1438067543]
 material_override = SubResource("ShaderMaterial_b6mho")

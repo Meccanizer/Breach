@@ -13,7 +13,6 @@ var _throw_wait := 0.0
 var _opening := false
 var _door: BreakablePanel ## the hand is on its way to this one
 var _prop := {} ## or to this
-var _lays := [] ## or it puts this down: item, rounds
 var _ledge := {} ## what one could climb over from here, see Vault.find
 var _next_look := 0 ## fixed steps until looking for one again
 var _leans_right := false ## the key for that was pressed with nothing to use in reach
@@ -100,6 +99,8 @@ func _ready() -> void:
 		tags.game = game
 		$Hud.add_child(tags)
 		$Hud.move_child(tags, 0)
+		game.admin = preload("res://scripts/admin/controller.gd").new()
+		add_child(game.admin)
 	inventory.game = game
 	inventory.rifle = rifle
 	inventory.used.connect(_use_carried)
@@ -203,8 +204,9 @@ func _physics_process(delta: float) -> void:
 		rifle.aiming = not game.medkit_equipped and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Settings.pressed(-MOUSE_BUTTON_RIGHT)
 		var primary := Settings.pressed(-MOUSE_BUTTON_LEFT)
 		_release_primary = primary and (game.medkit_equipped or _release_primary)
-		rifle.trigger = primary and not _release_primary and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-		if rifle.trigger and not _clicked:
+		var click := primary and not _release_primary and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		rifle.trigger = click and not game.gun_drop_pending(rifle.stats.gun)
+		if click and not _clicked:
 			if watcher.on:
 				watcher.next()
 			elif haul.is_busy():
@@ -215,7 +217,7 @@ func _physics_process(delta: float) -> void:
 				carry.toss()
 		if rifle.aiming and not _right_clicked:
 			detonate_charge()
-		_clicked = rifle.trigger
+		_clicked = click
 		_right_clicked = rifle.aiming
 		var leans := float(_leans_right and Settings.pressed(KEY_E)) - float(Settings.pressed(KEY_Q))
 		player.wants_lean = leans if not (watcher.on or _carries()) else 0.0
@@ -269,7 +271,7 @@ func _command(event: InputEvent) -> void:
 				return
 			rifle.cycle(-1 if action == -MOUSE_BUTTON_WHEEL_UP else 1)
 		KEY_R:
-			if _reaching():
+			if _reaching() or game.reload_drop_pending(rifle.stats.gun):
 				return
 			carry.drop()
 			put_charge_away()
@@ -362,7 +364,8 @@ func _use_carried(item: String, rounds: int) -> void:
 		_select_gun(rifle.guns.find(Gear.stats_of(item)))
 	elif Gear.gun_of(item):
 		if rifle.is_armed() and Gear.stats_of(Gear.gun_of(item)) == rifle.stats:
-			rifle.reload(rounds)
+			if not game.reload_drop_pending(rifle.stats.gun):
+				rifle.reload(rounds)
 		else:
 			$Hud.notice("Take the gun for it in hand first")
 	else: # these need a place to go to, so one has to look around
@@ -373,12 +376,10 @@ func _use_carried(item: String, rounds: int) -> void:
 			hold_charge(item)
 
 
-## The left hand puts it on the floor.
+## Inventory drops are sent at the click, independently of the reach animation.
 func _put_down(item: String, rounds: int) -> void:
-	if game.medkit_equipped or _carries() or rifle.is_busy() or game.is_on() and not game.may_move():
-		return
-	_lays = [item, rounds]
-	_reach_out()
+	if game.lay_down(item, rounds) and charge_hands.item == item and not game.has_item(item):
+		put_charge_away()
 
 
 ## Lets go of what is in hand: something carried, a charge or the gun. The gun simply falls, a charge is put down by the hand that has it.
@@ -686,7 +687,7 @@ func use(meant := {}) -> void:
 
 
 func _reaching() -> bool:
-	return not _lays.is_empty() or not _prop.is_empty() or is_instance_valid(_door)
+	return not _prop.is_empty() or is_instance_valid(_door)
 
 
 func _reach_out() -> void:
@@ -697,8 +698,6 @@ func _reach_out() -> void:
 
 
 func _on_door_pushed() -> void:
-	if _lays:
-		game.lay_down(_lays[0], _lays[1])
 	if is_instance_valid(_door):
 		_move_door(_door, _opening)
 	if _prop and is_instance_valid(_prop.thing):
@@ -710,4 +709,3 @@ func _clear_reach() -> void:
 	_opening = false
 	_door = null
 	_prop = {}
-	_lays = []

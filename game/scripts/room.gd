@@ -8,6 +8,8 @@ extends GameWorld
 @export var live_share := 1.0 / PI
 
 ## Lighting version two: the sun is a live light with shadows, so it pours through new holes by itself.
+var frames := {} ## by the first attached door
+
 var live_sun := false:
 	set(value):
 		if value != live_sun:
@@ -57,3 +59,87 @@ func _ready() -> void:
 				shape.set_meta("box", add_solid(shape.global_transform, Furniture.shape_size(shape), Props.KEEPS[stuff]))
 			else:
 				shape.set_meta("box", add_box(shape.global_transform * AABB(-size / 2, size)))
+
+	_register_door_frames.call_deferred()
+	pieces_broken.connect(_light_breach)
+
+
+## The trim keeps its authored mesh and baked-light path. Register the jambs
+## and header as one breakable frame with the door leaves they support.
+func _register_door_frames() -> void:
+	door_frame_broke.connect(_drop_door_frame)
+	for trim: MeshInstance3D in find_children("*Frame", "MeshInstance3D", true, false):
+		var door_name := String(trim.name).trim_suffix("Frame") + "Door"
+		var leaves: Array[BreakablePanel] = []
+		for node: Node in trim.get_parent().get_children():
+			var suffix: String = String(node.name).trim_prefix(door_name)
+			if node is BreakablePanel and node.hinge > 0 and String(node.name).begins_with(door_name) and (suffix.is_empty() or suffix.is_valid_int()):
+				leaves.append(node)
+		if leaves.is_empty():
+			continue
+		var body := StaticBody3D.new()
+		trim.add_child(body)
+		var box := trim.get_aabb()
+		var left := box.position.x
+		var right := box.end.x
+		var top := box.end.y
+		var ids := PackedInt32Array()
+		for z: float in [box.position.z, box.end.z - 0.02]:
+			ids.append(_frame_box(body, Vector3(left, 0, z), Vector3(left + 0.06, top, z + 0.02)))
+			ids.append(_frame_box(body, Vector3(right - 0.06, 0, z), Vector3(right, top, z + 0.02)))
+			ids.append(_frame_box(body, Vector3(left + 0.06, top - 0.06, z), Vector3(right - 0.06, top, z + 0.02)))
+		# Inner lining exists only on deeper frames. Its vertices are inset
+		# 15 mm into the opening and give the exact depth of the three boards.
+		var lining := Vector2(INF, -INF)
+		for vertex: Vector3 in trim.mesh.get_faces():
+			if is_equal_approx(vertex.x, left + 0.075):
+				lining.x = minf(lining.x, vertex.z)
+				lining.y = maxf(lining.y, vertex.z)
+		if lining.y - lining.x > 0.02:
+			ids.append(_frame_box(body, Vector3(left + 0.06, 0, lining.x), Vector3(left + 0.075, top - 0.06, lining.y)))
+			ids.append(_frame_box(body, Vector3(right - 0.075, 0, lining.x), Vector3(right - 0.06, top - 0.06, lining.y)))
+			ids.append(_frame_box(body, Vector3(left + 0.075, top - 0.075, lining.x), Vector3(right - 0.075, top - 0.06, lining.y)))
+		frames[leaves[0]] = [trim]
+		frame_doors(leaves, ids)
+	# Hallway models the frame as three pre-existing solid boxes.
+	var door := get_node_or_null("Door") as BreakablePanel
+	if door and has_node("Props/DoorFrame"):
+		var pieces: Array[Node3D] = [$Props/DoorFrame, $Props/DoorFrame2, $Props/DoorTop]
+		var ids := PackedInt32Array()
+		for part: StaticBody3D in pieces:
+			var shape: CollisionShape3D = part.get_node("Shape")
+			remove_box(shape.get_meta("box"))
+			var id := add_solid(shape.global_transform, shape.shape.size, Props.KEEPS["wood"])
+			shape.set_meta("box", id)
+			ids.append(id)
+		frames[door] = pieces
+		frame_doors([door], ids)
+
+
+func _frame_box(body: StaticBody3D, low: Vector3, high: Vector3) -> int:
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = high - low
+	shape.position = (low + high) / 2
+	body.add_child(shape)
+	return add_solid(shape.global_transform, shape.shape.size, Props.KEEPS["wood"])
+
+
+func _drop_door_frame(door: BreakablePanel, _way: Vector3) -> void:
+	for trim: Node3D in frames.get(door, []):
+		trim.hide()
+		trim.queue_free()
+	frames.erase(door)
+
+
+func _light_breach(panel: BreakablePanel, places: PackedVector3Array, _blast: bool) -> void:
+	if places.is_empty() or panel.mesh.get_surface_count() == 0:
+		return
+	# A few locations along the new opening are enough for an edge-light floor.
+	var light := Vector3.ZERO
+	var count := 0
+	for i in range(0, places.size(), maxi(1, ceili(places.size() / 4.0))):
+		var sample: Color = light_around(places[i])[0]
+		light += Vector3(sample.r, sample.g, sample.b)
+		count += 1
+	panel.set_instance_shader_parameter("around", light / count)

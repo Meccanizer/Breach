@@ -13,13 +13,14 @@ signal round_begins(round: Dictionary)
 const PORT := 24565
 const PORTS := 10 ## tries this many from there on
 const MOST := 32
-const PROTOCOL := "r5/" ## furniture is carried and put down
+const PROTOCOL := "r8/" ## playtest controls and map selection, and furniture is carried and put down
 const TRY_TIME := 3.0 ## seconds for each address
 const PATIENCE := 600.0 ## seconds a guest waits for the host to type in the answer
 const CALL_TIME := 90.0 ## seconds the host calls out to a guest
 const CALL_EVERY := 0.25
 const STAY_EVERY := 12.0
 const PLAY := "res://scenes/play.tscn"
+const MAPS := [PLAY, "res://scenes/play_hallway.tscn"]
 const MENU := "res://scenes/menu.tscn"
 const WINS := 4 ## rounds a team needs to win the match
 const SWAPS: Array[int] = [3, 6] ## the teams change sides after these rounds
@@ -716,7 +717,13 @@ func record_damage(id: int, by: int, lost: float, lethal: bool, phase: int) -> v
 
 
 ## Only the host starts one. swap: the teams change sides.
-func begin_round(alone := false, swap := false) -> void:
+func begin_round(alone := false, swap := false, restart := false, map_index := -1) -> void:
+	if not is_host():
+		return
+	if map_index < 0:
+		map_index = round.get("map", 0)
+	if map_index >= MAPS.size():
+		return
 	var teams := {}
 	_damaged_by.clear()
 	for id: int in players:
@@ -731,7 +738,7 @@ func begin_round(alone := false, swap := false) -> void:
 		score.reverse()
 	_share()
 	_serial += 1
-	var next := {"serial": _serial, "number": round.get("number", 0) + 1, "dice": randi_range(1, 0x7fffffff), "teams": teams, "practice": alone, "score": score}
+	var next := {"serial": _serial, "number": round.get("number", 0) + (0 if restart else 1), "map": map_index, "dice": round.dice if restart and round else randi_range(1, 0x7fffffff), "teams": teams, "practice": alone, "score": score}
 	if is_online():
 		_begin.rpc(next)
 	_begin(next)
@@ -748,7 +755,7 @@ func _begin(next: Dictionary) -> void:
 		print("Round start peer=%d serial=%d round=%d teams=%s" % [me(), round.serial, round.number, round.teams])
 	round_begins.emit(round)
 	if changes_scene:
-		get_tree().change_scene_to_file(PLAY)
+		get_tree().change_scene_to_file(MAPS[next.get("map", 0)])
 
 
 ## For the host's Match: this team has won a round.
