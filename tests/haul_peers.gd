@@ -1,5 +1,6 @@
 extends SceneTree
-## Two peers over loopback: the guest carries a chair, may not leave it in the air, puts it down, and dies with it in hand. Start both:
+## Two peers over loopback: the guest carries a chair, may not leave it in the air, puts it down, stands it on a table,
+## and dies with it in hand. Start both:
 ##   godot --headless --path game --script ../tests/haul_peers.gd -- host <empty directory>
 ##   godot --headless --path game --script ../tests/haul_peers.gd -- guest <the same directory>
 var session
@@ -93,7 +94,17 @@ func run() -> void:
 			names.append([game.things.number_of(thing), thing])
 	names.sort_custom(func(a, b): return a[0] < b[0])
 	chair = names[0][1]
+	var table: RigidBody3D
+	var tables := []
+	for thing in play.props._states:
+		if thing.get_meta("kind", "") == "dining_table":
+			tables.append([game.things.number_of(thing), thing])
+	tables.sort_custom(func(a, b): return a[0] < b[0])
+	table = tables[0][1]
 	if host:
+		table.global_transform = Transform3D(Basis(), Vector3(52, 6.01, 46))
+		table.freeze = false
+		play.props.wake(table)
 		chair.global_transform = Transform3D(Basis(), Vector3(50, 6.01, 44.6))
 		chair.freeze = false
 		play.props.wake(chair)
@@ -140,6 +151,32 @@ func run() -> void:
 	await steps(30)
 	check(haul.carrier_of(chair) == guest, "not taken again")
 	await sync("again")
+	# on top of the table: the host looks again and lets it
+	if not host:
+		play.player.rotation.y = -PI / 2
+		var to: Vector3 = Vector3(52, 6.76, 46) - play.player.camera.global_position
+		play.player._pitch = atan2(to.y, Vector2(to.x, to.z).length())
+		play.player.camera.rotation.x = play.player._pitch
+		haul.tip()
+		haul.tip()
+		haul.tip()
+		await steps(3)
+		check(haul.fits and haul.at.origin.y > 6.7, "no room on the table: %s" % haul.at)
+		check(haul.place(), "not put on the table")
+	await steps(120)
+	check(haul.carrier_of(chair) == 0 and chair.global_position.y > 6.7, "it is not on the table: %s" % chair.global_position)
+	await sync("stacked")
+	# and with the table gone from under it, it falls, for both
+	if host:
+		play.props._remove(play.props.state_of(table))
+	await steps(120)
+	check(chair.global_position.y < 6.5, "it floats: %s" % chair.global_position)
+	await sync("fallen")
+	if not host:
+		haul.take(chair)
+	await steps(30)
+	check(haul.carrier_of(chair) == guest, "not taken a third time")
+	await sync("third")
 	if host:
 		game.hurt(guest, 1, 0, 500.0, game._place_of(guest) + Vector3.UP * 1.3, Vector3.FORWARD, me)
 	await steps(90)

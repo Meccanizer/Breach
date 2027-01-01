@@ -322,6 +322,7 @@ func _grab() -> void:
 		_body().add_collision_exception_with(thing)
 		thing.add_collision_exception_with(_body())
 	thing.can_sleep = false
+	Props.wake_around(thing)
 	Props.wake(thing)
 	thing.continuous_cd = true # or thin walls would let it through when thrown
 	_do(HOLDING)

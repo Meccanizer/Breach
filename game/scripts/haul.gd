@@ -3,6 +3,9 @@ extends Node3D
 ## Furniture is carried with both hands: no gun meanwhile, no throwing, no letting go in mid-air. A ghost shows where it
 ## would go, green where it can stand and red where not, and only there can it be put down. Small things: see Carry.
 ##
+## It can be stacked on other furniture. Broken pieces and other small stuff are not in the way and hold nothing up: they
+## are pushed aside, or swept away, when furniture is put where they lie.
+##
 ## Everybody sees it in front of whoever carries it, and bullets still meet it there. Its owner sees a smaller copy low in
 ## the view instead. In a round with others the host decides who takes what and where it goes, see SharedThings.
 
@@ -22,6 +25,12 @@ const LIFT := 0.005 ## it is put this far above the ground and settles
 const SLACK := 0.02 ## meters it may touch what is beside it
 const SUPPORT := 0.06 ## meters below each corner there has to be something
 const CORNERS := 0.85 ## how far out those corners are
+const HIGHEST := 0.8 ## meters above the eye its underside may be put
+const SNUG := 0.004 ## meters it may reach into what it is let down beside
+const RAISED: Array[float] = [0.0, 0.12, 0.25, 0.45, 0.7] ## meters above where one looks, to let it down from
+const SPOTS: Array[float] = [-1.0, -0.5, 0.0, 0.5, 1.0] ## where under each box it is felt for a hold, both ways
+const CENTRED := 0.35 ## meters from the middle of the furniture below, one still means the middle
+const NUDGES: Array[float] = [0.035, 0.07, 0.12] ## meters it shifts by itself to find a hold on furniture
 const SLOWEST := 0.55 ## share of the usual speed with the heaviest
 const HOLD_AT := 1.05 ## meters above the feet: the middle of what is carried
 const LOWEST := 0.22 ## and the lowest its underside gets
@@ -55,6 +64,9 @@ var _ghost: Node3D
 var _paint: ShaderMaterial
 var _sway := Vector3.ZERO
 var _last_way := Vector3.ZERO
+var _small: Array[RID] = [] ## see _clutter
+var _small_when := -1
+var _vain := {} ## the last search for a hold that found none
 
 
 func _init() -> void:
@@ -191,7 +203,7 @@ func begin(id: int, what: RigidBody3D) -> void:
 	one.mask = what.collision_mask
 	one.gone = _lose.bind(id) # shot to pieces in the hands
 	_loads[id] = one
-	_wake_around(what)
+	Props.wake_around(what)
 	what.set_meta("held", true)
 	what.set_meta("hauled", true)
 	what.linear_velocity = Vector3.ZERO
@@ -228,6 +240,7 @@ func finish(id: int, to: Transform3D) -> void:
 	what.remove_meta("held")
 	what.remove_meta("hauled")
 	what.show()
+	_clear_out(what)
 	var state := props.state_of(what)
 	state.speed = Vector3.ZERO
 	if props._decides(state):
@@ -298,7 +311,8 @@ static func _stand(what: RigidBody3D, basis_: Basis, ground: Vector3) -> Transfo
 	return Transform3D(basis_, ground + Vector3.UP * (half_of(what, basis_).y + LIFT) - basis_ * middle_of(what))
 
 
-## Nothing is in its way there, it stands on something with all corners, and one can reach there from the eye.
+## Nothing is in its way there, it stands on something that holds it up, and one can reach there from the eye. Broken
+## pieces and small stuff are neither in the way nor anything to stand on. Nobody stands it on a person.
 func can_stand(what: RigidBody3D, to: Transform3D, but: Array[RID], eye: Vector3, slack := SLACK) -> bool:
 	var box := Carry.box_of(what)
 	var middle := to * box.get_center()
@@ -306,19 +320,13 @@ func can_stand(what: RigidBody3D, to: Transform3D, but: Array[RID], eye: Vector3
 	var axis := up.abs().max_axis_index()
 	if absf(up[axis]) < 0.99: # on an edge or a corner
 		return false
-	var space := get_world_3d().direct_space_state
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.collision_mask = 1
-	query.exclude = but
-	for shape: Node in what.get_children():
-		if not shape is CollisionShape3D or shape.is_queued_for_deletion():
-			continue
-		var room := BoxShape3D.new()
-		room.size = (Furniture.shape_size(shape) - Vector3.ONE * slack * 2).maxf(0.005)
-		query.shape = room
-		query.transform = to * (shape as CollisionShape3D).transform
-		if space.intersect_shape(query, 1):
-			return false
+	if middle.y - half_of(what, to.basis).y > eye.y + HIGHEST:
+		return false
+	var past := but + _clutter()
+	if _in_the_way(what, to, past, slack):
+		return false
+	var under := past + _people()
+	var corners := true
 	var a := (axis + 1) % 3
 	var b := (axis + 2) % 3
 	for i: int in [-1, 1]:
@@ -328,11 +336,167 @@ func can_stand(what: RigidBody3D, to: Transform3D, but: Array[RID], eye: Vector3
 			corner[a] = i * box.size[a] / 2 * CORNERS
 			corner[b] = k * box.size[b] / 2 * CORNERS
 			var foot := middle + to.basis * corner
-			var ground := _ray(foot + Vector3.UP * 0.1, foot + Vector3.DOWN * SUPPORT, but)
-			if ground.is_empty() or ground.normal.y < FLAT:
-				return false
-	var between := _ray(eye, middle, but)
+			var ground := _ray(foot + Vector3.UP * 0.1, foot + Vector3.DOWN * SUPPORT, under)
+			corners = corners and not ground.is_empty() and ground.normal.y >= FLAT
+	if not corners and not _is_balanced(what, to, under):
+		return false
+	var between := _ray(eye, middle, past)
 	return between.is_empty() or not (between.collider is StaticBody3D or between.collider is BreakablePanel)
+
+
+func _in_the_way(what: RigidBody3D, to: Transform3D, but: Array[RID], slack: float) -> bool:
+	var space := get_world_3d().direct_space_state
+	for query: PhysicsShapeQueryParameters3D in _queries(what, to, but, slack):
+		if space.intersect_shape(query, 1):
+			return true
+	return false
+
+
+## Its boxes where they would be, each this much smaller all around.
+func _queries(what: RigidBody3D, to: Transform3D, but: Array[RID], slack: float) -> Array[PhysicsShapeQueryParameters3D]:
+	var all: Array[PhysicsShapeQueryParameters3D] = []
+	for shape: Node in what.get_children():
+		if not shape is CollisionShape3D or shape.is_queued_for_deletion():
+			continue
+		var room := BoxShape3D.new()
+		room.size = (Furniture.shape_size(shape) - Vector3.ONE * slack * 2).maxf(0.005)
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.collision_mask = 1
+		query.exclude = but
+		query.shape = room
+		query.transform = to * (shape as CollisionShape3D).transform
+		all.append(query)
+	return all
+
+
+## For a top that is smaller than it, or not flat: some of it rests on furniture, and its weight is well inside what
+## rests, so it neither hangs in the air nor tips over.
+func _is_balanced(what: RigidBody3D, to: Transform3D, but: Array[RID]) -> bool:
+	var feet := PackedVector2Array()
+	var on_furniture := false
+	var lowest := INF
+	var weight := Vector3.ZERO
+	var volume := 0.0
+	for shape: Node in what.get_children():
+		if not shape is CollisionShape3D or shape.is_queued_for_deletion():
+			continue
+		var size := Furniture.shape_size(shape)
+		var place: Transform3D = to * (shape as CollisionShape3D).transform
+		weight += place.origin * size.x * size.y * size.z
+		volume += size.x * size.y * size.z
+		var down := place.basis.inverse() * Vector3.DOWN
+		var axis := down.abs().max_axis_index()
+		var a := (axis + 1) % 3
+		var b := (axis + 2) % 3
+		# nothing at all right under this one: no need to feel for it spot by spot
+		var below := BoxShape3D.new()
+		below.size = Vector3(size.x, size.y, size.z)
+		below.size[axis] = SUPPORT + 0.03
+		var spot := Vector3.ZERO
+		spot[axis] = signf(down[axis]) * (size[axis] / 2 + SUPPORT / 2 - 0.015)
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = below
+		query.transform = place * Transform3D(Basis(), spot)
+		query.collision_mask = 1
+		query.exclude = but
+		if get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+			continue
+		for i: float in SPOTS:
+			for k: float in SPOTS:
+				spot = Vector3.ZERO
+				spot[axis] = signf(down[axis]) * size[axis] / 2
+				spot[a] = i * maxf(0.0, size[a] / 2 - 0.005)
+				spot[b] = k * maxf(0.0, size[b] / 2 - 0.005)
+				var foot := place * spot
+				var ground := _ray(foot + Vector3.UP * 0.03, foot + Vector3.DOWN * SUPPORT, but)
+				if ground and ground.normal.y >= FLAT:
+					feet.append(Vector2(foot.x, foot.z))
+					lowest = minf(lowest, foot.y)
+					on_furniture = on_furniture or ground.collider is RigidBody3D
+	if not on_furniture or volume <= 0.0:
+		return false
+	weight /= volume
+	var held := Geometry2D.convex_hull(feet) # closed: the first point again at the end
+	var middle := Vector2(weight.x, weight.z)
+	if held.size() < 4 or not Geometry2D.is_point_in_polygon(middle, held):
+		return false
+	var margin := clampf((weight.y - lowest) * 0.12, 0.04, 0.12)
+	for i in held.size() - 1:
+		if middle.distance_to(Geometry2D.get_closest_point_to_segment(middle, held[i], held[i + 1])) < margin:
+			return false
+	return true
+
+
+## Let down from a little above there until it first touches something, so it rests on whatever sticks out furthest
+## under it: the back of a chair, the arms of a sofa. Nothing when there is no room above or nothing below.
+func _rest(what: RigidBody3D, basis_: Basis, ground: Vector3, but: Array[RID]) -> Variant:
+	var space := get_world_3d().direct_space_state
+	var past := but + _clutter()
+	for high: float in RAISED:
+		var from := _stand(what, basis_, ground + Vector3.UP * (high + 0.02))
+		if _in_the_way(what, from, past, SNUG):
+			continue
+		var fall := DROP
+		for fine in 2: # twice, because one cast is only exact to a few centimeters over a long way
+			var safe := 1.0
+			var unsafe := 1.0
+			for query: PhysicsShapeQueryParameters3D in _queries(what, from, past, SNUG):
+				query.motion = Vector3.DOWN * fall
+				var share := space.cast_motion(query)
+				if share[0] < safe:
+					safe = share[0]
+					unsafe = share[1]
+			if fine == 0 and safe >= 1.0:
+				return null
+			from.origin.y -= fall * safe
+			fall = fall * (unsafe - safe) + 0.001
+		from.origin.y += LIFT - SNUG
+		return from
+	return null
+
+
+## Puts the ghost there, on the ground or on what is below. Whether it can stand.
+func _settle(goal: Vector3, basis_: Basis, eye: Vector3, but: Array[RID]) -> bool:
+	var others := _but(thing, false)
+	var ground := _ray(goal + Vector3.UP * 0.05, goal + Vector3.DOWN * DROP, but)
+	if ground:
+		goal = ground.position
+	at = _stand(thing, basis_, goal)
+	if ground.is_empty():
+		return false
+	if ground.normal.y > FLAT and can_stand(thing, at, others, eye):
+		return true
+	var rest: Variant = _rest(thing, basis_, goal, others)
+	if rest != null and can_stand(thing, rest, others, eye):
+		at = rest
+		return true
+	return false
+
+
+## Where one looks, or else a little beside it: centred on the furniture below, or shifted to where it finds a hold.
+func _settle_on(under: RigidBody3D, goal: Vector3, basis_: Basis, eye: Vector3, but: Array[RID]) -> bool:
+	if _settle(goal, basis_, eye, but):
+		return true
+	var first := at
+	# that search is dear, so near where it just came to nothing it isn't done again at once
+	if _vain and _vain.under == under and _vain.basis == basis_ and Engine.get_physics_frames() - _vain.when < 8 and goal.distance_to(_vain.goal) < 0.05:
+		return false
+	var middle := under.global_transform * middle_of(under)
+	var centre := Vector3(middle.x, goal.y, middle.z)
+	if centre.distance_to(goal) > CENTRED:
+		centre = goal
+	var tries: Array[Vector3] = [centre]
+	for far: float in NUDGES:
+		for axis in 3:
+			if absf(basis_[axis].y) < 0.5:
+				var way := Vector3(basis_[axis].x, 0, basis_[axis].z).normalized() * far
+				tries.append_array([centre + way, centre - way])
+	for other: Vector3 in tries:
+		if _settle(other, basis_, eye, but):
+			return true
+	at = first
+	_vain = {"under": under, "basis": basis_, "goal": goal, "when": Engine.get_physics_frames()}
+	return false
 
 
 ## Finds where I point at, and whether it can stand there.
@@ -344,8 +508,20 @@ func _aim() -> void:
 	var half := half_of(thing, basis_)
 	var seen := _ray(eye, eye + ahead * REACH, but)
 	var goal: Vector3 = seen.position if seen else eye + ahead * REACH
+	var under: RigidBody3D = null
+	if seen and seen.collider is RigidBody3D and props.state_of(seen.collider) != null:
+		under = seen.collider
 	if seen and seen.normal.y <= FLAT: # a wall: right in front of it
 		var out := Vector3(seen.normal.x, 0, seen.normal.z).normalized()
+		if under: # high up on the side of furniture: on top of it
+			var bounds := under.global_transform * Carry.box_of(under)
+			if seen.position.y > bounds.get_center().y:
+				var inward := minf(_reach_along(thing, basis_, out), _reach_along(under, under.global_basis, out))
+				var top := Vector3(goal.x - out.x * inward, bounds.end.y, goal.z - out.z * inward)
+				fits = _settle_on(under, top, basis_, eye, but)
+				if fits:
+					return
+			under = null
 		goal += out * (_reach_along(thing, basis_, out) + SLACK)
 	# not into my own legs
 	var feet := player.global_position
@@ -355,8 +531,7 @@ func _aim() -> void:
 	if way.length() < least:
 		goal = Vector3(feet.x, goal.y, feet.z) + level * least
 	var ground := _ray(goal + Vector3.UP * 0.05, goal + Vector3.DOWN * DROP, but)
-	fits = not ground.is_empty() and ground.normal.y > FLAT
-	if fits:
+	if ground:
 		goal = ground.position
 	# close to a wall it slides up to it instead of into it
 	var middle := goal + Vector3.UP * (half.y + LIFT)
@@ -371,9 +546,7 @@ func _aim() -> void:
 				var back: Vector3 = out * (far - middle.distance_to(wall.position) + 0.005)
 				middle -= back
 				goal -= back
-	at = _stand(thing, basis_, goal)
-	var others := _but(thing, false)
-	fits = fits and can_stand(thing, at, others, eye)
+	fits = _settle_on(under, goal, basis_, eye, but) if under else _settle(goal, basis_, eye, but)
 
 
 ## The way I face, in the same steps as things are turned: so they line up with the walls by themselves.
@@ -402,21 +575,69 @@ func _people() -> Array[RID]:
 func _but(what: RigidBody3D, people := true) -> Array[RID]:
 	var all: Array[RID] = _people() if people else ([] as Array[RID])
 	all.append(what.get_rid())
+	all.append_array(_clutter())
 	return all
 
 
-## What lay on it or leaned against it notices that it is gone.
-func _wake_around(what: RigidBody3D) -> void:
-	var box := Carry.box_of(what)
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = BoxShape3D.new()
-	query.shape.size = box.size + Vector3.ONE * 0.12
-	query.transform = what.global_transform * Transform3D(Basis(), box.get_center())
-	query.collision_mask = 1 | Props.SMALL
-	query.exclude = [what.get_rid()]
-	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(query, 32):
-		if hit.collider is RigidBody3D and not hit.collider.freeze:
-			Props.wake(hit.collider)
+## Broken pieces and loose stuff too small to be furniture: as far as furniture goes, it isn't there.
+func _is_clutter(state: Props.State) -> bool:
+	if state.is_piece:
+		return true
+	var size := Carry.box_of(state.thing).size
+	return maxf(size.x, maxf(size.y, size.z)) < SMALLEST and props.is_loose(state.thing)
+
+
+## All of it, looked up once a step.
+func _clutter() -> Array[RID]:
+	if _small_when != Engine.get_physics_frames():
+		_small_when = Engine.get_physics_frames()
+		_small = []
+		for one: Props.State in props._states.values():
+			if is_instance_valid(one.thing) and _is_clutter(one):
+				_small.append(one.thing.get_rid())
+	return _small
+
+
+## What lies where it has just been put makes room: small splinters are swept away, the rest is moved beside it.
+func _clear_out(what: RigidBody3D) -> void:
+	var found := {}
+	var space := get_world_3d().direct_space_state
+	for query: PhysicsShapeQueryParameters3D in _queries(what, what.global_transform, [what.get_rid()] as Array[RID], 0.0):
+		query.collision_mask = 1 | Props.SMALL
+		for hit: Dictionary in space.intersect_shape(query, 32):
+			if hit.collider is RigidBody3D:
+				found[hit.collider] = true
+	for body: RigidBody3D in found:
+		var state := props.state_of(body)
+		if state == null or body.has_meta("held") or not _is_clutter(state) or not props._decides(state):
+			continue
+		var size := Carry.box_of(body).size
+		if state.is_piece and maxf(size.x, maxf(size.y, size.z)) < Props.SMALL_SIZE:
+			props._remove(state)
+		elif not _move_beside(body, what) and state.is_piece:
+			props._remove(state)
+
+
+## To the nearest side of it that has no wall in between.
+func _move_beside(body: RigidBody3D, what: RigidBody3D) -> bool:
+	var box := Carry.box_of(body)
+	var from := body.global_transform * box.get_center()
+	var middle := what.global_transform * middle_of(what)
+	var nearest := Vector3(from.x - middle.x, 0, from.z - middle.z)
+	nearest = nearest.normalized() if nearest.length() > 0.01 else Vector3.RIGHT
+	var but := _but(what)
+	but.append(body.get_rid())
+	for i: int in [0, 1, -1, 2, -2, 3, -3, 4]:
+		var way := Basis(Vector3.UP, i * PI / 4) * nearest
+		var far := _reach_along(what, what.global_basis, way) + box.size.length() / 2 + 0.02
+		var to := Vector3(middle.x, from.y + 0.03, middle.z) + way * far
+		if _ray(from, to, but).is_empty():
+			body.global_position += to - from
+			body.linear_velocity = Vector3.ZERO
+			body.angular_velocity = Vector3.ZERO
+			Props.wake(body)
+			return true
+	return false
 
 
 # --- how it is carried ---
