@@ -149,7 +149,7 @@ func state_of(thing: Node3D) -> State:
 ## Can be moved: nothing holds it to a wall or the floor. (On a guest's computer everything is frozen.)
 func is_loose(thing: Node3D) -> bool:
 	var state: State = _states.get(thing)
-	return state != null and (shared.is_loose(state) if shared else not state.thing.freeze)
+	return state != null and (shared.is_loose(state) if shared else not state.thing.freeze or state.thing.has_meta("hauled"))
 
 
 ## Whether this computer says what happens to it: always, except on a guest's in a round.
@@ -362,6 +362,8 @@ func _let_loose(state: State) -> void:
 
 ## False when the host will say so: this computer only follows.
 func release(thing: RigidBody3D) -> bool:
+	if thing.has_meta("hauled"): # it is free already, and in somebody's hands
+		return true
 	if shared and _states.has(thing) and not shared.loosens(_states[thing]):
 		return false
 	thing.freeze = false

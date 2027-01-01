@@ -12,13 +12,13 @@ const ACTIONS := {
 	-MOUSE_BUTTON_LEFT: "Fire / place / treat", -MOUSE_BUTTON_RIGHT: "Aim / detonate",
 	-MOUSE_BUTTON_WHEEL_UP: "Previous weapon", -MOUSE_BUTTON_WHEEL_DOWN: "Next weapon",
 	KEY_R: "Reload", KEY_V: "Melee", KEY_F: "Flashlight", KEY_T: "Smoke",
-	KEY_G: "Next charge", KEY_H: "Draw medkit", KEY_X: "Drop",
+	KEY_G: "Next charge", KEY_H: "Draw medkit", KEY_X: "Drop", KEY_Y: "Carry furniture",
 	KEY_1: "Weapon 1", KEY_2: "Weapon 2", KEY_3: "Weapon 3", KEY_4: "Weapon 4",
 	KEY_5: "Small charge", KEY_6: "Heavy charge"
 }
 # The wheel emits a pulse. Actions polled while held need a button or key.
 const WHEEL := [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN]
-const PULSES := [KEY_SPACE, KEY_Z, KEY_R, KEY_V, KEY_F, KEY_T, KEY_G, KEY_H, KEY_X,
+const PULSES := [KEY_SPACE, KEY_Z, KEY_R, KEY_V, KEY_F, KEY_T, KEY_G, KEY_H, KEY_X, KEY_Y,
 	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
 var sensitivity := 1.0
 var ads_multiplier := 1.0

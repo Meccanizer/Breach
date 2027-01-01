@@ -116,10 +116,10 @@ static func box_of(what: RigidBody3D) -> AABB:
 	return box
 
 
-## Loose, light and small enough, and in nobody's hand.
+## Loose, light and small enough, and in nobody's hand. Furniture takes both hands, see Haul.
 func can_lift(what: Node3D) -> bool:
 	var body := what as RigidBody3D
-	if body == null or not props.is_loose(body) or body.mass > HEAVIEST or body.has_meta("held"):
+	if body == null or not props.is_loose(body) or body.mass > HEAVIEST or body.has_meta("held") or Haul.is_furniture(body):
 		return false
 	var size := box_of(body).size
 	var sides := [size.x, size.y, size.z]

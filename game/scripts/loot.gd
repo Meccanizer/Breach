@@ -929,7 +929,7 @@ func _is_open(it: Item, share := 0.02) -> bool:
 
 ## What is shut in isn't drawn.
 func _show(it: Item) -> void:
-	var open := _is_open(it)
+	var open := _is_open(it) and (it.thing == null or it.thing.visible) # hidden while I carry it, see Haul
 	if open and not it.node.visible:
 		_light(it)
 	it.node.visible = open

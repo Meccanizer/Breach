@@ -74,6 +74,7 @@ var racks := false ## this reload ends with racking the slide or bolt, because t
 var sprinting := false ## wanted: the gun is held low
 var holding := false ## its owner has something else in the left hand: the gun is down until that is gone
 var stowed := false ## and out of sight, because both hands are needed
+var hauling := false ## they have furniture, see Haul
 var lowered := 0.0 ## 0 ready, 1 fully down
 var resting := false ## its owner crouches, which steadies the arms
 var lying := false ## and even more so on the ground

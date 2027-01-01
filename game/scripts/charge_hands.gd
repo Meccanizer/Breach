@@ -145,10 +145,11 @@ func _physics_process(delta: float) -> void:
 		_kit_up = 0.0
 	_charge.visible = is_out()
 	_detonator.visible = _detonator.visible and is_out()
-	rifle.stowed = is_out() or _kit.visible
+	var shown := is_out() or _kit.visible
+	rifle.stowed = shown or rifle.hauling
 	if rifle.torch:
 		rifle.torch.visible = not rifle.stowed
-	visible = rifle.stowed
+	visible = shown
 	_since_placed += delta
 	if not is_out():
 		return

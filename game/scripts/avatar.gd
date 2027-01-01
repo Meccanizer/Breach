@@ -331,10 +331,12 @@ func _place_body(delta: float) -> void:
 	body.lean = _shown.lean
 	body.twist = _shown.twist
 	var held := _shown.gun if not equipment or equipment.guns.has(_shown.gun) else -1
+	if body.haul: # slung meanwhile
+		held = -1
 	if held != body._wanted_gun:
 		body.take_gun(held)
-	body.utility = _shown.hand_item != ""
-	body.medkit = _shown.medkit
+	body.utility = _shown.hand_item != "" and not body.haul
+	body.medkit = _shown.medkit and not body.haul
 	body.healing = _shown.healing
 	body.torch.visible = _shown.torch and body.gun >= 0 and not body.medkit
 	body.gait.advance(delta, velocity.rotated(Vector3.UP, -_shown.yaw), body.crouch, _shown.in_air, body.lie)

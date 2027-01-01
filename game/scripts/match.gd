@@ -57,6 +57,8 @@ const ASKS := {
 	&"use": [TYPE_INT, TYPE_STRING],
 	&"lean": [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3],
 	&"pick": [TYPE_INT],
+	&"haul": [TYPE_INT],
+	&"stand": [TYPE_INT, TYPE_VECTOR3, TYPE_QUATERNION],
 	&"set_down": [TYPE_INT, TYPE_VECTOR3, TYPE_QUATERNION],
 	&"let_go": [TYPE_INT, TYPE_VECTOR3, TYPE_QUATERNION, TYPE_VECTOR3, TYPE_VECTOR3],
 }
@@ -207,12 +209,13 @@ func _begin() -> void:
 
 
 ## From now on furniture and small things are the same for everybody. For Play, when the map is ready.
-func share(props: Props, carry: Carry) -> void:
+func share(props: Props, carry: Carry, haul: Haul = null) -> void:
 	if _on and session.is_online():
 		things = SharedThings.new()
 		things.game = self
 		things.props = props
 		things.carry = carry
+		things.haul = haul
 		add_child(things)
 
 

@@ -88,6 +88,7 @@ var lie := 0.0 ## 1 flat on the ground, face down
 var lean := 0.0 ## -1 to the left, 1 to the right
 var twist := 0.0 ## radians the legs of somebody lying point to the left of where they look
 var utility := false
+var haul := Vector3.ZERO ## half the size of the furniture in both hands, zero for none, see Haul
 var medkit := false
 var healing := false
 var _kit: MeshInstance3D
@@ -550,6 +551,20 @@ func _move_arms() -> void:
 		_turn_bone("LeftHand", lower, goal.basis)
 	if with_gun < 1.0:
 		_hang_arms(1.0 - with_gun)
+	if haul:
+		_hold_furniture()
+
+
+## Both hands on the near side of it, a little below its middle, elbows down.
+func _hold_furniture() -> void:
+	var low := maxf(Haul.HOLD_AT - 0.4 * crouch, Haul.LOWEST + haul.y)
+	var high := clampf(low - minf(haul.y * 0.5, 0.15), 0.75 - 0.3 * crouch, 1.15 - 0.4 * crouch)
+	for side: String in ["Left", "Right"]:
+		var out := -1.0 if side == "Left" else 1.0
+		var hand := Vector3(out * clampf(haul.x, 0.14, 0.27), high, -Haul.CLEAR)
+		var bones := _bent_arm(side, hand, Vector3(out * 0.5, -1.0, 0.2), 1.0)
+		_turn_bone(side + "UpperArm", skeleton.get_bone_global_pose(_bones[side + "Shoulder"]).basis, bones[0])
+		_turn_bone(side + "LowerArm", bones[0], bones[1])
 
 
 ## The upper and the lower arm when the hand is there and the elbow points this way. share: how much, compared with where it is.

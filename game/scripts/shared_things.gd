@@ -64,6 +64,7 @@ class One:
 	var is_starved := false ## the next message is late
 	var hit := -1.0 ## seconds later it hit something here
 	var freed := INF ## when the host let it go, on the host's clock
+	var is_hauled := false ## somebody has it in both hands, and Haul says where it is
 
 
 ## The left hand of a guest, on the host's computer. What it wants comes from the guest, how it goes is up to physics.
@@ -116,6 +117,7 @@ class Hand extends Carry:
 var game: Match
 var props: Props
 var carry: Carry
+var haul: Haul ## may be missing in tests
 var leads := false ## this is the host's computer
 
 var sent := 0 ## messages, for tests and for looking at the traffic
@@ -165,7 +167,7 @@ func _ready() -> void:
 			game.doors.barred.connect(func(door: BreakablePanel, is_barred: bool) -> void:
 				_say("door", [game.world.panel_number(door), is_barred, game.world.door_angle(door), game.world.door_target(door)]))
 		return
-	for what: String in ["moved", "rest", "used", "broke", "loose", "gone", "came", "held", "refused", "door"]:
+	for what: String in ["moved", "rest", "used", "broke", "loose", "gone", "came", "held", "refused", "door", "hauled", "stood"]:
 		game.hears[StringName("thing_" + what)] = _on_told.bind(StringName("_on_" + what))
 
 
@@ -284,6 +286,8 @@ func hear(from: int, what: StringName, about: Array) -> void:
 		&"use": _hear_use(from, one, about[1])
 		&"lean": _hear_lean(from, one, about[1], about[2], about[3])
 		&"pick": _hear_pick(from, one)
+		&"haul": _hear_haul(from, one)
+		&"stand": _hear_stand(from, one, about[1], about[2])
 		&"set_down": _hear_set_down(from, one, about[1], about[2])
 		&"let_go": _hear_let_go(from, one, about[1], about[2], about[3], about[4])
 
@@ -311,6 +315,8 @@ func _physics_process(delta: float) -> void:
 
 func _lead(delta: float) -> void:
 	for id: int in game.teams:
+		if haul and haul.thing_of(id) and (game.is_dead(id) or not game.bodies.has(id)):
+			_stand(id, haul.put_down_for(id))
 		if id != game._me:
 			_care_for(id, delta)
 	if _tick % EVERY == 0:
@@ -471,6 +477,9 @@ func _greet(id: int, count: int, names: int) -> void:
 	if count != _all.size() or names != _names():
 		push_warning("Player %d has other things in the map: %d instead of %d" % [id, count, _all.size()])
 	_send_rest(_all.values().filter(func(one: One) -> bool: return not one.state.thing.global_transform.is_equal_approx(one.state.start)), id)
+	if haul:
+		for by: int in haul._loads:
+			_say("hauled", [number_of(haul.thing_of(by)), by], true, id)
 
 
 ## Differs when two maps don't have the same things.
@@ -486,7 +495,7 @@ func _names() -> int:
 func is_loose(state: Props.State) -> bool:
 	if state.number == 0: # only this computer has it
 		return false
-	return not state.thing.freeze if leads else not _all[state.number].is_fast
+	return not state.thing.freeze or state.thing.has_meta("hauled") if leads else not _all[state.number].is_fast
 
 
 func rests(state: Props.State) -> void:
@@ -586,6 +595,9 @@ func _hear_lean(from: int, one: One, wants: Vector3, way: Vector3, at: Vector3) 
 
 
 func _hear_pick(from: int, one: One) -> void:
+	if haul and haul.thing_of(from):
+		_say("refused", [one.number], true, from)
+		return
 	if not _hands.has(from):
 		var hand := Hand.new()
 		hand.name = "Hand%d" % from
@@ -646,6 +658,91 @@ func _tell_held(thing: RigidBody3D, by: int, holds: bool) -> void:
 	if one:
 		one.is_open = true # so they are told where it comes to rest
 		_say("held", [one.number, by, holds, _clock])
+
+
+# --- furniture, in both hands ---
+
+func want_haul(thing: RigidBody3D) -> void:
+	_ask_or_hear(&"haul", [number_of(thing)])
+
+
+func want_place(thing: RigidBody3D, at: Transform3D) -> void:
+	_ask_or_hear(&"stand", [number_of(thing), at.origin, at.basis.get_rotation_quaternion()])
+
+
+func _ask_or_hear(what: StringName, about: Array) -> void:
+	_ask(what, about) # Match brings the host's own wishes here too
+
+
+func _hear_haul(from: int, one: One) -> void:
+	var thing := one.state.thing
+	var hand: Hand = _hands.get(from)
+	if haul == null or haul.thing_of(from) or hand and hand.is_busy() or not haul.can_take(thing):
+		return
+	var eye := _eye_of(from)
+	var near := (thing.global_transform * Carry.box_of(thing)).grow(0.05)
+	if eye.distance_to(eye.clamp(near.position, near.end)) > Props.REACH + LATE:
+		return
+	_say("hauled", [one.number, from])
+	haul.begin(from, thing)
+
+
+## It goes only where it can really stand. Otherwise nothing happens, and they go on carrying it.
+func _hear_stand(from: int, one: One, at: Vector3, turn: Quaternion) -> void:
+	var thing := one.state.thing
+	if haul == null or haul.thing_of(from) != thing or not turn.is_finite() or turn.length() < 0.5:
+		return
+	var to := Transform3D(Basis(turn.normalized()), at)
+	var eye := _eye_of(from)
+	var far := to * Haul.middle_of(thing)
+	var but: Array[RID] = [thing.get_rid()]
+	var body := (haul.player if from == game._me else game.bodies.get(from)) as CollisionObject3D
+	if body: # they have moved on since, and their own computer has looked
+		but.append(body.get_rid())
+	if far.distance_to(eye) < Haul.REACH + Carry.box_of(thing).size.length() + LATE and haul.can_stand(thing, to, but, eye, Haul.SLACK * 2):
+		_stand(from, to)
+
+
+func _stand(id: int, to: Transform3D) -> void:
+	var one := _one_of(haul.thing_of(id))
+	_say("stood", [one.number, id, to.origin, to.basis.get_rotation_quaternion()])
+	one.is_open = true # so they are told where it comes to rest
+	one.same = 0
+	haul.finish(id, to)
+
+
+## What Haul does sounds everywhere by itself.
+func hush(thing: RigidBody3D) -> void:
+	var one := _one_of(thing)
+	if one:
+		one.loud = 0.0
+
+
+func _on_hauled(about: Array) -> void:
+	var one: One = _all.get(about[0])
+	if one == null or haul == null:
+		return
+	one.is_hauled = true
+	_still(one)
+	haul.begin(about[1], one.state.thing)
+
+
+func _on_stood(about: Array) -> void:
+	var one: One = _all.get(about[0])
+	if one == null or haul == null:
+		return
+	_still(one)
+	one.is_hauled = false
+	haul.finish(about[1], Transform3D(Basis(about[3]), about[2]))
+
+
+func _still(one: One) -> void:
+	one.obeys = FOLLOWS
+	one.way.clear()
+	one.off = Vector3.ZERO
+	one.off_turn = Quaternion()
+	one.is_starved = false
+	_going.erase(one.number)
 
 
 # --- my own hand ---
@@ -811,7 +908,7 @@ func _ease(one: One) -> void:
 
 func _add(number: int, moment: Moment) -> void:
 	var one: One = _all.get(number)
-	if one == null or not moment.place.is_finite() or one.way and moment.at < one.way[-1].at:
+	if one == null or one.is_hauled or not moment.place.is_finite() or one.way and moment.at < one.way[-1].at:
 		return
 	if one.way and moment.at == one.way[-1].at:
 		moment.loud = maxf(moment.loud, one.way.pop_back().loud)
