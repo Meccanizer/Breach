@@ -67,6 +67,8 @@ func run() -> void:
 	play.world.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
 	check(game._packs[2].rounds.pistol == 5 and accepted == 0 and fired == 0, "Invalid guest requests rejected before firing")
 	game._packs[2].rounds.pistol = ammo
+	blast_checks()
+	await speed_checks()
 	helmet_checks()
 	print("Combat checks ", checks, " failures ", failed)
 	session.leave()
@@ -111,6 +113,45 @@ func attempt(shooter: int, moving: bool, empty: bool) -> void:
 	check(game._packs[shooter].rounds.pistol == rounds - expected, "Host ammo")
 	if shooter == 1:
 		check(rifle.ammo == rounds - expected and game.pack.rounds.pistol == rifle.ammo, "Host local ammo")
+
+
+## A charge hurts as much as ever right beside it, but not far off.
+func blast_checks() -> void:
+	var chest: Vector3 = game._place_of(2) + Vector3.UP * (game._states[2][9] * 0.65)
+	game._gone[1] = true # only the guest stands in these blasts
+	for case: Array in [[false, 0.3, 96.25], [false, 1.2, 55.0], [false, 2.3, 110.0 / 24], [false, 2.5, 0.0],
+			[true, 1.8, 95.0], [true, 3.5, 190.0 / 36], [true, 3.7, 0.0]]:
+		game._vitals[2] = Vitals.new()
+		var full: float = game._vitals[2].health
+		var at: Vector3 = chest + Vector3.RIGHT * case[1]
+		game._on_exploded(null, at, Vector3.RIGHT, case[0])
+		var lost: float = full - game._vitals[2].health
+		check(absf(lost - case[2]) < 0.1, "Blast at %.1f m, heavy %s: lost %.1f" % [case[1], case[0], lost])
+	game._vitals[2] = Vitals.new()
+	game._gone.erase(1)
+
+
+## The gun in hand sets the pace, and bare hands don't keep the last gun's.
+func speed_checks() -> void:
+	var rifle = play.rifle
+	var expected := {"pistol": 5.2, "smg": 5.0, "shotgun": 4.5, "rifle": 4.2, "sniper": 3.6}
+	for gun: String in expected:
+		var stats := Gear.stats_of(gun)
+		rifle.give([stats], [stats.magazine], {})
+		await physics_frame
+		await physics_frame
+		check(is_equal_approx(play.player.run_speed, expected[gun]), "Running speed with the %s: %.2f" % [gun, play.player.run_speed])
+		rifle.lose_gun(stats)
+		await physics_frame
+		await physics_frame
+		check(is_equal_approx(play.player.run_speed, 5.2), "Bare hands after the %s: %.2f" % [gun, play.player.run_speed])
+	var sniper := Gear.stats_of("sniper")
+	rifle.give([sniper, Gear.stats_of("smg")], [5, 25], {})
+	rifle.switch_to(1)
+	await physics_frame
+	await physics_frame
+	check(is_equal_approx(play.player.run_speed, 5.0), "Switching guns changes the speed")
+	game._arm()
 
 
 func helmet_checks() -> void:

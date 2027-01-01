@@ -7,5 +7,6 @@ script = ExtResource("1")
 title = ""
 gun = -1
 magazine = 0
+run_speed = 5.2
 model = "res://art/pistol/pistol.glb"
 moments = {}

@@ -134,7 +134,7 @@ func _hear_myself() -> void:
 
 
 static func _how(speed: float, low: bool) -> String:
-	return "crouch" if low else "walk" if speed < 3.0 else "run"
+	return "crouch" if low else "walk" if speed < 2.8 else "run" # between a quick walk and a laden sniper's run
 
 
 ## Others are only seen moving; their steps follow from how far they get.

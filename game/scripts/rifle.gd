@@ -379,6 +379,11 @@ func is_armed() -> bool:
 	return _armed
 
 
+## How fast its owner runs with this, m/s. Bare hands have their own speed, whatever they held last.
+func run_speed() -> float:
+	return (stats if _armed else _hands).run_speed
+
+
 ## Everything its owner has now: guns, the rounds in each, and by gun the rounds in each spare magazine. No guns at all: empty hands.
 var endless_ammo := false
 

@@ -190,7 +190,7 @@ func _physics_process(delta: float) -> void:
 	game.hand_item = charge_hands.item if charge_hands.has_charge() else "detonator" if charge_hands.has_detonator() else ""
 	player.hands_full = _carries() or game.medkit_equipped or rifle.is_busy()
 	player.steady = rifle.aim
-	player.run_speed = rifle.stats.run_speed
+	player.run_speed = rifle.run_speed()
 	rifle.resting = player.is_crouched()
 	rifle.lying = player.is_prone() and not player.is_changing()
 	player.hands_busy = not _carries() and (rifle.trigger or rifle.aiming or rifle.reloading)

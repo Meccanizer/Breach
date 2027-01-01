@@ -104,7 +104,7 @@ func run() -> void:
 			print("middle ", middle, " torso ", one.body.ragdoll.get_node("Torso").global_position, " eye ", scene.player.camera.global_position)
 			await steps(3)
 			await capture("corpse_after")
-			gore._on_exploded(null, middle - side * 2.9 + Vector3.UP * 0.4, back, true)
+			gore._on_exploded(null, middle - side * 1.6 + Vector3.UP * 0.3, back, true)
 			await steps(5)
 			look(middle + back * 2.6 + side * 0.5 + Vector3.UP * 1.6, middle)
 			await capture("corpse_blast")

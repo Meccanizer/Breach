@@ -155,7 +155,7 @@ class Gait:
 	var phase := 0.0
 	var turn := 0.0 ## the legs are turned by this much to the left, so that they step exactly the way one moves
 	var sideways := false
-	var run_speed := 4.5
+	var run_speed := 5.2 ## bare hands, until a gun says otherwise
 	var running := false
 	var stride := PackedFloat32Array() ## meters per pair of steps
 	var crawl := 0.0 ## how much of a crawl it is
@@ -660,7 +660,7 @@ func _change_gun() -> void:
 		_gun_node.free()
 	_gun_node = null
 	_magazine = null
-	gait.run_speed = 4.5
+	gait.run_speed = (load(Rifle.HANDS) as WeaponStats).run_speed
 	if gun < 0:
 		return
 	var path := gun_path(gun)

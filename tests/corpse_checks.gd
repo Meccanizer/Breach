@@ -152,7 +152,7 @@ func run() -> void:
 
 	# blasts
 	var near = await corpse(12)
-	gore._on_exploded(null, near.body.middle() + Vector3(-3.4, 0.5, 0), Vector3.RIGHT, true)
+	gore._on_exploded(null, near.body.middle() + Vector3(-1.9, 0.4, 0), Vector3.RIGHT, true)
 	await physics_frame
 	await physics_frame
 	var push: Vector3 = part(near, "Torso").linear_velocity
