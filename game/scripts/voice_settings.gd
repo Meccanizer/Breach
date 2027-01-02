@@ -68,7 +68,7 @@ func _ready() -> void:
 	_key.add_theme_stylebox_override("normal", HudLook.style(HudLook.SURFACE, HudLook.LINE))
 	_key.add_theme_stylebox_override("hover", HudLook.style(HudLook.SURFACE.lightened(0.12), HudLook.ENAMEL))
 	_key.add_theme_stylebox_override("pressed", HudLook.style(HudLook.SURFACE.lightened(0.18), HudLook.BRASS))
-	_key.pressed.connect(func() -> void: Settings.rebind(KEY_K, _key))
+	_key.pressed.connect(func() -> void: Settings.rebind(KEY_B, _key))
 	bound.add_child(_key)
 	_note = UseHint.words("", 0.65, 17)
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -153,7 +153,7 @@ func refresh() -> void:
 
 
 func show_key() -> void:
-	_key.text = Settings.label_for("K")
+	_key.text = Settings.label_for("B")
 	note("Click it, then press another.")
 
 

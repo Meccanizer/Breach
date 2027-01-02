@@ -59,6 +59,20 @@ func run() -> void:
 		f8.pressed = true
 		admin.panel._input(f8)
 		check(admin.panel.shade.visible and not game.player.use_keyboard and not game.player._wants_mouse, "F8 blocks gameplay")
+		check(admin.panel.selected_id == game._me, "roster starts on host")
+		var row: Button = admin.panel.player_rows[guest]
+		await process_frame
+		var select := InputEventMouseButton.new()
+		select.button_index = MOUSE_BUTTON_LEFT
+		select.position = row.get_global_transform() * (row.size * 0.5)
+		select.pressed = true
+		root.push_input(select, true)
+		select.pressed = false
+		root.push_input(select, true)
+		check(row.button_pressed and admin.panel.selected_id == guest, "roster selects guest")
+		admin.panel.pages.current_tab = 1
+		admin.panel._update()
+		check(admin.panel.selected_id == guest, "equipment tab keeps selected player")
 		admin.panel._press("Restart", "")
 		check(admin.panel.confirm.visible, "restart confirmation")
 		admin.panel.confirm.hide()
@@ -87,8 +101,10 @@ func run() -> void:
 		admin.run("Clear", guest)
 		for item in ["pistol", "ammo_pistol", "helmet", "smoke", "charge"]:
 			admin.run("Give", guest, item)
-		for cheat in ["Ammo", "Flight", "God"]:
+		for cheat in ["Ammo", "Flight"]:
 			admin.run(cheat, guest)
+		admin.panel._execute("God")
+		check(admin.enabled(guest, "God") and not admin.enabled(game._me, "God"), "panel action targets selected guest")
 		game.hurt(guest, 1, 0, 500, Vector3.UP, Vector3.UP, 1)
 		game.world.wreck(door)
 	await sync("grants")

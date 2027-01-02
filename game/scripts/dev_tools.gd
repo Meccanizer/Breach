@@ -38,7 +38,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			$"../Hud".notice("%s bullets: %d m/s" % [gun.title, roundi(_world.bullet_speed(gun.gun))])
 		KEY_P: drop_something()
 		KEY_N: soldiers.spawn(false, _player.camera.global_position, _player.aim_dir())
-		KEY_B: soldiers.spawn(true, _player.camera.global_position, _player.aim_dir())
+		KEY_K: soldiers.spawn(true, _player.camera.global_position, _player.aim_dir())
 		KEY_M: $"../Match".fill_magazines()
 		KEY_L: _world.live_sun = not _world.live_sun
 		KEY_BACKSPACE: get_tree().reload_current_scene()

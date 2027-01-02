@@ -15,12 +15,13 @@ uniform vec4 live_at[LIVE]; // place, reach
 uniform vec4 live_color[LIVE]; // color, falloff
 uniform vec4 live_way[LIVE]; // direction, cosine of the edge of the beam; -1 shines all around
 uniform float gun_glow = 1.15; // how much brighter gun smoke is than other smoke in the same light
-uniform vec3 tints[7]; // smoke, gun smoke, then dust by wall material
+uniform vec3 tints[8]; // smoke, gun smoke, then dust by wall material
 
 varying flat vec3 low;
 varying flat vec3 high;
 varying flat vec4 state; // radius, thickness, seed, age 0..1
 varying flat vec4 look; // which way is up in the noise, picture pixels across, how ragged
+varying flat vec2 depth_fade; // view depth and fade near the camera
 varying vec3 at;
 
 void vertex() {
@@ -33,6 +34,8 @@ void vertex() {
 	vec2 corner = VERTEX.xy * 2.0 * state.x;
 	at = middle + right * corner.x + up * corner.y;
 	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(at, 1.0));
+	float mine = -(VIEW_MATRIX * vec4(middle, 1.0)).z;
+	depth_fade = vec2(mine, smoothstep(0.1, 0.5, mine / max(state.x, 0.3)));
 	// light from flashes and flashlights, once per puff
 	vec3 sum = vec3(0.0);
 	for (int i = 0; i < live_count; i++) {
@@ -66,9 +69,7 @@ void fragment() {
 	vec3 past_low = step(eye, low), past_high = step(high, eye);
 	vec3 room = smoothstep(mix(vec3(-0.6), vec3(0.0), past_low), mix(vec3(-0.15), vec3(0.25), past_low), at - low)
 			* smoothstep(mix(vec3(-0.6), vec3(0.0), past_high), mix(vec3(-0.15), vec3(0.25), past_high), high - at);
-	float mine = -(VIEW_MATRIX * vec4(at, 1.0)).z;
-	float close = smoothstep(0.1, 0.5, mine / max(state.x, 0.3)); // around the viewer the haze takes over
-	float shown = room.x * room.y * room.z * close;
+	float shown = room.x * room.y * room.z * depth_fade.y;
 	// What can't be seen stops here: many puffs lie over each other, and much of each is too thin for even the first shade.
 	if (shown < 0.004 || state.y * min(inside * 1.15 + look.w * 0.5, 1.35) * inside * 1.4 < 0.074) discard;
 	vec2 q = mat2(vec2(look.y, look.x), vec2(-look.x, look.y)) * p; // the noise turns with the puff
@@ -77,7 +78,7 @@ void fragment() {
 	float body = clamp(inside * 1.15 + (big * 0.65 + fine * 0.35 - 0.5) * look.w, 0.0, 1.35);
 	// no hard line where it meets something
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth, SCREEN_UV, 0.0).r, 1.0);
-	float gap = clamp((-behind.z / behind.w - mine) / min(soft_edge, state.x) + 0.5, 0.0, 1.0);
+	float gap = clamp((-behind.z / behind.w - depth_fade.x) / min(soft_edge, state.x) + 0.5, 0.0, 1.0);
 	float solid = 1.0 - exp(-state.y * body * inside * 1.4);
 	solid = floor(solid * 7.0 + 0.5) / 7.0;
 	if (solid <= 0.0) discard;

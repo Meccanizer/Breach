@@ -28,14 +28,14 @@ const PLAY := [
 	[["Left click", "T"], "Furniture: put it down"],
 	[["R", "Wheel up", "Wheel down"], "Furniture: turn"],
 	[["G"], "Furniture: tip onto its side"],
-	[["K"], "Push to talk"],
+	[["B"], "Push to talk"],
 	[["F11"], "Full screen"],
 	[["Esc"], "Menu"],
 	[["F1"], "Hide this list"],
 ]
 const TESTING := [ ## these work in debug builds only
 	[["N"], "Enemy soldier"],
-	[["B"], "Friendly soldier"],
+	[["K"], "Friendly soldier"],
 	[["M"], "Fill magazines, more charges"],
 	[["P"], "Drop a bottle, pot, ball..."],
 	[["PageUp", "PageDown"], "Bullet speed"],

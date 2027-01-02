@@ -358,12 +358,18 @@ void GameWorld::step() {
             core::PanelGrid &grid = world.panel(id);
             undrawn.insert(id);
             panel->open_up(grid);
-            PackedVector3Array places;
+            PackedVector3Array places, drops;
             const Transform3D at = panel->get_global_transform();
-            for (const core::Cell &c : grid.take_removed())
-                places.push_back(at.xform(Vector3((c.c + 0.5f) * grid.piece(), (c.r + 0.5f) * grid.piece(), -grid.thickness() * 0.5f)));
+            auto center = [&](const core::Cell &c) {
+                return at.xform(Vector3((c.c + 0.5f) * grid.piece(), (c.r + 0.5f) * grid.piece(), -grid.thickness() * 0.5f));
+            };
+            std::vector<core::Cell> fallen;
+            for (const core::Cell &c : grid.take_removed(&fallen)) places.push_back(center(c));
+            for (const core::Cell &c : fallen) drops.push_back(center(c));
+            const bool blast = blasted.erase(id) > 0;
             emit_signal("panel_opened", panel);
-            emit_signal("pieces_broken", panel, places, blasted.erase(id) > 0);
+            emit_signal("pieces_broken", panel, places, blast);
+            if (!places.is_empty()) emit_signal("panel_fragments", panel, places, drops, blast);
         }
     }
 }
@@ -449,36 +455,55 @@ Color GameWorld::smoke_at(const Vector3 &pos) const {
     return Color(here.light.x, here.light.y, here.light.z, here.thickness);
 }
 
-void GameWorld::draw_smoke(const Ref<MultiMesh> &onto, const Vector3 &eye, const Vector3 &ahead, float fraction) {
+void GameWorld::draw_smoke(const Ref<MultiMesh> &onto, const Vector3 &eye, const Vector3 &ahead, float fraction, const TypedArray<Plane> &frustum) {
     ERR_FAIL_COND(onto.is_null());
     constexpr float UNSEEN = 0.039f; // thinner than this the shader rounds all of it down to nothing
     constexpr int FLOATS = 20; // 12 for the transform, 4 for the color, 4 of our own
     const int room = onto->get_instance_count();
     const std::vector<core::Puff> &puffs = world.smoke().puffs();
-    if (puffs.empty()) {
+    const float back = core::TICK * (1 - fraction);
+    smoke_order.clear();
+    if (!puffs.empty()) {
+        Plane planes[6];
+        const int plane_count = std::min(6, int(frustum.size()));
+        for (int side = 0; side < plane_count; side++) planes[side] = frustum[side];
+
+        for (int i = 0; i < int(puffs.size()); i++) {
+            const core::Puff &p = puffs[i];
+            const float thickness = p.density() * core::tuning::SMOKE_THICK;
+            if (thickness <= UNSEEN) continue;
+            const Vector3 at = to_godot(p.pos - p.vel * back);
+            // A camera-facing square projects onto each plane by at most this half-width.
+            const float extent = p.radius * 1.415f;
+            bool outside = false;
+            for (int side = 0; side < plane_count; side++) {
+                if (planes[side].distance_to(at) <= extent) continue;
+                outside = true;
+                break;
+            }
+            if (!outside) smoke_order.push_back({(at - eye).dot(ahead), i, thickness});
+        }
+    }
+    const int count = std::min(room, int(smoke_order.size()));
+    if (count == 0) {
         if (onto->get_visible_instance_count() != 0) onto->set_visible_instance_count(0);
         return;
     }
-    const core::Vec3 from = to_core(eye), way = to_core(ahead);
-    order.clear();
-    for (int i = 0; i < int(puffs.size()); i++) {
-        const float far = (puffs[i].pos - from).dot(way);
-        if (far > -puffs[i].radius && puffs[i].density() * core::tuning::SMOKE_THICK > UNSEEN) order.push_back({-far, i}); // nothing behind the viewer
-    }
-    std::sort(order.begin(), order.end());
-    const int count = std::min(room, int(order.size()));
+    std::sort(smoke_order.begin(), smoke_order.end(), [](const SmokeDraw &a, const SmokeDraw &b) {
+        return a.depth == b.depth ? a.index < b.index : a.depth > b.depth;
+    });
     if (buffer.size() != room * FLOATS) buffer.resize(room * FLOATS);
     float *out = buffer.ptrw();
-    const float back = core::TICK * (1 - fraction);
     for (int n = 0; n < count; n++, out += FLOATS) {
-        const core::Puff &p = puffs[order[order.size() - count + n].second];
+        const SmokeDraw &draw = smoke_order[smoke_order.size() - count + n];
+        const core::Puff &p = puffs[draw.index];
         const core::Vec3 at = p.pos - p.vel * back;
         const float turn = core::chance(p.seed, 3, 3) * 6.2831853f + p.age * (core::chance(p.seed, 4, 3) - 0.5f) * 0.5f;
         // columns of the basis: low corner of the free room, high corner, {radius, turn, thickness}
         const float values[FLOATS] = {
                 p.low.x, p.high.x, p.radius, at.x,
                 p.low.y, p.high.y, turn, at.y,
-                p.low.z, p.high.z, p.density() * core::tuning::SMOKE_THICK, at.z,
+                p.low.z, p.high.z, draw.thickness, at.z,
                 p.light.x, p.light.y, p.light.z, 1,
                 core::chance(p.seed, 5, 3), p.age / p.life, float(int(p.kind)), 1 / (1 + 0.09f * p.crowd)};
         std::copy(values, values + FLOATS, out);
@@ -636,7 +661,7 @@ void GameWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("is_clear", "a", "b"), &GameWorld::is_clear);
     ClassDB::bind_method(D_METHOD("can_see", "a", "b"), &GameWorld::can_see);
     ClassDB::bind_method(D_METHOD("light_smoke", "around", "places", "colors", "ranges"), &GameWorld::light_smoke);
-    ClassDB::bind_method(D_METHOD("draw_smoke", "onto", "eye", "ahead", "fraction"), &GameWorld::draw_smoke);
+    ClassDB::bind_method(D_METHOD("draw_smoke", "onto", "eye", "ahead", "fraction", "frustum"), &GameWorld::draw_smoke);
     ClassDB::bind_method(D_METHOD("smoke_at", "pos"), &GameWorld::smoke_at);
     ClassDB::bind_method(D_METHOD("light_at", "pos"), &GameWorld::light_at);
     ClassDB::bind_method(D_METHOD("raise_dust", "pos", "normal", "kind", "gone", "share"), &GameWorld::raise_dust, DEFVAL(0.0f), DEFVAL(1.0f));
@@ -662,6 +687,8 @@ void GameWorld::_bind_methods() {
     ADD_SIGNAL(MethodInfo("body_hit", PropertyInfo(Variant::INT, "body"), PropertyInfo(Variant::INT, "zone"), PropertyInfo(Variant::INT, "gun"), PropertyInfo(Variant::FLOAT, "damage"), pos, PropertyInfo(Variant::VECTOR3, "way"), PropertyInfo(Variant::INT, "owner"), PropertyInfo(Variant::FLOAT, "far"), PropertyInfo(Variant::INT, "shot")));
     ADD_SIGNAL(MethodInfo("door_frame_broke", panel, PropertyInfo(Variant::VECTOR3, "way")));
     ADD_SIGNAL(MethodInfo("pieces_broken", panel, PropertyInfo(Variant::PACKED_VECTOR3_ARRAY, "places"), PropertyInfo(Variant::BOOL, "blast")));
+    ADD_SIGNAL(MethodInfo("panel_fragments", panel, PropertyInfo(Variant::PACKED_VECTOR3_ARRAY, "places"),
+                          PropertyInfo(Variant::PACKED_VECTOR3_ARRAY, "drops"), PropertyInfo(Variant::BOOL, "blast")));
     ADD_SIGNAL(MethodInfo("exploded", panel, pos, normal, PropertyInfo(Variant::BOOL, "heavy")));
     ADD_SIGNAL(MethodInfo("door_used", panel, PropertyInfo(Variant::BOOL, "opens")));
     ADD_SIGNAL(MethodInfo("door_stopped", panel, PropertyInfo(Variant::BOOL, "open")));

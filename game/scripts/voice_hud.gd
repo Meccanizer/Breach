@@ -19,7 +19,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var now := [voice.enabled and voice.others(), voice.transmitting(), voice.mic_failed(), voice.mode, voice.speaking(), voice.in_round(), size,
-			Settings.label_for("K")]
+			Settings.label_for("B")]
 	if now != _shown:
 		_shown = now
 		queue_redraw()
@@ -37,7 +37,7 @@ func _draw() -> void:
 	HudLook.plate(self, Rect2(at, Vector2(WIDTH, HIGH)), 0.72 if on else 0.52)
 	var color := HudLook.RED if on or voice.mic_failed() else HudLook.MUTED
 	draw_circle(at + Vector2(16, HIGH / 2), 5.0, color, on or voice.mic_failed(), -1.0 if on or voice.mic_failed() else 1.5, true)
-	var text := "NO MICROPHONE" if voice.mic_failed() else "ON AIR" if on else "VOICE ACTIVATED" if voice.mode == voice.ACTIVATED else "%s TO TALK" % Settings.label_for("K").to_upper()
+	var text := "NO MICROPHONE" if voice.mic_failed() else "ON AIR" if on else "VOICE ACTIVATED" if voice.mode == voice.ACTIVATED else "%s TO TALK" % Settings.label_for("B").to_upper()
 	HudLook.write(self, at + Vector2(30, 20), HudLook.fit(text, 14, WIDTH - 38), 14, HudLook.PAPER if on else color, HORIZONTAL_ALIGNMENT_LEFT, false)
 	var names: Array = voice.speaking()
 	for i in mini(names.size(), MOST):

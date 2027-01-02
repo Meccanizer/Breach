@@ -48,6 +48,48 @@ TEST_CASE("the same seed sends the pellets the same way") {
     for (int i = 0; i < 8; i++) CHECK(a.bullets()[i].vel.x == b.bullets()[i + 1].vel.x);
 }
 
+TEST_CASE("a close shell opens a soft wall and can hit someone behind it") {
+    for (Material material : {Material::Drywall, Material::Wood, Material::Brick, Material::Concrete}) {
+        World host, guest;
+        const Pose pose{{2, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, 0, -1}};
+        const int cols = int(4 / piece_size(material));
+        const int rows = int(3 / piece_size(material));
+        const PanelGrid wall(material, cols, rows, 0.12f);
+        const uint32_t id = host.add_panel(pose, wall);
+        guest.add_panel(pose, wall);
+        host.lead();
+        guest.follow();
+        host.set_body(7, {{{0, 1.0f, 0.5f}, {0, 1.4f, 0.5f}, 0.2f, Zone::Chest}});
+        host.fire(SHOTGUN, {0, 1.2f, -1.5f}, {0, 0, 1}, 0, 5, 1, 5);
+        for (int i = 0; i < 6; i++) host.step();
+        for (const Change &change : host.take_changes()) guest.apply(change);
+
+        Vitals target;
+        for (const Event &e : host.take_events())
+            if (e.type == Event::BodyHit) target.hurt(e.gun, e.zone, e.damage, e.far);
+        const float area = host.panel(id).missing() * piece_size(material) * piece_size(material);
+        CHECK(guest.panel(id).missing() == host.panel(id).missing());
+        if (material == Material::Drywall || material == Material::Wood) {
+            CHECK(area > 0.20f);
+            CHECK(area < 0.60f);
+            CHECK(target.dead());
+        } else {
+            CHECK(area == 0);
+            CHECK_FALSE(target.dead());
+        }
+    }
+}
+
+TEST_CASE("at range a shell only makes pellet holes in drywall") {
+    World w;
+    const uint32_t id = w.add_panel({{2, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, 0, -1}},
+                                    PanelGrid(Material::Drywall, 64, 48, 0.12f));
+    w.fire(SHOTGUN, {0, 1.2f, -8}, {0, 0, 1}, 0, 5);
+    for (int i = 0; i < 8; i++) w.step();
+    CHECK(w.panel(id).missing() > 0);
+    CHECK(w.panel(id).missing() < 24);
+}
+
 TEST_CASE("a shell up close bursts a door open, away from the shooter") {
     World w;
     const uint32_t id = door_at(w, 1.5f);

@@ -103,7 +103,7 @@ func speak(count: int, strength := 0.3) -> int:
 	return went.size() - before
 
 
-func press(down: bool, key := KEY_K) -> void:
+func press(down: bool, key := KEY_B) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = key
 	event.keycode = key
@@ -221,8 +221,8 @@ func gate_and_jitter() -> void:
 
 
 func microphone() -> void:
-	var a: bool = settings.bindings[KEY_K] == KEY_K and settings.bindings[KEY_V] == KEY_V
-	check(a and settings.label_for("K") == "K" and settings.label_for("V") == "V", "push to talk is on K, melee stays on V")
+	var a: bool = settings.bindings[KEY_B] == KEY_B and settings.bindings[KEY_V] == KEY_V
+	check(a and settings.label_for("B") == "B" and settings.label_for("V") == "V", "push to talk is on B, melee stays on V")
 	check(voice.enabled and voice.mode == voice.PUSH_TO_TALK, "on, with push to talk, from the start")
 	await frames(3)
 	check(mic.starts == 0, "no microphone while there is nobody to talk with")
@@ -247,7 +247,7 @@ func microphone() -> void:
 	check(mic.starts == 1 and voice.mic_open, "opened")
 	check(await speak(5) == 0, "push to talk: nothing without the key")
 	press(true)
-	check(settings.pressed(KEY_K), "the key is seen")
+	check(settings.pressed(KEY_B), "the key is seen")
 	var count := await speak(5)
 	check(count == 5 and voice.transmitting(), "with the key it goes out: %d" % count)
 	press(false)
@@ -374,23 +374,23 @@ func rebinding() -> void:
 	tab.button_pressed = true
 	tab.pressed.emit()
 	var page = settings._voice_page
-	check(page._key.text == "K", "shown: " + page._key.text)
+	check(page._key.text == "B", "shown: " + page._key.text)
 	page._key.pressed.emit()
 	check(page._key.text.begins_with("Press"), "waits")
 	press(true, KEY_J)
 	press(false, KEY_J)
-	check(settings.bindings[KEY_K] == KEY_J and page._key.text == "J", "bound on the voice page: " + page._key.text)
+	check(settings.bindings[KEY_B] == KEY_J and page._key.text == "J", "bound on the voice page: " + page._key.text)
 	var there := ConfigFile.new()
 	there.load(FILE)
-	check(there.get_value("keys", str(KEY_K)) == KEY_J, "and saved")
+	check(there.get_value("keys", str(KEY_B)) == KEY_J, "and saved")
 	page._key.pressed.emit()
 	press(true, KEY_R)
 	press(false, KEY_R)
-	check(settings.bindings[KEY_K] == KEY_R and settings.bindings[KEY_R] == KEY_J and page._note.text == "Reload is on J now.", "a taken key swaps, and says so: " + page._note.text)
+	check(settings.bindings[KEY_B] == KEY_R and settings.bindings[KEY_R] == KEY_J and page._note.text == "Reload is on J now.", "a taken key swaps, and says so: " + page._note.text)
 	page._key.pressed.emit()
 	press(true, KEY_ESCAPE)
 	press(false, KEY_ESCAPE)
-	check(settings.visible and settings.bindings[KEY_K] == KEY_R and page._key.text == "R", "Esc cancels")
+	check(settings.visible and settings.bindings[KEY_B] == KEY_R and page._key.text == "R", "Esc cancels")
 	await frames(1)
 
 	for action: int in settings.ACTIONS:

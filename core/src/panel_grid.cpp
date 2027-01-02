@@ -43,6 +43,12 @@ bool PanelGrid::remove(int c, int r) {
     return true;
 }
 
+std::vector<Cell> PanelGrid::take_removed(std::vector<Cell> *fallen) {
+    if (fallen) *fallen = std::move(fallen_);
+    fallen_.clear();
+    return std::exchange(removed_, {});
+}
+
 std::vector<Cell> PanelGrid::remove_all() {
     std::vector<Cell> gone;
     for (int r = 0; r < rows_; r++)
@@ -128,10 +134,14 @@ Hit PanelGrid::hit(Vec2 at, const BulletDef &gun, bool from_back, uint32_t seed)
 // Takes the struck piece and, by chance, those around it.
 void PanelGrid::tear(Vec2 at, float radius, uint32_t seed) {
     const float p = piece(), reach = radius * 1.4f;
+    const bool wood = material_ == Material::Wood;
+    const bool upright = hinge_ >= 0 || cols_ * 2 < rows_;
+    const float along = wood ? 1.52f : 1.0f, across = wood ? 0.78f : 1.0f;
+    const float stretch_x = upright ? across : along, stretch_y = upright ? along : across;
     const int hit_c = int(std::floor(at.x / p)), hit_r = int(std::floor(at.y / p));
-    for (int r = int(std::floor((at.y - reach) / p)); r <= int(std::floor((at.y + reach) / p)); r++) {
-        for (int c = int(std::floor((at.x - reach) / p)); c <= int(std::floor((at.x + reach) / p)); c++) {
-            const float dx = (c + 0.5f) * p - at.x, dy = (r + 0.5f) * p - at.y;
+    for (int r = int(std::floor((at.y - reach * stretch_y) / p)); r <= int(std::floor((at.y + reach * stretch_y) / p)); r++) {
+        for (int c = int(std::floor((at.x - reach * stretch_x) / p)); c <= int(std::floor((at.x + reach * stretch_x) / p)); c++) {
+            const float dx = ((c + 0.5f) * p - at.x) / stretch_x, dy = ((r + 0.5f) * p - at.y) / stretch_y;
             const float limit = radius * (0.6f + 0.8f * chance(seed, c, r));
             if ((c == hit_c && r == hit_r) || dx * dx + dy * dy < limit * limit) remove(c, r);
         }
@@ -202,7 +212,7 @@ void PanelGrid::drop_loose() {
     if (int(queue.size()) == solid_count_) return;
     for (int r = 0; r < rows_; r++)
         for (int c = 0; c < cols_; c++)
-            if (!held[index(c, r)]) remove(c, r);
+            if (!held[index(c, r)] && remove(c, r)) fallen_.push_back({c, r});
 }
 
 void PanelGrid::drop_end(bool right) {
@@ -218,7 +228,8 @@ bool PanelGrid::give_way() {
     } else if (material_ != Material::Glass || solid_count_ >= total * tuning::GLASS_HOLDS) {
         return false;
     }
-    remove_all();
+    const auto rest = remove_all();
+    fallen_.insert(fallen_.end(), rest.begin(), rest.end());
     return true;
 }
 

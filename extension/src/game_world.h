@@ -76,7 +76,7 @@ public:
     // Lamps with a range of 0 are suns; their place is the way towards them.
     void light_smoke(const godot::Color &around, const godot::PackedVector3Array &places, const godot::PackedColorArray &colors, const godot::PackedFloat32Array &ranges);
     // Fills the MultiMesh with every puff, the farthest first. fraction: how far this frame is between two physics steps.
-    void draw_smoke(const godot::Ref<godot::MultiMesh> &onto, const godot::Vector3 &eye, const godot::Vector3 &ahead, float fraction);
+    void draw_smoke(const godot::Ref<godot::MultiMesh> &onto, const godot::Vector3 &eye, const godot::Vector3 &ahead, float fraction, const godot::TypedArray<godot::Plane> &frustum);
     // Dust off something that isn't a wall of this world: kind as for walls, gone in square meters, share below 1 for what gives off little.
     void raise_dust(const godot::Vector3 &pos, const godot::Vector3 &normal, int kind, float gone, float share);
     int box_kind(int box) const { return world.box_kind(box); } // 0: gone, 1: one of add_box's, 2: one of add_solid's, which gives off no dust by itself
@@ -120,7 +120,8 @@ private:
     std::vector<float> shown_angles;                     // where each door was last drawn
     uint32_t blasts = 0;
     int64_t burst_by = -1;
-    std::vector<std::pair<float, int>> order; // puffs by distance
+    struct SmokeDraw { float depth; int index; float thickness; };
+    std::vector<SmokeDraw> smoke_order;
     godot::PackedFloat32Array buffer;
     godot::PackedFloat32Array bit_buffers[2];
     uint32_t thrown = 0;

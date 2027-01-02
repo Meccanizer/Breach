@@ -20,6 +20,7 @@ func frames(count: int) -> void:
 
 
 func run() -> void:
+	await wall_fragments()
 	await coverings()
 	await furniture()
 	await edge_lighting()
@@ -31,6 +32,68 @@ func run() -> void:
 		await frames_in_map(map)
 	print("Destruction checks ", "passed" if failures == 0 else "failed")
 	quit(int(failures > 0))
+
+
+func wall_fragments() -> void:
+	var world := GameWorld.new()
+	var panel := Kit.panel(Kit.WOOD, Vector3.ZERO, Vector3.BACK, 2, 2, 0.0625)
+	var debris = load("res://scripts/debris.gd").new()
+	debris.world = world
+	var impacts = load("res://scripts/impacts.gd").new()
+	impacts.world = world
+	impacts.debris = debris
+	world.add_child(panel)
+	world.add_child(debris)
+	world.add_child(impacts)
+	root.add_child(world)
+	var guest := GameWorld.new()
+	var twin := Kit.panel(Kit.WOOD, Vector3(20, 0, 0), Vector3.BACK, 2, 2, 0.0625)
+	guest.add_child(twin)
+	root.add_child(guest)
+	world.lead()
+	guest.follow()
+	var drop_batches: Array[PackedVector3Array] = []
+	world.panel_fragments.connect(func(_panel: BreakablePanel, _pieces: PackedVector3Array, drops: PackedVector3Array, _blast: bool) -> void:
+		if not drops.is_empty():
+			drop_batches.append(drops))
+	var shoot := func(c: int, r: int) -> void:
+		var at := Vector3((c + 0.5) / 16.0, (r + 0.5) / 16.0, 0)
+		world.strike(panel, panel.to_global(at), -panel.global_basis.z, 140.0)
+	for i in range(6, 21):
+		shoot.call(i, 6)
+		shoot.call(6, i)
+		shoot.call(20, i)
+		if i < 12 or i > 15:
+			shoot.call(i, 20)
+	await frames(2)
+	check(drop_batches.is_empty(), "Wood island stays while still attached")
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(0.8, 0.8, 0.2), Vector3(0.8, 0.8, -0.2))
+	var space := world.get_world_3d().direct_space_state
+	check(space.intersect_ray(ray).get("collider") == panel, "Attached wood still blocks the opening")
+	for c in range(12, 16):
+		shoot.call(c, 20)
+	await frames(2)
+	check(drop_batches.size() == 1, "Cutting the connection drops the interior wood section")
+	check(space.intersect_ray(ray).is_empty(), "Detached wood no longer blocks the opening")
+	guest.apply_changes(world.take_changes())
+	await frames(2)
+	check(world.solid_tiles(panel) == guest.solid_tiles(twin), "Host and guest drop the same wall cells")
+	if not drop_batches.is_empty():
+		check(drop_batches[0].size() > 100, "Collapse emits the unsupported section, not just the last shot")
+	var long_piece: RigidBody3D
+	for body in debris._fragments:
+		var mesh: MeshInstance3D = body.get_child(0)
+		var bounds := mesh.mesh.get_aabb().size
+		if bounds.x > 0.4 and bounds.x > bounds.y * 3 and (not long_piece or body.global_position.y > long_piece.global_position.y):
+			long_piece = body
+	check(long_piece != null, "The wood section splits into long 3D planks")
+	if long_piece:
+		var height := long_piece.global_position.y
+		await frames(18)
+		check(long_piece.global_position.y < height - 0.2, "Loose wood tumbles downward under gravity")
+	world.queue_free()
+	guest.queue_free()
+	await frames(2)
 
 
 func add_cover(world: GameWorld, name: String, at: Vector3, wall: bool) -> MeshInstance3D:

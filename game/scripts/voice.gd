@@ -203,7 +203,7 @@ func _frame(frame: PackedFloat32Array) -> void:
 
 
 func _key_held() -> bool:
-	return Settings.pressed(KEY_K) and not get_viewport().gui_get_focus_owner() is LineEdit
+	return Settings.pressed(KEY_B) and not get_viewport().gui_get_focus_owner() is LineEdit
 
 
 func _send(data: PackedByteArray) -> void:

@@ -18,7 +18,7 @@ const ACTIONS := {
 	KEY_G: "Next charge / tip furniture", KEY_H: "Draw medkit", KEY_X: "Drop",
 	KEY_1: "Weapon 1", KEY_2: "Weapon 2", KEY_3: "Weapon 3", KEY_4: "Weapon 4",
 	KEY_5: "Small charge", KEY_6: "Heavy charge", KEY_7: "Smoke grenade",
-	KEY_K: "Push to talk"
+	KEY_B: "Push to talk"
 }
 # The wheel emits a pulse. Actions polled while held need a button or key.
 const WHEEL := [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN]
@@ -50,8 +50,8 @@ func _ready() -> void:
 		get_window().mode = Window.MODE_FULLSCREEN
 	for action: int in ACTIONS:
 		bindings[action] = _config.get_value("keys", str(action), action)
-	if not _config.has_section_key("keys", str(KEY_K)) and bindings.values().count(KEY_K) > 1:
-		bindings[KEY_K] = KEY_Y # K already does something else here
+	if not _config.has_section_key("keys", str(KEY_B)) and bindings.values().count(KEY_B) > 1:
+		bindings[KEY_B] = KEY_Y # B already does something else here
 	_build()
 	_apply_video()
 	get_window().focus_entered.connect(_follow_screen) # the window may be on another monitor by now

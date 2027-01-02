@@ -70,7 +70,10 @@ func run() -> void:
 					check(loot.item_of(spare) == "ammo_" + item and loot.rounds_of(spare) == Gear.magazine_of(item), "Matching full spare for " + item)
 			check(loot._inside(loot.node_of(number).global_position), "Outdoor loot")
 		for kind in load("res://scripts/gear.gd").ITEMS:
-			check(kinds.has(kind), "Missing " + kind)
+			if kind in ["lmg", "ammo_lmg"]:
+				check(not kinds.has(kind), "Attacker-only loot in house: " + kind)
+			else:
+				check(kinds.has(kind), "Missing " + kind)
 		if team == 1:
 			for rounds in [15, 9]:
 				game.want(loot.drop("pistol", rounds, scene.player.global_position + Vector3.UP))
