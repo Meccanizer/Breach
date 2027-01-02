@@ -15,7 +15,7 @@ signal placed(id: int, thing: RigidBody3D)
 const HEAVIEST := 100.0 ## kilograms
 const SMALLEST := 0.45 ## meters; what is shorter than that is no furniture
 const LOOSE: Array[String] = ["cardboard_box", "suitcase", "bottle_crate", "radio", "jars", "shoes", "bucket"] ## one hand carries and throws these
-const BESIDE := 0.1 ## meters beside where one looks it is still meant
+const BESIDE := 0.25 ## meters beside where one looks it is still meant
 const REACH := 3.0 ## meters from the eye to where it is put
 const DROP := 3.0 ## meters below that the floor is looked for
 const CLEAR := 0.36 ## meters from the middle of the player to the thing
@@ -146,6 +146,10 @@ func in_reach(eye: Vector3, ahead: Vector3) -> RigidBody3D:
 	query.motion = Vector3.ZERO
 	for one: Dictionary in space.intersect_shape(query, 4):
 		if can_take(one.collider):
+			var middle: Vector3 = one.collider.global_transform * Carry.box_of(one.collider).get_center()
+			var seen := _ray(eye, middle, _people())
+			if seen and seen.collider != one.collider:
+				continue
 			return one.collider
 	return null
 
@@ -178,6 +182,11 @@ func place() -> bool:
 ## Around the upright, in steps.
 func spin(count: int) -> void:
 	turn = (Basis(Vector3.UP, TURN * count) * turn).orthonormalized()
+
+
+## Smooth rotation while the turn key is held. Wheel rotation remains in fixed steps.
+func spin_held(delta: float) -> void:
+	turn = (Basis(Vector3.UP, PI * 0.75 * delta) * turn).orthonormalized()
 
 
 ## Over onto the next side, away from the player. Always a quarter, because it has to lie flat.

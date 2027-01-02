@@ -6,6 +6,7 @@ const BUFFER := 0.4 ## seconds the generator can hold
 const AHEAD := 2 ## frames it is kept ahead
 const SHOWS := 0.3 ## seconds the name stays after the last sound
 
+var gain := 1.0
 var jitter := Jitter.new()
 var placed := false
 var talking := 0.0 ## seconds the HUD still names this one
@@ -58,7 +59,7 @@ func feed(delta: float) -> void:
 		var both := PackedVector2Array()
 		both.resize(frame.size())
 		for i in frame.size():
-			both[i] = Vector2(frame[i], frame[i])
+			both[i] = Vector2(frame[i], frame[i]) * gain
 		playback.push_buffer(both)
 		queued += frame.size()
 		frames_played += 1

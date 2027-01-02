@@ -80,7 +80,7 @@ func _lay_out() -> void:
 	cells.clear()
 	_headings.clear()
 	# The scoreboard and pack share the available width, including on narrow windows.
-	_scale = minf(HudLook.ui_scale(size), maxf(1.0, size.x) / 1110.0)
+	_scale = minf(HudLook.ui_scale(size), maxf(1.0, size.x) / 1220.0)
 	if game.is_dead():
 		return
 	var pack := game.pack
@@ -193,7 +193,7 @@ func _draw() -> void:
 	var zoom := Vector2.ONE * _scale
 	HudLook.layout(self, Vector2.ZERO, zoom)
 	if game.is_on():
-		scoreboard.draw(self, game, size / _scale, _entry)
+		scoreboard.draw(self, game, size / _scale, _entry, _scale)
 	if game.is_dead():
 		return
 	HudLook.layout(self, _origin * _scale, zoom)

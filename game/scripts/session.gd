@@ -8,12 +8,13 @@ signal answer_made(answer: String) ## for a guest: the host has to type this in
 signal joined
 signal ended(why: String) ## the game with the others is over; why: for people to read
 signal steam_servers_found(servers: Array)
+signal profile_picture_changed(steam_id: int)
 signal round_begins(round: Dictionary)
 
 const PORT := 24565
 const PORTS := 10 ## tries this many from there on
 const MOST := 32
-const PROTOCOL := "r12/" ## voice chat; package objective; revised house loot, shotgun wall damage and wood fracture; a smoke grenade shows in the hand; playtest controls and map selection, and furniture is carried and put down
+const PROTOCOL := "r14/" ## frag/flash hand grenades; voice chat; package objective; revised house loot, shotgun wall damage and wood fracture; a smoke grenade shows in the hand; playtest controls and map selection, and furniture is carried and put down
 const TRY_TIME := 3.0 ## seconds for each address
 const PATIENCE := 600.0 ## seconds a guest waits for the host to type in the answer
 const CALL_TIME := 90.0 ## seconds the host calls out to a guest
@@ -52,6 +53,8 @@ var _traced_phase := -1
 var steam: Object
 var steam_ready := false
 var steam_lobby := 0
+var _profile_pictures := {}
+var _profile_requests := {}
 var _steam_pending := ""
 var _steam_target := 0
 var _steam_active := false
@@ -121,6 +124,7 @@ func _setup_steam() -> void:
 	steam_ready = steam.steamInit(480, false)
 	if not steam_ready:
 		return
+	steam.avatar_loaded.connect(_avatar_loaded)
 	steam.lobby_created.connect(_steam_created)
 	steam.lobby_joined.connect(_steam_joined)
 	steam.join_requested.connect(_steam_invited)
@@ -129,6 +133,35 @@ func _setup_steam() -> void:
 	var index := args.find("+connect_lobby")
 	if index >= 0 and index + 1 < args.size():
 		_steam_invited.call_deferred(int(args[index + 1]), 0)
+
+
+## Resolve identities from the Steam transport, never from a player-supplied profile ID.
+func profile_id(id: int) -> int:
+	if not steam_ready:
+		return 0
+	if id == me():
+		return steam.getSteamID()
+	if not _steam_active or not multiplayer.multiplayer_peer:
+		return 0
+	return multiplayer.multiplayer_peer.call("get_steam_id_for_peer_id", id)
+
+
+func profile_picture(id: int) -> Texture2D:
+	var account := profile_id(id)
+	if account == 0:
+		return null
+	if not _profile_requests.has(account):
+		_profile_requests[account] = true
+		steam.getPlayerAvatar(2, account)
+	return _profile_pictures.get(account)
+
+
+func _avatar_loaded(account: int, width: int, buffer: PackedByteArray) -> void:
+	if width <= 0 or width > 256 or buffer.size() != width * width * 4:
+		return
+	var image := Image.create_from_data(width, width, false, Image.FORMAT_RGBA8, buffer)
+	_profile_pictures[account] = ImageTexture.create_from_image(image)
+	profile_picture_changed.emit(account)
 
 
 ## Tells Steam that the game is over, so that it doesn't go on showing it as running.

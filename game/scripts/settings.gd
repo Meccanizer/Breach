@@ -12,21 +12,24 @@ const ACTIONS := {
 	KEY_SHIFT: "Sprint", KEY_ALT: "Walk quietly", KEY_SPACE: "Jump / climb",
 	KEY_C: "Crouch", KEY_CTRL: "Crouch (alternate)", KEY_Z: "Prone",
 	KEY_Q: "Lean left", KEY_E: "Lean right", KEY_TAB: "Inventory / scoreboard",
+	-MOUSE_BUTTON_MIDDLE: "Team ping",
 	-MOUSE_BUTTON_LEFT: "Fire / place / treat", -MOUSE_BUTTON_RIGHT: "Aim / detonate",
 	-MOUSE_BUTTON_WHEEL_UP: "Previous weapon", -MOUSE_BUTTON_WHEEL_DOWN: "Next weapon",
 	KEY_R: "Reload", KEY_V: "Melee", KEY_F: "Open / use / pick up", KEY_T: "Carry furniture",
 	KEY_G: "Next charge / tip furniture", KEY_H: "Draw medkit", KEY_X: "Drop",
 	KEY_1: "Weapon 1", KEY_2: "Weapon 2", KEY_3: "Weapon 3", KEY_4: "Weapon 4",
-	KEY_5: "Small charge", KEY_6: "Heavy charge", KEY_7: "Smoke grenade",
+	KEY_5: "Small charge", KEY_6: "Heavy charge", KEY_7: "Smoke grenade", KEY_8: "Frag grenade", KEY_9: "Flash grenade",
 	KEY_B: "Push to talk"
 }
 # The wheel emits a pulse. Actions polled while held need a button or key.
 const WHEEL := [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN]
-const PULSES := [KEY_SPACE, KEY_Z, KEY_R, KEY_V, KEY_F, KEY_T, KEY_G, KEY_H, KEY_X,
-	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7]
+const PULSES := [-MOUSE_BUTTON_MIDDLE, KEY_SPACE, KEY_Z, KEY_R, KEY_V, KEY_F, KEY_T, KEY_G, KEY_H, KEY_X,
+	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
 var sensitivity := 1.0
 var ads_multiplier := 1.0
 var invert_y := false
+var _stance_down := {}
+var _stance_on := {}
 var bindings := {}
 var _buttons := {}
 var _waiting := 0
@@ -52,6 +55,12 @@ func _ready() -> void:
 		bindings[action] = _config.get_value("keys", str(action), action)
 	if not _config.has_section_key("keys", str(KEY_B)) and bindings.values().count(KEY_B) > 1:
 		bindings[KEY_B] = KEY_Y # B already does something else here
+	if bindings.values().count(-MOUSE_BUTTON_MIDDLE) > 1:
+		# Preserve an older custom middle-button binding.
+		for key in [KEY_Y, KEY_U, KEY_J, KEY_I]:
+			if key not in bindings.values():
+				bindings[-MOUSE_BUTTON_MIDDLE] = key
+				break
 	_build()
 	_apply_video()
 	get_window().focus_entered.connect(_follow_screen) # the window may be on another monitor by now
@@ -79,6 +88,49 @@ func pressed(action: int) -> bool:
 	return not visible and (Input.is_mouse_button_pressed(-code) if code < 0 else Input.is_physical_key_pressed(code))
 
 
+## Edge detection keeps toggle controls compatible with custom key bindings.
+func stance(action: int, enabled: bool = true) -> bool:
+	var down := enabled and pressed(action)
+	var was: bool = _stance_down.get(action, false)
+	_stance_down[action] = down
+	if not enabled or visible:
+		_stance_on[action] = false
+	elif down and not was:
+		_stance_on[action] = not _stance_on.get(action, false)
+	return bool(_stance_on.get(action, false)) if value("controls", "toggle_crouch" if action == KEY_C else "toggle_lean", false) else down
+
+
+func reset_stances() -> void:
+	_stance_down.clear()
+	_stance_on.clear()
+
+
+func crouch_pressed() -> bool:
+	var crouch := stance(KEY_C)
+	var alternate := pressed(KEY_CTRL)
+	if value("controls", "toggle_crouch", false):
+		if alternate and not _stance_down.get(KEY_CTRL, false):
+			crouch = not crouch
+			_stance_on[KEY_C] = crouch
+	else:
+		crouch = crouch or alternate
+	_stance_down[KEY_CTRL] = alternate
+	return crouch
+
+
+func lean_input(enabled: bool) -> float:
+	var right := stance(KEY_E, enabled)
+	var left := stance(KEY_Q, enabled)
+	if value("controls", "toggle_lean", false) and right and left:
+		if pressed(KEY_E):
+			left = false
+			_stance_on[KEY_Q] = false
+		else:
+			right = false
+			_stance_on[KEY_E] = false
+	return float(right) - float(left)
+
+
 func action_for(event: InputEvent) -> int:
 	var code: int = -event.button_index if event is InputEventMouseButton else event.physical_keycode
 	var action: Variant = bindings.find_key(code)
@@ -86,12 +138,14 @@ func action_for(event: InputEvent) -> int:
 
 
 func label_for(original: String) -> String:
-	var action := int({"Left click": -1, "Click": -1, "Right click": -2,
+	var action := int({"Left click": -1, "Click": -1, "Right click": -2, "Middle click": -MOUSE_BUTTON_MIDDLE,
 		"Wheel up": -MOUSE_BUTTON_WHEEL_UP, "Wheel down": -MOUSE_BUTTON_WHEEL_DOWN}.get(original, OS.find_keycode_from_string(original)))
 	return _name(bindings[action]) if bindings.has(action) else original
 
 
 func _name(code: int) -> String:
+	if code == -MOUSE_BUTTON_MIDDLE:
+		return "Middle click"
 	if code in WHEEL:
 		return "Wheel up" if code == -MOUSE_BUTTON_WHEEL_UP else "Wheel down"
 	return "Mouse %d" % -code if code < 0 else OS.get_keycode_string(code)
@@ -278,6 +332,16 @@ func _build() -> void:
 			for button in resets:
 				button.visible = general.visible)
 		tabs.add_child(tab)
+	var stances := HBoxContainer.new()
+	general.add_child(stances)
+	for key: String in ["toggle_crouch", "toggle_lean"]:
+		var toggle := CheckButton.new()
+		toggle.text = "Toggle crouch" if key == "toggle_crouch" else "Toggle lean"
+		toggle.button_pressed = value("controls", key, false)
+		toggle.toggled.connect(func(on: bool) -> void:
+			_stance_on.clear()
+			keep("controls", key, on))
+		stances.add_child(toggle)
 	var video := HBoxContainer.new()
 	video.add_theme_constant_override("separation", 16)
 	general.add_child(video)

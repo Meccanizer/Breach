@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+suppression = 0.31
 title = "RPK"
 gun = 12
 rounds_per_minute = 600.0

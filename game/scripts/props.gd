@@ -21,6 +21,7 @@ const DUSTY := {"wood": 0.42, "metal": 0.18, "plastic": 0.25, "plant": 0.25} ## 
 const DUSTY_ELSE := 0.32
 const BRITTLE: Array[String] = ["glass", "china"]
 const BULLET_PUSH := 0.3 ## newton seconds per point of damage
+const MELEE_TIP := 6.0 ## rad/s reached by a swing, scaled to the furniture's inertia
 const MOST_KICK := 4.5 ## m/s one bullet can give to something light
 const BLAST_REACH := 5.0
 const BLAST_DAMAGE := 170.0
@@ -83,6 +84,7 @@ func _ready() -> void:
 	_shadows = GroundShadows.new()
 	add_child(_shadows)
 	world.box_hit.connect(_on_box_hit)
+	world.box_melee.connect(_on_box_melee)
 	world.exploded.connect(_on_exploded)
 	await get_tree().physics_frame
 	var kinds := {}
@@ -229,6 +231,28 @@ func _nodes(state: State, part: String) -> Array:
 
 
 # --- hits ---
+
+## A hand strike tips loose furniture even when it hits near its center of mass.
+## Bullets keep their ordinary point impulse; anchored furniture and guests stay put.
+func _on_box_melee(_at: Vector3, box: int, way: Vector3) -> void:
+	if not _boxes.has(box):
+		return
+	var state: State = _boxes[box][0]
+	var thing := state.thing
+	if thing.freeze or state.is_piece or not _decides(state):
+		return
+	var forward := Vector3(way.x, 0, way.z).normalized()
+	if forward.is_zero_approx():
+		return
+	var axis := Vector3.UP.cross(forward)
+	# Use the physics body's actual inertia, including its assembled collision shapes.
+	var inverse_inertia := thing.get_inverse_inertia_tensor()
+	if is_zero_approx(inverse_inertia.determinant()):
+		return
+	wake(thing)
+	var speed := maxf(0.0, MELEE_TIP - thing.angular_velocity.dot(axis))
+	thing.apply_torque_impulse(inverse_inertia.inverse() * (axis * speed))
+
 
 func _on_box_hit(at: Vector3, normal: Vector3, box: int, amount: float, way: Vector3) -> void:
 	if not _boxes.has(box):

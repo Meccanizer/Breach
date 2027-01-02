@@ -10,6 +10,7 @@ signal fell(number: int, to: Transform3D) ## off its furniture, or through a hol
 
 const SHARED := "res://art/rifle/rifle" ## pictures that the smoke grenade and the small charge share with the first rifle
 const REACH := Props.REACH
+const VISIBLE_RANGE := 35.0
 const BESIDE := 0.14 ## small things are also found this far beside where one looks, more for larger ones
 const SHARE := 0.40 ## of all places hold something, and more for each defender, up to MOST_SHARE
 const SHARE_EACH := 0.045
@@ -26,14 +27,14 @@ const START_GUNS := {"pistol": 5.0, "smg": 4.0, "shotgun": 2.0, "rifle": 1.2}
 const HOUSE_GUNS: Array[String] = ["pistol", "smg", "shotgun", "rifle", "deagle", "dmr", "bizon", "rpk"] ## one of each is placed before extra guns
 const ATTACKER_ONLY_LOOT: Array[String] = ["lmg", "ammo_lmg"] ## can enter the house through player drops
 const EXTRA_GUNS := {"pistol": [2.0, 0.0], "smg": [3.0, 0.4], "rifle": [3.0, 1.5], "shotgun": [2.5, 0.8], "deagle": [0.6, 1.0], "dmr": [0.8, 2.5], "bizon": [1.0, 0.6]} ## draw weight and additional preference for nearby rooms
-const REST := {"medkit": 0.65, "vest_light": 1.7, "vest_heavy": 0.8, "helmet": 1.7, "smoke": 0.5, "charge": 0.2, "strip": 0.2, "ammo": 4.0}
+const REST := {"medkit": 0.65, "vest_light": 1.7, "vest_heavy": 0.8, "helmet": 1.7, "smoke": 0.5, "frag": 0.4, "flash": 0.4, "charge": 0.2, "strip": 0.2, "ammo": 4.0}
 const WET: Array[String] = ["washing_machine", "sink_unit", "kitchen_cabinet", "wall_cabinet", "fridge", "wash_basin", "mirror"] ## kitchens and bathrooms, where medkits are
 const TABLES := {"dining_table": "top", "coffee_table": "top", "stool": "seat", "workbench": "top", "tv_stand": "top", "nightstand": "top", "telephone_table": "top",
 	"sewing_machine_table": "top", "kitchen_cabinet": "top", "washing_machine": "top", "reception_desk": "top", "bar_counter": "top", "plant_bench": "top", "tool_bench": "top",
 	"cutting_table": "top", "radio_table": "top"} ## things may lie openly on these
 const BESIDE_THESE: Array[String] = ["dining_table", "coffee_table", "sofa_bed", "armchair", "wardrobe", "wall_unit", "iron_bed", "bookshelf", "crate", "workbench", "tool_cabinet", "stove", "fridge", "nightstand", "kitchen_cabinet",
 	"hay_bales", "cart", "potato_bin", "wine_rack", "stacked_furniture", "tool_bench", "bar_counter"] ## and on the floor next to these
-const OPEN := {"ammo": 4.0, "pistol": 1.7, "smg": 1.5, "shotgun": 0.9, "rifle": 0.9, "carbine": 0.9, "sniper": 0.4, "glock": 1.2, "deagle": 0.6, "mp5": 1.0, "dmr": 0.4, "launcher": 0.2, "rpk": 0.2, "bizon": 0.8, "g36c": 0.6, "helmet": 1.0, "vest_light": 1.0, "medkit": 0.4, "smoke": 0.3, "strip": 0.1} ## how often each lies openly
+const OPEN := {"ammo": 4.0, "pistol": 1.7, "smg": 1.5, "shotgun": 0.9, "rifle": 0.9, "carbine": 0.9, "sniper": 0.4, "glock": 1.2, "deagle": 0.6, "mp5": 1.0, "dmr": 0.4, "launcher": 0.025, "rpk": 0.2, "bizon": 0.8, "g36c": 0.6, "helmet": 1.0, "vest_light": 1.0, "medkit": 0.4, "smoke": 0.3, "frag": 0.25, "flash": 0.25, "strip": 0.1} ## how often each lies openly
 ## Room for what is too long for a drawer. Such places are not counted among the containers.
 const LONG := {
 	"wardrobe": [{"behind": "door_m", "on": "base", "box": [0.133, 0.81, -0.02, 0.114, 1.4, 0.44], "stands": true}], # between the coats and the shelves
@@ -153,11 +154,12 @@ func is_full() -> bool:
 
 
 ## What somebody with these eyes could take now: {number, item, node, spot, text}, or nothing. spot is seen from node.
-func in_reach(eye: Vector3, ahead: Vector3, may := Callable()) -> Dictionary:
+func in_reach(eye: Vector3, ahead: Vector3, may := Callable(), reach := REACH) -> Dictionary:
 	var best: Item = null
 	var nearest := INF
+	var depth := INF
 	for it: Item in _items.values():
-		if not it.node.visible or it.node.global_position.distance_squared_to(eye) > (REACH + 0.8) * (REACH + 0.8) or not _is_open(it, 0.5) or may.is_valid() and not may.call(it.number):
+		if not it.node.visible or it.node.global_position.distance_squared_to(eye) > (reach + 0.8) * (reach + 0.8) or not _is_open(it, 0.5) or may.is_valid() and not may.call(it.number):
 			continue
 		var body := it.node.global_transform
 		var wide := clampf(it.size.z / 2, 0.0, 0.1)
@@ -168,12 +170,16 @@ func in_reach(eye: Vector3, ahead: Vector3, may := Callable()) -> Dictionary:
 		for along: float in [0.0, -0.4, 0.4, -0.2, 0.2, INF]:
 			var spot := body * (front if along == INF else Vector3(it.size.x * along, it.size.y / 2, 0))
 			var way := spot - eye
-			if way.length() > REACH or way.dot(ahead) <= 0.0:
+			if way.length() > reach or way.dot(ahead) <= 0.0:
 				continue
 			spots.append(spot)
 			off = minf(off, maxf(0.0, way.cross(ahead).length() - wide) + (0.0005 if along == INF else absf(along) * 0.001))
-		if off < BESIDE and off < nearest and spots.any(func(spot: Vector3) -> bool: return _can_see(eye, spot)) and not _is_falling(it):
+		# Two items may overlap the crosshair. Prefer the one in front.
+		var distance := eye.distance_squared_to(body.origin)
+		var better := off < nearest or (is_equal_approx(off, nearest) and distance < depth)
+		if off < BESIDE and better and spots.any(func(spot: Vector3) -> bool: return _can_see(eye, spot)) and not _is_falling(it):
 			nearest = off
+			depth = distance
 			best = it
 	if best == null:
 		return {}
@@ -387,7 +393,7 @@ func _deal(starts: Array[Vector3]) -> void:
 	for gun in HOUSE_GUNS:
 		if not gun in guns and _put_somewhere(gun):
 			guns.append(gun)
-	for item: String in ["helmet", "vest_light", "vest_heavy", "medkit", "smoke", "strip", "charge"]:
+	for item: String in ["helmet", "vest_light", "vest_heavy", "medkit", "smoke", "frag", "flash", "strip", "charge"]:
 		_put_somewhere(item)
 	var most := maxi(starts.size() + 1, roundi(total * GUN_SHARE))
 	while guns.size() < most:
@@ -415,7 +421,7 @@ func _supply_guns() -> void:
 	var base := _next
 	_next += 3 * (base - 1)
 	for gun: Item in _items.values():
-		if not Gear.is_gun(gun.item):
+		if not Gear.is_gun(gun.item) or gun.item == "launcher":
 			continue
 		_dice.seed = hash([_seed, "spares", gun.number])
 		var count := _dice.randi_range(1, 3)
@@ -482,7 +488,7 @@ func _complete_set() -> void:
 	for item: String in Gear.ITEMS:
 		var number := _next
 		_next += 1
-		if item in ATTACKER_ONLY_LOOT or _items.values().any(func(it: Item) -> bool: return it.item == item):
+		if item in ["launcher", "ammo_launcher"] or item in ATTACKER_ONLY_LOOT or _items.values().any(func(it: Item) -> bool: return it.item == item):
 			continue
 		var size: Vector3 = _model(item).size
 		for marker: Node3D in markers.get_children():
@@ -793,7 +799,7 @@ func _make(item: String, rounds: int, number := -1) -> Item:
 	it.node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	it.node.layers |= MovingLights.LAYER
 	it.node.visible = false
-	it.node.visibility_range_end = 35.0
+	it.node.visibility_range_end = VISIBLE_RANGE
 	it.node.set_instance_shader_parameter(UseHint.GLOW, GLINT)
 	it.node.set_meta(UseHint.ALWAYS, GLINT)
 	LootMark.put_on(it.node, item, model.hull, it.size.y)
@@ -841,6 +847,21 @@ static func _model(item: String) -> Dictionary:
 	elif item == "smoke":
 		model = _merge("res://art/rifle/smoke_grenade.glb", Basis(Vector3.BACK, -PI / 2), func(_name: String) -> bool: return true)
 		model.look = _look_of(SHARED)
+	elif item in ["frag", "flash"]:
+		var shape: PrimitiveMesh = SphereMesh.new() if item == "frag" else CylinderMesh.new()
+		if shape is SphereMesh:
+			shape.radius = 0.045
+			shape.height = 0.11
+		else:
+			shape.top_radius = 0.028
+			shape.bottom_radius = 0.028
+			shape.height = 0.13
+		model = _settle(shape, Basis(Vector3.BACK, PI / 2))
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = Color("566331") if item == "frag" else Color("b3bac4")
+		paint.metallic = 0.55
+		paint.roughness = 0.65
+		model.look = paint
 	elif item == "strip": # the small charge: two blocks of TNT
 		model = _merge("res://art/rifle/charge.glb", Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP), func(_name: String) -> bool: return true)
 		model.look = _look_of(SHARED)

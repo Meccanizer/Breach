@@ -69,7 +69,12 @@ func observe(game: Match, id: int, feet: Vector3, delta := 0.0) -> void:
 		for peer: int in game.teams:
 			if game.teams[peer] == game.session.ATTACKERS and game.session.players.has(peer):
 				game._say_to(peer, &"outside", [id, change > 0])
-	# The defender concerned, and nobody else, hears of it as soon as they are out.
+	# Every exit alerts defenders immediately, without identifying or locating the player.
+	if not was and elapsed.has(id):
+		for peer: int in game.teams:
+			if game.teams[peer] == game.session.DEFENDERS and game.session.players.has(peer):
+				game._say_to(peer, &"defender_outside", [])
+	# The personal countdown and attacker reveal remain separate from the team alert.
 	if change > 0:
 		_warn(game, id, MARKED)
 	elif was != elapsed.has(id):

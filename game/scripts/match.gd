@@ -5,13 +5,17 @@ extends Node
 ## the same way. Each computer decides only where its own player is. Without a round it does nothing: free play.
 
 const BlastEffects := preload("res://scripts/blast_effects.gd")
+const TeamPing := preload("res://scripts/team_ping.gd")
 const Packages := preload("res://scripts/packages.gd")
 
+signal pinged(id: int, at: Vector3, title: String, line: String)
 signal phase_began(now: int)
 signal someone_died(id: int, by: int)
 signal was_hurt(id: int, lost: float, zone: int, at: Vector3, way: Vector3)
 signal body_struck(body: Node3D, zone: int, lost: float, at: Vector3, way: Vector3, armored: bool, gun: int, fatal: bool) ## for Gore
 signal body_fell(body: Node3D, gun: int, zone: int, at: Vector3, way: Vector3, force: float)
+signal grenade_detonated(item: String, at: Vector3)
+
 signal someone_shot(id: int, gun: int, from: Vector3)
 signal someone_struck(id: int, butt: bool, hit: Dictionary) ## hit: at, wall, body as GameWorld.blow says; empty when it met nothing
 signal someone_climbs(id: int, at: Vector3) ## over a ledge there
@@ -39,6 +43,7 @@ const RING := [Vector2(0, 0), Vector2(1.1, 0), Vector2(-1.1, 0), Vector2(0, 1.1)
 ## What a player may ask for, and what has to come with it. Anything else is thrown away.
 const ASKS := {
 	&"loaded": [],
+	&"ping": [TYPE_VECTOR3, TYPE_VECTOR3],
 	&"me": [TYPE_PACKED_FLOAT32_ARRAY],
 	&"shot": [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_INT],
 	&"reload": [TYPE_INT, TYPE_FLOAT],
@@ -49,6 +54,7 @@ const ASKS := {
 	&"climb": [TYPE_VECTOR3],
 	&"clear": [TYPE_INT, TYPE_VECTOR3],
 	&"smoke": [TYPE_VECTOR3, TYPE_VECTOR3],
+	&"grenade": [TYPE_STRING, TYPE_VECTOR3, TYPE_VECTOR3],
 	&"blow": [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL],
 	&"take": [TYPE_INT, TYPE_INT],
 	&"plant": [TYPE_STRING, TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3],
@@ -62,6 +68,7 @@ const ASKS := {
 	&"lean": [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3],
 	&"pick": [TYPE_INT],
 	&"haul": [TYPE_INT],
+	&"board": [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3],
 	&"stand": [TYPE_INT, TYPE_VECTOR3, TYPE_QUATERNION],
 	&"set_down": [TYPE_INT, TYPE_VECTOR3, TYPE_QUATERNION],
 	&"let_go": [TYPE_INT, TYPE_VECTOR3, TYPE_QUATERNION, TYPE_VECTOR3, TYPE_VECTOR3],
@@ -75,10 +82,12 @@ const ASKS := {
 @export var hud: RoundHud
 
 var session: Node
+var grenades: HandGrenades
 var make_body: Callable ## () -> Avatar; tests use something simpler
 var times := [5.0, 35.0, 120.0] ## countdown, looting, fight; empty for the usual ones
 var hears := {} ## for Session: what comes over the network, by name
 
+var pings := TeamPing.new()
 var phase := MatchRules.WAITING
 var time_left := 0.0
 var winner := 0
@@ -156,7 +165,7 @@ func _ready() -> void:
 		make_body = func() -> Node3D: return avatar.new()
 	for what: StringName in ASKS:
 		hears[what] = _on_asked.bind(what)
-	for what: String in ["phase", "people", "shots", "reloads", "blows", "climbs", "door_now", "smokes", "taken", "dropped", "lay_result", "health", "hit", "death", "walls", "planted", "blown", "healing", "went", "lies", "outside", "exposed", "equipment", "packages"]:
+	for what: String in ["pinged", "phase", "people", "shots", "reloads", "blows", "climbs", "door_now", "smokes", "grenades", "grenade_burst", "taken", "dropped", "lay_result", "health", "hit", "death", "walls", "planted", "blown", "healing", "went", "lies", "outside", "exposed", "defender_outside", "equipment", "packages"]:
 		hears[StringName(what)] = _on_told.bind(StringName("_on_" + what))
 	rifle.owner_number = _me
 	rifle.host_validates = is_host()
@@ -550,6 +559,7 @@ func _on_asked(from: int, about: Array, what: StringName) -> void:
 			_say_to(from, &"phase", _phase_now())
 			if packages.placed:
 				_say_to(from, &"packages", [packages.state()])
+		&"ping": _hear_ping(from, about[0], about[1])
 		&"me": _hear_state(from, about[0])
 		&"shot": _hear_shot(from, about[0], about[1], about[2], about[3])
 		&"reload": _hear_reload(from, about[0], about[1])
@@ -560,6 +570,7 @@ func _on_asked(from: int, about: Array, what: StringName) -> void:
 		&"climb": _hear_climb(from, about[0])
 		&"clear": _hear_clear(from, about[0], about[1])
 		&"smoke": _hear_smoke(from, about[0], about[1])
+		&"grenade": _hear_grenade(from, about[0], about[1], about[2])
 		&"blow": _hear_blow(from, about[0], about[1], about[2])
 		&"take": _hear_take(from, about[0], about[1])
 		&"plant": _hear_plant(from, about[0], about[1], about[2], about[3])
@@ -616,6 +627,25 @@ func _phase_now() -> Array:
 	return [_rules.phase(), _rules.time_left(), _rules.winner(), _rules.how(), session.score, _fight_token, timer_frozen]
 
 
+func ping() -> void:
+	if _on and not is_dead() and phase in [MatchRules.LOOTING, MatchRules.FIGHT]:
+		_ask(&"ping", [player.camera.global_position, player.aim_dir()])
+
+
+func _hear_ping(id: int, eye: Vector3, way: Vector3) -> void:
+	if is_dead(id) or _rules.phase() not in [MatchRules.LOOTING, MatchRules.FIGHT]:
+		return
+	var mark := pings.resolve(self, id, eye, way)
+	if mark:
+		for peer in _team(teams[id]):
+			_say_to(peer, &"pinged", mark)
+
+
+func _on_pinged(mark: Array) -> void:
+	if teams.get(mark[0]) == my_team():
+		pinged.emit(mark[0], mark[1], mark[2], mark[3])
+
+
 func _hear_state(id: int, state: PackedFloat32Array) -> void:
 	if state.size() != 14 or Array(state).any(func(value: float) -> bool: return not is_finite(value)) or _gone.has(id):
 		return
@@ -632,7 +662,7 @@ func _hear_state(id: int, state: PackedFloat32Array) -> void:
 		state[10] += 12
 	elif flags & 4 and _packs[id].items.has("medkit"):
 		state[10] += 4
-	elif (held in CHARGES or held == "smoke") and _packs[id].items.has(held):
+	elif (held in CHARGES or held in Gear.GRENADES) and _packs[id].items.has(held):
 		state[10] += flags & Gear.HANDS_BITS
 	elif held == "detonator" and _planted.values().any(func(one: Dictionary) -> bool: return one.by == id):
 		state[10] += flags & Gear.HANDS_BITS
@@ -1002,6 +1032,12 @@ func _on_outside(about: Array) -> void:
 		outside.marked[id] = true
 	else:
 		outside.marked.erase(id)
+
+
+## A generic team alert; no identity or position is sent.
+func _on_defender_outside(_about: Array) -> void:
+	if phase == MatchRules.FIGHT and my_team() == session.DEFENDERS:
+		told.emit("A defender is outside")
 
 
 ## Only to the defender concerned: [SAFE, WARNED or MARKED, seconds until marked].
@@ -1452,3 +1488,49 @@ func give_item(item: String) -> void:
 			_tell_health(_me)
 			return
 		carries_changed.emit()
+
+
+func throw_grenade(item: String, at: Vector3, speed: Vector3) -> void:
+	if is_on():
+		# Spend only after the host accepts; rejected requests leave the pack intact.
+		_ask(&"grenade", [item, at, speed])
+	else:
+		grenades.spawn(grenades.next_number(), item, 0, at, speed)
+
+
+func _hear_grenade(id: int, item: String, at: Vector3, speed: Vector3) -> void:
+	if item not in ["frag", "flash"] or not _rules.may_fight(id) or at.distance_to(_place_of(id)) > REACH:
+		return
+	if not _packs[id].spend(item):
+		return
+	_tell_equipment(id)
+	_say(&"grenades", [grenades.next_number(), item, id, at, speed.limit_length(20.0)])
+
+
+func _on_grenades(about: Array) -> void:
+	if about[2] == _me:
+		pack.spend(about[1])
+		carries_changed.emit()
+	grenades.spawn(about[0], about[1], about[2], about[3], about[4])
+
+
+func burst_grenade(number: int, item: String, owner: int, at: Vector3) -> void:
+	if is_on() and not is_host():
+		return
+	if item == "frag" and is_on():
+		for id: int in teams:
+			if _gone.has(id):
+				continue
+			var chest: Vector3 = _place_of(id) + Vector3.UP * (_states[id][9] * 0.65 if _states.has(id) else 1.2)
+			var distance := at.distance_to(chest)
+			if distance < 7.0 and world.is_clear(at, chest):
+				hurt(id, 1, -1, 180.0 * (1.0 - distance / 7.0), chest, at.direction_to(chest), owner)
+	if is_on():
+		_say(&"grenade_burst", [number, item, at])
+	else:
+		_on_grenade_burst([number, item, at])
+
+
+func _on_grenade_burst(about: Array) -> void:
+	grenades.burst(about[0], about[1], about[2])
+	grenade_detonated.emit(about[1], about[2])

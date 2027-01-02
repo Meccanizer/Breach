@@ -487,7 +487,7 @@ func defending() -> void:
 	check(packages.is_marked(2) and overlaid.call() > 0, "Marked carriers have a rim")
 	check(packages._views[0].mesh.material_overlay != null, "The case has it too")
 	await frames(3)
-	var tag: Label = tags.labels.get(2)
+	var tag: HBoxContainer = tags.labels.get(2)
 	scene.player.set_process(false)
 	var camera: Camera3D = scene.player.camera
 	var far: Vector3 = at + room_side * 7.0 + Vector3.UP * 1.6
@@ -495,7 +495,7 @@ func defending() -> void:
 	camera.look_at(at + Vector3.UP * 1.1)
 	await frames(6)
 	tag = tags.labels.get(2)
-	check(tag != null and tag.visible and "PACKAGE" in tag.text, "Tag over the carrier")
+	check(tag != null and tag.visible and "PACKAGE" in tag.get_node("PlayerName").text, "Tag over the carrier")
 	await capture("marked_carrier")
 	scene.player.set_process(true)
 	game._on_asked(2, [], &"put_package")

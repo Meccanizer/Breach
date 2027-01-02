@@ -107,6 +107,7 @@ var _loading := "" ## what the hands do now with loose shells: start, shell or e
 var _enough := false ## no more shells: the trigger was pulled
 var _wanted := -1 ## the rounds in the magazine that goes in; -1 for the fullest
 var _hip: Transform3D
+var suppression := 0.0 ## 0..1, supplied by local combat stress
 var _easy := Transform3D() ## how steps and turns move whatever the hands hold
 var _sights: Transform3D
 var _reload_next := false ## asked for while the bolt was still being worked
@@ -241,7 +242,8 @@ func _looks() -> Vector2:
 func _off_view() -> Basis:
 	var waver := deg_to_rad(stats.waver) * (0.2 if lying else 0.5 if resting else 1.0)
 	var drift := Vector2(sin(_time * 1.1) + 0.5 * sin(_time * 2.7 + 1.0), sin(_time * 1.6 + 2.0) + 0.4 * sin(_time * 3.3)) * waver
-	return Basis.from_euler(Vector3(_behind.y + drift.y, _behind.x + drift.x, 0))
+	var stress := Vector3(sin(_time * 6.7) + 0.35 * sin(_time * 13.1), sin(_time * 5.3 + 1.4), sin(_time * 7.9)) * suppression
+	return Basis.from_euler(Vector3(_behind.y + drift.y, _behind.x + drift.x, 0) + stress * Vector3(0.012, 0.016, 0.009))
 
 
 ## Where the barrel points. Bullets go there, wherever its owner looks.

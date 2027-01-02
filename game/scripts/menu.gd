@@ -4,7 +4,9 @@ extends Control
 const Updates := preload("res://scripts/game_update.gd")
 const PLAY := "res://scenes/play.tscn"
 const SETTINGS := "user://settings.cfg"
-const INK := UseHint.INK
+const ProfileIcon := preload("res://scripts/profile_icon.gd")
+const LobbyPanel := preload("res://scripts/lobby_panel.gd")
+const INK := HudLook.PAPER
 const BACK := Color(0.075, 0.078, 0.07)
 const PANEL := Color(0.12, 0.125, 0.11, 0.86)
 const RUST := Color(0.72, 0.36, 0.20)
@@ -51,7 +53,9 @@ var answer_label: Label
 var start_button: Button
 var start_label: Label
 var switch_button: Button
-var team_lists: Array[Label] = []
+var team_lists: Array[VBoxContainer] = []
+var team_headers: Array[Label] = []
+var lobby_status: Label
 var build_label: Label
 
 var _starts_with := 0 ## players; 0: only when the button is pressed
@@ -86,6 +90,7 @@ func _ready() -> void:
 			add_child(panel)
 			panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 			return
+	theme = HudLook.theme()
 	_build()
 	session.changed.connect(_refresh)
 	session.joined.connect(_refresh)
@@ -274,14 +279,20 @@ func _refresh() -> void:
 	let_in_row.visible = host and session.reach == "answer"
 	let_in_label.visible = let_in_row.visible and let_in_label.text != ""
 	var counts := [0, 0]
-	var names := ["", ""]
+	for list in team_lists:
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
 	for id: int in session.players:
 		var one: Dictionary = session.players[id]
 		var here: bool = one.get("here", true)
 		counts[one.team] += 1 if here else 0
-		names[one.team] += one.name + ("" if here else "  (connecting)") + ("  (host)" if id == 1 else "") + ("  (you)" if id == session.me() else "") + "\n"
+		team_lists[one.team].add_child(_player_card(id, one))
 	for team in 2:
-		team_lists[team].text = names[team] if names[team] else "Nobody yet"
+		team_headers[team].text = "%s  /  %02d" % [SIDES[team].to_upper(), counts[team]]
+		if team_lists[team].get_child_count() == 0:
+			team_lists[team].add_child(UseHint.words("Waiting for players", 0.5, 16))
+	lobby_status.text = "SERVER LOBBY   /   %02d CONNECTED" % session.players.size()
 	start_button.visible = host
 	start_button.disabled = counts.min() == 0
 	start_label.text = "" if host and counts.min() > 0 else ("Each side needs at least one player." if host else "The host starts the match. If one is on right now, you join in the next round.")
@@ -307,6 +318,7 @@ func _build() -> void:
 		picture.modulate = Color(0.62, 0.62, 0.62)
 		add_child(picture)
 	var column := VBoxContainer.new()
+	column.name = "MenuColumn"
 	column.position = Vector2(130, 40)
 	column.custom_minimum_size.x = 620
 	column.add_theme_constant_override("separation", 16)
@@ -330,7 +342,27 @@ func _build() -> void:
 	front = _build_front()
 	column.add_child(front)
 	lobby = _build_lobby()
-	column.add_child(lobby)
+	# Lobby has its own responsive canvas; the front menu keeps its existing layout.
+	var shade := ColorRect.new()
+	shade.color = Color(HudLook.DARK, 0.3)
+	shade.mouse_filter = MOUSE_FILTER_IGNORE
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(shade)
+	var lobby_scroll := ScrollContainer.new()
+	lobby_scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	lobby_scroll.offset_left = 48
+	lobby_scroll.offset_right = -48
+	lobby_scroll.offset_top = 28
+	lobby_scroll.offset_bottom = -52
+	lobby_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(lobby_scroll)
+	lobby.size_flags_horizontal = SIZE_EXPAND_FILL
+	lobby_scroll.add_child(lobby)
+	lobby.visibility_changed.connect(func() -> void:
+		lobby_scroll.visible = lobby.visible
+		shade.visible = lobby.visible
+		column.visible = not lobby.visible)
+	lobby.hide()
 	update_text = UseHint.words("", 1.0, 22)
 	update_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	update_text.custom_minimum_size = Vector2(560, 74)
@@ -396,36 +428,86 @@ func _build_front() -> Control:
 
 func _build_lobby() -> Control:
 	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 16)
-	code_label = UseHint.words("", 1.0, 30)
+	rows.add_theme_constant_override("separation", 18)
+	rows.add_child(UseHint.words("BREACH / STAGING", 1.0, 42))
+	lobby_status = UseHint.words("SERVER LOBBY", 0.7, 16)
+	rows.add_child(lobby_status)
+	code_label = UseHint.words("", 1.0, 24)
 	var copy := _button("Copy code", func() -> void: DisplayServer.clipboard_set(session.code))
 	steam_invite_button = _button("Invite Steam friends", session.invite_steam)
-	reach_label = UseHint.words("", 0.75, 18)
+	reach_label = UseHint.words("", 0.75, 16)
 	reach_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	reach_label.custom_minimum_size.x = 580
 	let_in_field = _field("Answer code from a friend", 20)
 	let_in_field.text_submitted.connect(func(_text: String) -> void: _let_in())
 	let_in_row = _row([let_in_field, _button("Let in", _let_in)])
-	let_in_label = UseHint.words("", 0.75, 18)
-	rows.add_child(_panel([_row([code_label, copy]), steam_invite_button, reach_label, let_in_row, let_in_label]))
+	let_in_label = UseHint.words("", 0.75, 16)
+	rows.add_child(_lobby_panel([_row([code_label, copy]), steam_invite_button, reach_label, let_in_row, let_in_label]))
 	var teams := []
 	for team in 2:
-		var names := UseHint.words("", 0.9, 20)
-		names.custom_minimum_size = Vector2(280, 150)
+		var names := VBoxContainer.new()
+		names.add_theme_constant_override("separation", 6)
 		team_lists.append(names)
-		var box := VBoxContainer.new()
-		box.add_child(UseHint.words(SIDES[team], 1.0, 26))
-		box.add_child(names)
+		var heading := UseHint.words(SIDES[team].to_upper(), 1.0, 20)
+		heading.add_theme_color_override("font_color", HudLook.BRASS if team == 0 else Color("aadeff"))
+		team_headers.append(heading)
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size.y = 228
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		names.size_flags_horizontal = SIZE_EXPAND_FILL
+		scroll.add_child(names)
+		var box := _lobby_panel([heading, scroll], HudLook.BRASS if team == 0 else Color("aadeff"))
+		box.size_flags_horizontal = SIZE_EXPAND_FILL
 		teams.append(box)
+	rows.add_child(_row(teams))
 	switch_button = _button("Change sides", func() -> void: session.change_team(1 - session.players[session.me()].team))
-	rows.add_child(_panel([_row(teams), _row([switch_button])]))
 	start_button = _button("Start the match", func() -> void: session.begin_round())
-	start_label = UseHint.words("", 0.75, 18)
+	start_label = UseHint.words("", 0.75, 16)
 	start_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	start_label.custom_minimum_size.x = 580
 	rows.add_child(start_label)
-	rows.add_child(_row([start_button, _button("Settings", Settings.open), _button("Leave", func() -> void: session.leave(); _refresh())]))
+	rows.add_child(_row([start_button, switch_button, _button("Settings", Settings.open), _button("Leave", func() -> void: session.leave(); _refresh())]))
 	return rows
+
+
+func _lobby_panel(parts: Array, accent := HudLook.BRASS) -> Control:
+	var panel := LobbyPanel.new()
+	panel.accent = accent
+	var margins := StyleBoxEmpty.new()
+	margins.set_content_margin_all(18)
+	panel.add_theme_stylebox_override("panel", margins)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	for part: Control in parts:
+		column.add_child(part)
+	panel.add_child(column)
+	return panel
+
+
+func _player_card(id: int, one: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var icon := ProfileIcon.new()
+	icon.session = session
+	icon.peer_id = id
+	icon.player_name = one.name
+	icon.accent = HudLook.BRASS if one.team == 0 else Color("aadeff")
+	icon.custom_minimum_size = Vector2(40, 40)
+	row.add_child(icon)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = SIZE_EXPAND_FILL
+	var title := UseHint.words(one.name, 1.0, 18)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.custom_minimum_size.x = 80
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	details.add_child(title)
+	var badges: Array[String] = []
+	if id == 1:
+		badges.append("HOST")
+	if id == session.me():
+		badges.append("YOU")
+	badges.append("CONNECTED" if one.get("here", true) else "CONNECTING")
+	details.add_child(UseHint.words(" / ".join(badges), 0.55, 12))
+	row.add_child(details)
+	return row
 
 
 func _panel(rows: Array) -> Control:
@@ -468,9 +550,9 @@ func _button(text: String, does: Callable) -> Button:
 	button.add_theme_font_size_override("font_size", 22)
 	button.add_theme_color_override("font_color", INK)
 	button.add_theme_color_override("font_disabled_color", Color(INK, 0.35))
-	button.add_theme_stylebox_override("normal", _box(Color(0.2, 0.2, 0.17), Color(INK, 0.35)))
-	button.add_theme_stylebox_override("hover", _box(RUST.darkened(0.25), Color(INK, 0.8)))
-	button.add_theme_stylebox_override("pressed", _box(RUST, INK))
+	button.add_theme_stylebox_override("normal", _box(HudLook.SURFACE, Color(HudLook.LINE, 0.55)))
+	button.add_theme_stylebox_override("hover", _box(HudLook.SURFACE.lightened(0.15), HudLook.BRASS))
+	button.add_theme_stylebox_override("pressed", _box(HudLook.SURFACE.lightened(0.25), HudLook.BRASS))
 	button.add_theme_stylebox_override("focus", _box(Color.TRANSPARENT, Color(INK, 0.9)))
 	button.add_theme_stylebox_override("disabled", _box(Color(0.14, 0.14, 0.12), Color(INK, 0.12)))
 	button.pressed.connect(does)

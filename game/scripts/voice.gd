@@ -351,6 +351,7 @@ func _play(delta: float) -> void:
 		one.place(how == PLACED)
 		if how == PLACED:
 			_put(one, game.bodies.get(who), sounds, delta)
+		one.gain = player_volume(who) / 100.0
 		one.feed(delta)
 
 
@@ -406,3 +407,12 @@ func _forget_gone() -> void:
 	for who: int in _allow.keys():
 		if not Session.players.has(who):
 			_allow.erase(who)
+
+
+## Local listening preference, shared by positional and spectator playback.
+func player_volume(who: int) -> float:
+	return clampf(float(Settings.value("player_volume", str(who), 100.0)), 0.0, 200.0)
+
+
+func set_player_volume(who: int, volume: float) -> void:
+	Settings.keep("player_volume", str(who), clampf(volume, 0.0, 200.0))

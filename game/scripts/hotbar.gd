@@ -88,7 +88,7 @@ func _fill() -> void:
 	if game == null or game.is_on() and game.is_dead():
 		return
 	var pack := game.pack
-	var busy := in_use != "" and (pack.items.has(in_use) or in_use in ["medkit", "smoke"] or game.charges(true, in_use) > 0)
+	var busy := in_use != "" and (pack.items.has(in_use) or in_use in ["medkit", "smoke", "frag", "flash"] or game.charges(true, in_use) > 0)
 	for gun: String in pack.magazines:
 		if not gun in pack.guns:
 			_add("ammo_" + gun, str(pack.magazines[gun].size()), false)

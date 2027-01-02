@@ -25,6 +25,8 @@ extends Resource
 @export var run_speed := 4.5
 @export var catch_up := 0.15
 @export var waver := 0.0
+## Suppression added by a point-blank near miss; tuned to cartridge power. Repeated fire stacks to 1.
+@export_range(0.0, 1.0) var suppression := 0.24
 @export var kick := 1.0 ## how hard it jumps, compared with the rifle; from the hip it jumps more
 @export_group("Model")
 @export_file("*.glb") var model := "res://art/rifle/rifle.glb" ## made by tools/export_*.py; its pictures are beside it
