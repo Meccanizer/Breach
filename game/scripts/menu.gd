@@ -72,7 +72,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	# The lobby runs entirely in GDScript. A missing extension would otherwise
 	# let us connect, then fail to load Play and leave everyone waiting.
-	for required in ["GameWorld", "BreakablePanel", "MatchRules", "Vitals"]:
+	for required in ["GameWorld", "BreakablePanel", "MatchRules", "Vitals", "VoiceCodec"]:
 		var present := ClassDB.class_exists(required)
 		if not present or required == "MatchRules" and not ClassDB.class_has_method(required, "may_shoot"):
 			var platform := "windows" if OS.get_name() == "Windows" else "linux"

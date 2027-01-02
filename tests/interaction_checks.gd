@@ -86,6 +86,53 @@ func preferences() -> void:
 	scene._pause(false)
 
 
+## Keeps to a file of its own, so it needs no test profile.
+func frame_limit() -> void:
+	var script = load("res://scripts/settings.gd")
+	# limit, refresh rate, VSync, cap
+	for case in [[-1, 239.97, false, 240], [-1, 239.97, true, 252], [-1, 60.0, false, 60], [-1, 60.0, true, 63],
+			[60, 239.97, true, 60], [144, 239.97, true, 144], [144, 239.97, false, 144], [240, 239.97, true, 252],
+			[240, 60.0, true, 63], [240, 60.0, false, 240], [0, 239.97, false, 0], [0, 60.0, true, 0],
+			[-1, -1.0, false, 0], [-1, -1.0, true, 0], [144, -1.0, true, 144]]:
+		check(script.fps_cap(case[0], case[1], case[2]) == case[3], "FPS cap %s" % [case])
+	var path := "user://fps_test.cfg"
+	DirAccess.remove_absolute(path)
+	var open := func() -> Array:
+		var other = script.new()
+		other.file = path
+		root.add_child(other)
+		return [other, other.find_children("*", "OptionButton", true, false)]
+	var made: Array = open.call()
+	var rate: int = made[0]._refresh_rate()
+	check(made[1][1].selected == 0, "VSync off by default") # headless has no real VSync to ask about
+	check(made[1][2].selected == 0 and Engine.max_fps == rate, "FPS limit is the monitor's by default")
+	made[1][2].item_selected.emit(made[0].FPS_LIMITS.find(144))
+	check(Engine.max_fps == 144 and made[0].value("video", "FPS limit", -1) == 144, "Chosen limit applies and is saved")
+	Engine.max_fps = 0
+	made[0].open()
+	check(Engine.max_fps == 0, "Same screen leaves a lifted cap alone")
+	made[0].free()
+	made = open.call()
+	check(made[1][2].selected == made[0].FPS_LIMITS.find(144) and Engine.max_fps == 144, "FPS limit reloaded")
+	made[0].free()
+	for saved in [200, "fast"]:
+		var config := ConfigFile.new()
+		config.set_value("video", "VSync", 1) # an older config, or one with a limit no longer listed
+		config.set_value("video", "FPS limit", saved)
+		config.save(path)
+		made = open.call()
+		check(made[1][1].selected == 1 and made[1][2].selected == 0, "Saved VSync kept, limit %s is Monitor" % saved)
+		made[0].free()
+	var old := ConfigFile.new()
+	old.set_value("video", "VSync", 1)
+	old.save(path)
+	made = open.call()
+	check(made[1][1].selected == 1 and made[1][2].selected == 0, "Config without a limit gets Monitor")
+	made[0].free()
+	DirAccess.remove_absolute(path)
+	settings._apply_video()
+
+
 func target(item: String, rounds := -1) -> int:
 	var point: Vector3 = scene.player.camera.global_position + scene.player.aim_dir() * 0.55
 	var number: int = scene.loot.drop(item, rounds, point)
@@ -114,11 +161,10 @@ func looting() -> void:
 	scene.loot.take(empty)
 	var swap := target("rifle", 8)
 	press(KEY_F)
-	check(not scene.loot.item_of(swap) and game.pack.guns == ["smg", "rifle"] and game.pack.rounds.rifle == 8, "Swap gun in hand")
+	check(not scene.loot.item_of(swap) and game.pack.guns == ["rifle", "pistol"] and game.pack.rounds.rifle == 8, "Primary swaps the primary, not the gun in hand")
 	check(game.pack.to_data() == game._packs[1].to_data(), "Authoritative pack")
 	var stale := target("sniper", 3)
-	game._on_asked(1, [stale, Gear.stats_of("pistol").gun], &"take")
-	check(scene.loot.item_of(stale) == "sniper" and game.pack.guns == ["smg", "rifle"], "Stale gun swap cannot discard another gun")
+	check(game.pack.makes_room("sniper", "pistol") == "rifle" and game.pack.makes_room("glock", "rifle") == "pistol", "Primary for primary, sidearm for sidearm, whatever is in hand")
 	scene.loot.take(stale)
 	gun._process(0.36)
 	var full := target("ammo_smg", 5)
@@ -223,16 +269,15 @@ func wheel() -> void:
 	press(KEY_J)
 	check(gun.stats != first, "Remapped cycle")
 	settings.bindings[-MOUSE_BUTTON_WHEEL_UP] = -MOUSE_BUTTON_WHEEL_UP
-	gun.guns.insert(1, null)
-	gun.guns.append(Gear.stats_of("shotgun"))
+	var carried: Array = gun.guns.duplicate()
+	gun.guns.assign([first, null, gun.stats, Gear.stats_of("shotgun")]) # whichever place the first one has in the pack
 	press(-MOUSE_BUTTON_WHEEL_UP)
 	check(gun.stats == first, "Skip vacant slot")
 	press(-MOUSE_BUTTON_WHEEL_UP)
 	check(gun.stats == gun.guns[3], "Wrap backwards")
 	press(-MOUSE_BUTTON_WHEEL_DOWN)
 	check(gun.stats == first, "Wrap forwards")
-	gun.guns.pop_back()
-	gun.guns.remove_at(1)
+	gun.guns.assign(carried)
 	gun._process(0.4)
 
 
@@ -308,16 +353,16 @@ func treatment() -> void:
 	press(KEY_U)
 	game._on_asked(1, [game._kit_request, true], &"medkit")
 	check(game.healing_left == 4.0 and game.pack.items.medkit == kits - 1, "Only one accepted start")
-	var left: int = game._packs[1].rounds.smg
+	var left: int = game._packs[1].rounds[game.gun_name(first.gun)]
 	game._on_asked(1, [first.gun, scene.player.camera.global_position, Vector3.UP, 123], &"shot")
-	check(game._packs[1].rounds.smg == left, "Host blocks shooting during treatment")
+	check(game._packs[1].rounds[game.gun_name(first.gun)] == left, "Host blocks shooting during treatment")
 	scene._physics_process(0.016)
 	scene.charge_hands._physics_process(0.016)
 	check(gun.stowed and scene.charge_hands._kit.is_visible_in_tree() and is_equal_approx(scene.player.slowed, game.pack.speed_multiplier() * 0.45), "Kit visible and movement reduced")
 	game._tick = 60
 	game._lead(1.0)
 	check(game.healing_left == 3 and is_equal_approx(game.vitals.health, 40), "Host-confirmed progress")
-	press(KEY_1)
+	press(KEY_1 + gun.guns.find(first)) # the key of the gun it should come back to
 	game._lead(1.0)
 	check(not game.medkit_equipped and game.healing_left == 0 and game.vitals.health == 40 and game.pack.items.medkit == kits - 1, "Switch stops treatment without refund")
 	press(KEY_H)
@@ -368,6 +413,7 @@ func run() -> void:
 	check(not game._healing.has(3) and game._packs[3].items.medkit == 1, "No treatment while scouting")
 	if "--test-profile" in OS.get_cmdline_user_args():
 		preferences()
+	frame_limit()
 	for action in settings.bindings:
 		settings.bindings[action] = action
 	settings.sensitivity = 1.0

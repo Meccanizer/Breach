@@ -28,6 +28,7 @@ const PLAY := [
 	[["Left click", "T"], "Furniture: put it down"],
 	[["R", "Wheel up", "Wheel down"], "Furniture: turn"],
 	[["G"], "Furniture: tip onto its side"],
+	[["K"], "Push to talk"],
 	[["F11"], "Full screen"],
 	[["Esc"], "Menu"],
 	[["F1"], "Hide this list"],

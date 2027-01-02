@@ -3,6 +3,7 @@
 #include "breakable_panel.h"
 #include "game_world.h"
 #include "rules.h"
+#include "voice_codec.h"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/godot.hpp>
@@ -15,6 +16,7 @@ void initialize_core(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(GameWorld);
         GDREGISTER_CLASS(Vitals);
         GDREGISTER_CLASS(MatchRules);
+        GDREGISTER_CLASS(VoiceCodec);
     }
 }
 

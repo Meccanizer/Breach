@@ -3,7 +3,8 @@ extends Node3D
 ## Plays every sound in the world and of the round. Walls between a sound and the ear make it quieter and duller; an open
 ## door or a hole lets it through. Hears by itself what GameWorld and Props announce; steps, shots, reloads and the round
 ## are told by whoever does them. tools/make_sounds.py makes the files, build/sounds/listen.html plays them.
-## What taps, radios and lamps sound like is in prop_sounds.gd.
+## What taps, radios and lamps sound like is in prop_sounds.gd. tools/rebalance_sounds.py sets the decibels in ABOUT from the
+## files, and makes the takes of a gun's shot and its tails: run it again after replacing sounds.
 
 const DIR := "res://art/sounds/"
 const VOICES := 30 ## for sounds with a place
@@ -19,56 +20,56 @@ const QUIETEST := -58.0 ## decibels: not worth playing
 ## [how many variations, decibels, meters up to which it is that loud, meters after which nobody hears it].
 ## With each doubling of the distance it loses 6 dB.
 const ABOUT := {
-	"shot_pistol": [4, -2.0, 7.2, 84.0], "shot_smg": [4, -2.0, 7.2, 84.0], "shot_rifle": [4, 0.0, 9.0, 96.0], "shot_mg": [4, 0.0, 9.0, 96.0], "shot_sniper": [4, 1.0, 10.8, 108.0], "shot_shotgun": [4, 1.0, 10.8, 108.0],
-	"tail_in_pistol": [2, -7.0, 10.8, 72.0], "tail_in_smg": [2, -8.0, 10.8, 72.0], "tail_in_rifle": [2, -5.0, 10.8, 72.0], "tail_in_mg": [2, -6.0, 10.8, 72.0], "tail_in_sniper": [2, -3.0, 12.6, 84.0], "tail_in_shotgun": [2, -3.0, 12.6, 84.0],
-	"tail_out_pistol": [2, -8.0, 21.0, 120.0], "tail_out_smg": [2, -9.0, 21.0, 120.0], "tail_out_rifle": [2, -5.0, 27.0, 160.0], "tail_out_mg": [2, -6.0, 27.0, 160.0], "tail_out_sniper": [2, -3.0, 33.0, 200.0], "tail_out_shotgun": [2, -4.0, 30.0, 180.0],
-	"far_pistol": [2, -6.0, 30.0, 160.0], "far_smg": [2, -6.0, 30.0, 160.0], "far_rifle": [2, -3.0, 36.0, 220.0], "far_mg": [2, -3.0, 36.0, 220.0], "far_sniper": [2, -1.0, 45.0, 260.0], "far_shotgun": [2, -2.0, 40.0, 240.0],
-	"dry": [3, -4.0, 2.2, 13.8], "mag_out_light": [2, -3.0, 2.7, 20.7], "mag_in_light": [2, -3.0, 2.7, 20.7], "mag_out_heavy": [2, -2.0, 2.7, 23.0], "mag_in_heavy": [2, -2.0, 2.7, 23.0],
-	"rack_light": [2, -3.0, 2.7, 23.0], "rack_heavy": [2, -2.0, 3.0, 25.3], "bolt_back": [2, -2.0, 2.7, 23.0], "bolt_forward": [2, -2.0, 2.7, 23.0], "pump": [3, -1.0, 3.3, 28.0], "shell_in": [4, -3.0, 2.7, 20.0],
-	"mag_out_rifle": [1, -2.0, 2.7, 23.0], "mag_out_empty_rifle": [1, -2.0, 2.7, 23.0], "mag_in_rifle": [1, -2.0, 2.7, 23.0], "rack_rifle": [1, -2.0, 3.0, 25.3],
-	"mag_out_mg": [1, -2.0, 2.7, 23.0], "mag_out_empty_mg": [1, -2.0, 2.7, 23.0], "mag_in_mg": [1, -2.0, 2.7, 23.0], "rack_mg": [1, -2.0, 3.0, 25.3],
-	"shot_glock": [4, -2.0, 7.2, 84.0], "tail_in_glock": [2, -7.0, 10.8, 72.0], "tail_out_glock": [2, -8.0, 21.0, 120.0], "far_glock": [2, -6.0, 30.0, 160.0],
-	"shot_deagle": [4, -2.0, 7.2, 84.0], "tail_in_deagle": [2, -7.0, 10.8, 72.0], "tail_out_deagle": [2, -8.0, 21.0, 120.0], "far_deagle": [2, -6.0, 30.0, 160.0],
-	"shot_mp5": [4, -2.0, 7.2, 84.0], "tail_in_mp5": [2, -8.0, 10.8, 72.0], "tail_out_mp5": [2, -9.0, 21.0, 120.0], "far_mp5": [2, -6.0, 30.0, 160.0],
-	"shot_dmr": [4, 0.0, 9.0, 96.0], "tail_in_dmr": [2, -5.0, 10.8, 72.0], "tail_out_dmr": [2, -5.0, 27.0, 160.0], "far_dmr": [2, -3.0, 36.0, 220.0],
-	"shot_lmg": [4, 0.0, 9.0, 96.0], "tail_in_lmg": [2, -6.0, 10.8, 72.0], "tail_out_lmg": [2, -6.0, 27.0, 160.0], "far_lmg": [2, -3.0, 36.0, 220.0],
-	"shot_launcher": [4, 1.0, 10.8, 108.0], "tail_in_launcher": [2, -3.0, 12.6, 84.0], "tail_out_launcher": [2, -4.0, 30.0, 180.0], "far_launcher": [2, -2.0, 40.0, 240.0],
-	"mag_out_pistol": [1, -2.0, 2.7, 23.0], "mag_out_empty_pistol": [1, -2.0, 2.7, 23.0], "mag_in_pistol": [1, -2.0, 2.7, 23.0], "rack_pistol": [1, -2.0, 3.0, 25.3],
-	"mag_out_smg": [1, -2.0, 2.7, 23.0], "mag_out_empty_smg": [1, -2.0, 2.7, 23.0], "mag_in_smg": [1, -2.0, 2.7, 23.0], "rack_smg": [1, -2.0, 3.0, 25.3],
-	"mag_out_sniper": [1, -2.0, 2.7, 23.0], "mag_out_empty_sniper": [1, -2.0, 2.7, 23.0], "mag_in_sniper": [1, -2.0, 2.7, 23.0], "rack_sniper": [1, -2.0, 3.0, 25.3],
-	"mag_out_glock": [1, -2.0, 2.7, 23.0], "mag_out_empty_glock": [1, -2.0, 2.7, 23.0], "mag_in_glock": [1, -2.0, 2.7, 23.0], "rack_glock": [1, -2.0, 3.0, 25.3],
-	"mag_out_deagle": [1, -2.0, 2.7, 23.0], "mag_out_empty_deagle": [1, -2.0, 2.7, 23.0], "mag_in_deagle": [1, -2.0, 2.7, 23.0], "rack_deagle": [1, -2.0, 3.0, 25.3],
-	"mag_out_mp5": [1, -2.0, 2.7, 23.0], "mag_out_empty_mp5": [1, -2.0, 2.7, 23.0], "mag_in_mp5": [1, -2.0, 2.7, 23.0], "rack_mp5": [1, -2.0, 3.0, 25.3],
-	"mag_out_dmr": [1, -2.0, 2.7, 23.0], "mag_out_empty_dmr": [1, -2.0, 2.7, 23.0], "mag_in_dmr": [1, -2.0, 2.7, 23.0], "rack_dmr": [1, -2.0, 3.0, 25.3],
-	"mag_out_lmg": [1, -2.0, 2.7, 23.0], "mag_out_empty_lmg": [1, -2.0, 2.7, 23.0], "mag_in_lmg": [1, -2.0, 2.7, 23.0], "rack_lmg": [1, -2.0, 3.0, 25.3],
-	"mag_out_launcher": [1, -2.0, 2.7, 23.0], "mag_out_empty_launcher": [1, -2.0, 2.7, 23.0], "mag_in_launcher": [1, -2.0, 2.7, 23.0], "rack_launcher": [1, -2.0, 3.0, 25.3],
-	"load_sniper": [5, -2.0, 2.7, 23.0], "bolt_up_sniper": [1, -2.0, 2.7, 23.0], "bolt_down_sniper": [1, -2.0, 2.7, 23.0], "bolt_back_dmr": [1, -2.0, 2.7, 23.0], "bolt_back_smg": [1, -2.0, 2.7, 23.0], "bolt_back_mp5": [1, -2.0, 2.7, 23.0], "shell_out_launcher": [1, -2.0, 2.7, 23.0],
-	"lid_open_lmg": [1, -2.0, 2.7, 23.0], "belt_out_lmg": [1, -2.0, 2.7, 23.0], "belt_in_lmg": [1, -2.0, 2.7, 23.0], "lid_close_lmg": [1, -2.0, 2.7, 23.0],
-	"shell_in_shotgun": [3, -2.0, 2.7, 20.0], "pump_back_shotgun": [1, -2.0, 3.3, 28.0], "pump_forward_shotgun": [1, -2.0, 3.3, 28.0],
-	"shot_rpk": [4, 0.0, 9.0, 96.0], "tail_in_rpk": [2, -5.0, 10.8, 72.0], "tail_out_rpk": [2, -5.0, 27.0, 160.0], "far_rpk": [2, -3.0, 36.0, 220.0],
-	"mag_out_rpk": [1, -2.0, 2.7, 23.0], "mag_out_empty_rpk": [1, -2.0, 2.7, 23.0], "mag_in_rpk": [1, -2.0, 2.7, 23.0], "rack_rpk": [1, -2.0, 3.0, 25.3],
-	"shot_bizon": [4, -2.0, 7.2, 84.0], "tail_in_bizon": [2, -8.0, 10.8, 72.0], "tail_out_bizon": [2, -9.0, 21.0, 120.0], "far_bizon": [2, -6.0, 30.0, 160.0],
-	"mag_out_bizon": [1, -2.0, 2.7, 23.0], "mag_out_empty_bizon": [1, -2.0, 2.7, 23.0], "mag_in_bizon": [1, -2.0, 2.7, 23.0], "rack_bizon": [1, -2.0, 3.0, 25.3],
-	"shot_g36c": [4, 0.0, 9.0, 96.0], "tail_in_g36c": [2, -5.0, 10.8, 72.0], "tail_out_g36c": [2, -5.0, 27.0, 160.0], "far_g36c": [2, -3.0, 36.0, 220.0],
-	"mag_out_g36c": [1, -2.0, 2.7, 23.0], "mag_out_empty_g36c": [1, -2.0, 2.7, 23.0], "mag_in_g36c": [1, -2.0, 2.7, 23.0], "rack_g36c": [1, -2.0, 3.0, 25.3],
+	"shot_pistol": [4, -2.3, 7.2, 84.0], "shot_smg": [4, -3.9, 7.2, 84.0], "shot_rifle": [4, 0.9, 9.0, 96.0], "shot_mg": [4, 0.2, 9.0, 96.0], "shot_sniper": [4, 2.7, 10.8, 108.0], "shot_shotgun": [4, 3.3, 10.8, 108.0],
+	"tail_in_pistol": [2, -7.5, 10.8, 72.0], "tail_in_smg": [2, -7.0, 10.8, 72.0], "tail_in_rifle": [2, -5.0, 10.8, 72.0], "tail_in_mg": [2, -4.5, 10.8, 72.0], "tail_in_sniper": [2, -3.0, 12.6, 84.0], "tail_in_shotgun": [2, -3.5, 12.6, 84.0],
+	"tail_out_pistol": [2, -9.5, 21.0, 120.0], "tail_out_smg": [2, -9.0, 21.0, 120.0], "tail_out_rifle": [2, -7.0, 27.0, 160.0], "tail_out_mg": [2, -6.5, 27.0, 160.0], "tail_out_sniper": [2, -5.0, 33.0, 200.0], "tail_out_shotgun": [2, -5.5, 30.0, 180.0],
+	"far_pistol": [2, 4.8, 30.0, 160.0], "far_smg": [2, 3.6, 30.0, 160.0], "far_rifle": [2, 5.7, 36.0, 220.0], "far_mg": [2, 6.3, 36.0, 220.0], "far_sniper": [2, 9.8, 45.0, 260.0], "far_shotgun": [2, 10.9, 40.0, 240.0],
+	"dry": [3, -2.8, 2.2, 13.8], "mag_out_light": [2, -2.0, 2.7, 20.7], "mag_in_light": [2, -4.5, 2.7, 20.7], "mag_out_heavy": [2, -2.4, 2.7, 23.0], "mag_in_heavy": [2, -4.3, 2.7, 23.0],
+	"rack_light": [2, -4.5, 2.7, 23.0], "rack_heavy": [2, -5.1, 3.0, 25.3], "bolt_back": [2, -2.5, 2.7, 23.0], "bolt_forward": [2, -1.8, 2.7, 23.0], "pump": [3, -2.5, 3.3, 28.0], "shell_in": [4, -4.1, 2.7, 20.0],
+	"mag_out_rifle": [1, -10.2, 2.7, 23.0], "mag_out_empty_rifle": [1, -10.1, 2.7, 23.0], "mag_in_rifle": [1, -12.5, 2.7, 23.0], "rack_rifle": [1, -10.7, 3.0, 25.3],
+	"mag_out_mg": [1, -10.2, 2.7, 23.0], "mag_out_empty_mg": [1, -9.0, 2.7, 23.0], "mag_in_mg": [1, -10.2, 2.7, 23.0], "rack_mg": [1, -12.3, 3.0, 25.3],
+	"shot_glock": [4, -2.9, 7.2, 84.0], "tail_in_glock": [2, -7.5, 10.8, 72.0], "tail_out_glock": [2, -9.5, 21.0, 120.0], "far_glock": [2, 3.3, 30.0, 160.0],
+	"shot_deagle": [4, 2.0, 7.2, 84.0], "tail_in_deagle": [2, -5.5, 10.8, 72.0], "tail_out_deagle": [2, -7.5, 21.0, 120.0], "far_deagle": [2, 6.6, 30.0, 160.0],
+	"shot_mp5": [4, -2.6, 7.2, 84.0], "tail_in_mp5": [2, -7.0, 10.8, 72.0], "tail_out_mp5": [2, -9.0, 21.0, 120.0], "far_mp5": [2, 3.8, 30.0, 160.0],
+	"shot_dmr": [4, 2.4, 9.0, 96.0], "tail_in_dmr": [2, -4.0, 10.8, 72.0], "tail_out_dmr": [2, -6.0, 27.0, 160.0], "far_dmr": [2, 9.5, 36.0, 220.0],
+	"shot_lmg": [4, -0.0, 9.0, 96.0], "tail_in_lmg": [2, -4.5, 10.8, 72.0], "tail_out_lmg": [2, -6.5, 27.0, 160.0], "far_lmg": [2, 7.1, 36.0, 220.0],
+	"shot_launcher": [4, -1.3, 10.8, 108.0], "tail_in_launcher": [2, -6.0, 12.6, 84.0], "tail_out_launcher": [2, -8.0, 30.0, 180.0], "far_launcher": [2, 5.7, 40.0, 240.0],
+	"mag_out_pistol": [1, 1.0, 2.7, 23.0], "mag_out_empty_pistol": [1, 0.6, 2.7, 23.0], "mag_in_pistol": [1, -9.2, 2.7, 23.0], "rack_pistol": [1, -8.9, 3.0, 25.3],
+	"mag_out_smg": [1, 1.7, 2.7, 23.0], "mag_out_empty_smg": [1, -3.4, 2.7, 23.0], "mag_in_smg": [1, -8.4, 2.7, 23.0], "rack_smg": [1, -7.6, 3.0, 25.3],
+	"mag_out_sniper": [1, -8.8, 2.7, 23.0], "mag_out_empty_sniper": [1, -8.8, 2.7, 23.0], "mag_in_sniper": [1, 0.5, 2.7, 23.0], "rack_sniper": [1, -7.2, 3.0, 25.3],
+	"mag_out_glock": [1, 0.1, 2.7, 23.0], "mag_out_empty_glock": [1, 0.9, 2.7, 23.0], "mag_in_glock": [1, -11.5, 2.7, 23.0], "rack_glock": [1, -9.5, 3.0, 25.3],
+	"mag_out_deagle": [1, 3.1, 2.7, 23.0], "mag_out_empty_deagle": [1, 3.4, 2.7, 23.0], "mag_in_deagle": [1, -11.2, 2.7, 23.0], "rack_deagle": [1, -12.6, 3.0, 25.3],
+	"mag_out_mp5": [1, -5.4, 2.7, 23.0], "mag_out_empty_mp5": [1, -6.6, 2.7, 23.0], "mag_in_mp5": [1, -7.4, 2.7, 23.0], "rack_mp5": [1, -10.3, 3.0, 25.3],
+	"mag_out_dmr": [1, -5.2, 2.7, 23.0], "mag_out_empty_dmr": [1, -5.2, 2.7, 23.0], "mag_in_dmr": [1, -6.7, 2.7, 23.0], "rack_dmr": [1, -13.6, 3.0, 25.3],
+	"mag_out_lmg": [1, 2.1, 2.7, 23.0], "mag_out_empty_lmg": [1, 2.1, 2.7, 23.0], "mag_in_lmg": [1, -2.4, 2.7, 23.0], "rack_lmg": [1, -11.2, 3.0, 25.3],
+	"mag_out_launcher": [1, -9.4, 2.7, 23.0], "mag_out_empty_launcher": [1, -9.4, 2.7, 23.0], "mag_in_launcher": [1, -5.4, 2.7, 23.0], "rack_launcher": [1, -10.9, 3.0, 25.3],
+	"load_sniper": [5, -3.0, 2.7, 23.0], "bolt_up_sniper": [1, -9.0, 2.7, 23.0], "bolt_down_sniper": [1, -5.9, 2.7, 23.0], "bolt_back_dmr": [1, -8.2, 2.7, 23.0], "bolt_back_smg": [1, -4.8, 2.7, 23.0], "bolt_back_mp5": [1, -6.2, 2.7, 23.0], "shell_out_launcher": [1, -4.4, 2.7, 23.0],
+	"lid_open_lmg": [1, -6.4, 2.7, 23.0], "belt_out_lmg": [1, -4.5, 2.7, 23.0], "belt_in_lmg": [1, -1.4, 2.7, 23.0], "lid_close_lmg": [1, -11.4, 2.7, 23.0],
+	"shell_in_shotgun": [3, -1.6, 2.7, 20.0], "pump_back_shotgun": [1, -9.5, 3.3, 28.0], "pump_forward_shotgun": [1, -8.4, 3.3, 28.0],
+	"shot_rpk": [4, 1.3, 9.0, 96.0], "tail_in_rpk": [2, -4.5, 10.8, 72.0], "tail_out_rpk": [2, -6.5, 27.0, 160.0], "far_rpk": [2, 7.3, 36.0, 220.0],
+	"mag_out_rpk": [1, -10.3, 2.7, 23.0], "mag_out_empty_rpk": [1, -12.6, 2.7, 23.0], "mag_in_rpk": [1, -11.4, 2.7, 23.0], "rack_rpk": [1, -10.8, 3.0, 25.3],
+	"shot_bizon": [4, -2.4, 7.2, 84.0], "tail_in_bizon": [2, -7.0, 10.8, 72.0], "tail_out_bizon": [2, -9.0, 21.0, 120.0], "far_bizon": [2, 3.9, 30.0, 160.0],
+	"mag_out_bizon": [1, -9.7, 2.7, 23.0], "mag_out_empty_bizon": [1, -6.9, 2.7, 23.0], "mag_in_bizon": [1, -7.6, 2.7, 23.0], "rack_bizon": [1, -11.1, 3.0, 25.3],
+	"shot_g36c": [4, -0.3, 9.0, 96.0], "tail_in_g36c": [2, -5.0, 10.8, 72.0], "tail_out_g36c": [2, -7.0, 27.0, 160.0], "far_g36c": [2, 5.6, 36.0, 220.0],
+	"mag_out_g36c": [1, -6.7, 2.7, 23.0], "mag_out_empty_g36c": [1, -3.7, 2.7, 23.0], "mag_in_g36c": [1, -8.6, 2.7, 23.0], "rack_g36c": [1, -13.2, 3.0, 25.3],
 	"gun_raise": [3, -4.0, 2.2, 10.3], "gun_lower": [3, -4.0, 2.2, 10.3], "case_wood": [4, -3.0, 2.2, 11.5], "case_concrete": [4, -3.0, 2.2, 13.8],
 	"package_beep": [1, -6.0, 6.0, 60.0], "package_alarm": [1, 1.0, 10.0, 110.0],
-	"rustle": [5, -5.0, 2.2, 10.3], "jump": [3, -5.0, 2.7, 16.1], "land_soft": [3, -4.0, 3.3, 23.0], "land_hard": [3, 0.0, 4.5, 32.2], "crouch": [3, -5.0, 2.2, 10.3], "stand": [2, -6.0, 2.2, 10.3],
-	"hurt": [5, -3.0, 3.8, 25.3], "die": [3, -1.0, 4.2, 29.9], "medkit": [1, -4.0, 2.7, 16.1], "heart": [1, -6.0, 2.0, 5.0],
+	"rustle": [5, -5.0, 2.2, 10.3], "jump": [3, -5.0, 2.7, 16.1], "land_soft": [3, -9.4, 3.3, 23.0], "land_hard": [3, -7.7, 4.5, 32.2], "crouch": [3, -5.0, 2.2, 10.3], "stand": [2, -6.0, 2.2, 10.3],
+	"hurt": [5, -2.2, 3.8, 25.3], "die": [3, -5.7, 4.2, 29.9], "medkit": [1, -4.0, 2.7, 16.1], "heart": [1, -6.0, 2.0, 5.0],
 	"pass_crack": [4, -1.0, 3.0, 13.8], "pass_whizz": [4, -3.0, 2.2, 11.5], "ricochet": [4, -6.0, 4.5, 40.2],
 	"hit_wood": [5, -3.0, 3.8, 40.2], "hit_drywall": [5, -4.0, 3.8, 36.8], "hit_brick": [5, -3.0, 3.8, 43.7], "hit_concrete": [5, -3.0, 3.8, 43.7], "hit_soil": [4, -5.0, 3.0, 28.7], "hit_metal": [5, -4.0, 3.8, 46.0],
-	"hit_glass": [4, -3.0, 3.8, 36.8], "hit_china": [3, -4.0, 3.8, 34.5], "hit_cloth": [4, -5.0, 3.0, 23.0], "hit_body": [5, -2.0, 3.8, 29.9], "hit_helmet": [3, -1.0, 3.8, 39.1], "gore": [3, 0.0, 3.8, 32.0],
-	"blast_strip": [2, 1.0, 11.7, 120.0], "blast_charge": [2, 2.0, 15.6, 160.0], "far_strip": [2, -2.0, 45.0, 300.0], "far_charge": [2, 0.0, 60.0, 400.0], "debris": [3, -2.0, 6.0, 46.0],
+	"hit_glass": [4, -3.0, 3.8, 36.8], "hit_china": [3, -4.0, 3.8, 34.5], "hit_cloth": [4, -5.0, 3.0, 23.0], "hit_body": [5, -4.3, 3.8, 29.9], "hit_helmet": [3, -4.1, 3.8, 39.1], "gore": [3, -6.2, 3.8, 32.0],
+	"blast_strip": [2, 2.5, 11.7, 120.0], "blast_charge": [2, 3.2, 15.6, 160.0], "far_strip": [2, 2.5, 45.0, 300.0], "far_charge": [2, 3.4, 60.0, 400.0], "debris": [3, -2.0, 6.0, 46.0],
 	"smoke_pin": [2, -4.0, 2.2, 13.8], "smoke_bounce": [4, -3.0, 3.0, 27.6], "smoke_hiss": [2, -3.0, 4.5, 34.5],
-	"door_handle": [3, -3.0, 2.7, 17.2], "door_open": [4, -3.0, 3.3, 25.3], "door_creak": [3, -5.0, 3.3, 25.3], "door_close": [4, -2.0, 4.2, 36.8], "door_stop": [2, -4.0, 3.0, 18.4], "door_locked": [2, -2.0, 3.3, 25.3], "door_burst": [3, 1.0, 7.0, 60.0], "swing": [3, -5.0, 2.2, 11.0], "blow_fist": [4, -3.0, 3.0, 25.0], "blow_butt": [4, 0.0, 4.0, 36.0],
+	"door_handle": [3, -3.0, 2.7, 17.2], "door_open": [4, -3.0, 3.3, 25.3], "door_creak": [3, -5.0, 3.3, 25.3], "door_close": [4, -6.9, 4.2, 36.8], "door_stop": [2, -4.0, 3.0, 18.4], "door_locked": [2, -2.0, 3.3, 25.3], "door_burst": [3, -4.4, 7.0, 60.0], "swing": [3, -5.0, 2.2, 11.0], "blow_fist": [4, -3.6, 3.0, 25.0], "blow_butt": [4, -4.8, 4.0, 36.0],
 	"drawer_open": [3, -3.0, 3.0, 20.7], "drawer_close": [3, -3.0, 3.0, 20.7], "cupboard_open": [3, -3.0, 3.0, 20.7], "cupboard_close": [3, -3.0, 3.0, 20.7], "wardrobe_open": [3, -3.0, 3.0, 23.0], "wardrobe_close": [3, -3.0, 3.0, 23.0],
 	"metal_open": [3, -3.0, 3.0, 23.0], "metal_close": [3, -3.0, 3.0, 23.0], "fridge_open": [3, -3.0, 3.0, 20.7], "fridge_close": [3, -3.0, 3.0, 20.7], "carton_open": [3, -4.0, 2.7, 16.1], "carton_close": [3, -4.0, 2.7, 16.1],
 	"take_gun": [3, -3.0, 2.7, 17.2], "drop_gun": [3, -2.0, 3.3, 25.3], "take_ammo": [3, -4.0, 2.4, 13.8], "drop_ammo": [3, -3.0, 3.0, 18.4], "take_armor": [2, -3.0, 2.7, 16.1], "drop_armor": [2, -3.0, 3.3, 20.7],
 	"take_item": [3, -4.0, 2.4, 12.6], "drop_item": [3, -4.0, 2.7, 14.9],
-	"hammer": [5, 0.0, 4.5, 46.0], "board_place": [2, -3.0, 3.0, 20.7], "board_off": [2, -1.0, 3.8, 32.2], "blinds_down": [2, -4.0, 3.0, 18.4], "blinds_up": [2, -4.0, 3.0, 18.4],
-	"break_glass": [4, 0.0, 5.2, 63.2], "break_bottle": [3, -3.0, 3.8, 34.5], "break_china": [3, -3.0, 3.8, 34.5], "break_wood": [4, -1.0, 4.5, 48.3], "break_plaster": [3, -2.0, 4.5, 39.1], "break_brick": [3, -1.0, 4.5, 46.0],
+	"hammer": [5, -4.3, 4.5, 46.0], "board_place": [2, -3.0, 3.0, 20.7], "board_off": [2, -1.0, 3.8, 32.2], "blinds_down": [2, -4.0, 3.0, 18.4], "blinds_up": [2, -4.0, 3.0, 18.4],
+	"break_glass": [4, -4.3, 5.2, 63.2], "break_bottle": [3, -3.0, 3.8, 34.5], "break_china": [3, -3.0, 3.8, 34.5], "break_wood": [4, -4.1, 4.5, 48.3], "break_plaster": [3, -3.9, 4.5, 39.1], "break_brick": [3, -4.3, 4.5, 46.0],
 	"push": [1, -4.0, 3.8, 27.6],
-	"bump_wood_light": [3, -3.0, 3.3, 27.6], "bump_wood_heavy": [3, 0.0, 5.2, 48.3], "bump_metal_light": [3, -4.0, 3.3, 29.9], "bump_metal_heavy": [3, -1.0, 5.2, 48.3], "bump_glass": [3, -4.0, 2.7, 20.7],
+	"bump_wood_light": [3, -3.0, 3.3, 27.6], "bump_wood_heavy": [3, -6.2, 5.2, 48.3], "bump_metal_light": [3, -4.0, 3.3, 29.9], "bump_metal_heavy": [3, -4.1, 5.2, 48.3], "bump_glass": [3, -4.0, 2.7, 20.7],
 	"bump_china": [3, -4.0, 2.7, 20.7], "bump_cloth": [3, -5.0, 3.0, 17.2], "bump_plastic": [3, -4.0, 2.7, 20.7], "bump_paper": [3, -5.0, 2.7, 16.1],
 	"round_tick": [2, -6.0, 1.0, 1.0], "round_tick_last": [1, -4.0, 1.0, 1.0], "round_loot": [1, -5.0, 1.0, 1.0], "round_fight": [1, -5.0, 1.0, 1.0], "round_30": [1, -6.0, 1.0, 1.0], "round_last_ten": [1, -8.0, 1.0, 1.0],
 	"round_won_attackers": [1, -4.0, 1.0, 1.0], "round_won_defenders": [1, -4.0, 1.0, 1.0], "round_lost_attackers": [1, -4.0, 1.0, 1.0], "round_lost_defenders": [1, -4.0, 1.0, 1.0], "round_mate_down": [2, -6.0, 1.0, 1.0],
@@ -84,6 +85,21 @@ const PAUSE := 1600 ## milliseconds
 const LOUDER := {"shot": 8.0, "blas": 10.0, "far_": 5.0, "brea": 4.0} ## files that are made louder than the others, by how they begin
 
 const LIFT := 5.0 ## decibels for everything with a place but shots and explosions, so steps stand out from the wind
+const GUNFIRE := 3.0 ## and for shots and their tails
+const OWN_STEP := -6.0 ## decibels for one's own footsteps
+const WALK_STEP := 3.0 ## for those of others
+const RUN_STEP := 1.0
+const CROUCH_STEP := 3.0
+const STEP_REACH := 1.5 ## footsteps stay as loud as up close this many times further, so they are still heard far off
+const OWN_STRIDE := 0.2 ## meters to the left and right at which one's own feet are heard
+const LOUDEST := 12.0 ## decibels a voice may reach
+const SWAY := {"step_": 1.5, "shot_": 0.7, "hit_": 1.0} ## decibels by which one play differs from the next, by how the name begins
+## What is heard under a roof goes through the Room bus: its size, how soon high tones die in it, and how much of it one hears.
+const ROOM_SIZE := 0.45
+const ROOM_DAMPING := 0.7
+const ROOM_WET := 0.16
+const EFFECTS_CEILING := -3.0 ## decibels the world may reach together: voices and the round's sounds keep room above it
+const ROOFS := 4 ## new places looked at for a roof per tick at most; known ones cost nothing
 
 const SURFACES: Array[String] = ["wood", "concrete", "tile", "lino", "carpet", "grass", "metal"]
 const HOW: Array[String] = ["walk", "run", "crouch"]
@@ -102,9 +118,10 @@ const LOOKS := {"floor_boards": "wood", "parquet": "wood", "wood": "wood", "door
 const HEAVY := 25.0 ## kilograms: falls like a cupboard and not like a chair
 const SLIDES := 8.0 ## and what makes a noise when it is pushed
 const THICK := 3.2 ## decibels that walls take away when nothing gets past them
-const DULL := 4.0 ## and that much of the high tones
+const DULL := 8.0 ## and that much of the high tones
 const DULL_FROM := 1200.0 ## hertz
-const AIR := 0.08 ## decibels of the high tones lost per meter
+const AIR := 0.18 ## decibels of the high tones lost per meter
+const AIR_FROM := 4.0 ## beyond this distance
 const PATH_TICKS := 8 ## stagger checks across the voice pool
 const PATHS := 12 ## looked along per tick at most, however much is going on
 const PATHS_NEW := 4 ## of them kept for sounds that begin after the checks
@@ -135,6 +152,8 @@ class Kind:
 	var wide := 0.5
 	var most := SAME
 	var bends := 0.03 ## how much its pitch changes
+	var sway := 0.0 ## and its loudness, in decibels
+	var echoes := false ## in a room
 
 
 class Voice:
@@ -197,6 +216,9 @@ var _paths_left := PATHS
 var _path_ears := PackedVector3Array() ## of the paths looked at in this tick, and below where they led and what was found
 var _path_ends := PackedVector3Array()
 var _path_closed := PackedFloat32Array()
+var _roofs := {} ## by meter of the map: whether there is a roof over it
+var _roofs_left := ROOFS
+var _foot := -1 ## which of one's own feet came down last
 var _blended := -1 ## the tick in which the voices were last set
 var _unblended := 0.0 ## seconds since
 
@@ -263,13 +285,34 @@ static func _make_buses() -> void:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, name)
 			AudioServer.set_bus_send(AudioServer.bus_count - 1, &"Master")
-	for i in AudioServer.get_bus_effect_count(0):
-		if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter:
+	if AudioServer.get_bus_index("Room") < 0: # after Effects, so that it can feed into it
+		AudioServer.add_bus()
+		var bus := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus, "Room")
+		AudioServer.set_bus_send(bus, &"Effects")
+		var room := AudioEffectReverb.new()
+		room.room_size = ROOM_SIZE
+		room.damping = ROOM_DAMPING
+		room.wet = ROOM_WET
+		room.dry = 1.0
+		room.spread = 1.0
+		room.hipass = 0.15
+		room.predelay_msec = 12.0
+		room.predelay_feedback = 0.0
+		AudioServer.add_bus_effect(bus, room)
+	_limit(AudioServer.get_bus_index("Effects"), EFFECTS_CEILING)
+	_limit(0, -0.8)
+
+
+## Many shots at once get denser instead of rough.
+static func _limit(bus: int, ceiling: float) -> void:
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectHardLimiter:
 			return
-	var limiter := AudioEffectHardLimiter.new() # many shots at once get denser instead of rough
-	limiter.ceiling_db = -0.8
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = ceiling
 	limiter.release = 0.18
-	AudioServer.add_bus_effect(0, limiter)
+	AudioServer.add_bus_effect(bus, limiter)
 
 
 func _load_all() -> void:
@@ -309,14 +352,19 @@ func _load_all() -> void:
 			var suffix := name.trim_prefix("far_")
 			kind.near = ABOUT[("blast_" if suffix in ["charge", "strip"] else "shot_") + suffix][2]
 		if name.begins_with("shot_") or name.begins_with("tail_"):
-			kind.loud -= 3.0 # leave room for nearby movement during a burst
+			kind.loud += GUNFIRE
 		if name.begins_with("shot_"):
-			kind.bends = 0.015
+			kind.bends = 0.025
+		for begins: String in SWAY:
+			if name.begins_with(begins):
+				kind.sway = SWAY[begins]
+		# Tails and distant shots bring their own echoes.
+		kind.echoes = kind.bus == &"Effects" and not name.left(4) in ["tail", "far_"]
 		if kind.bus == &"Effects":
 			kind.near *= 1.15
 			kind.far *= 1.30
 		if name.begins_with("step_"):
-			kind.near *= 1.20
+			kind.near *= STEP_REACH
 			kind.far *= 1.20
 		_kinds[name] = kind
 	for surface in SURFACES:
@@ -426,7 +474,12 @@ func footstep(place: Vector3, surface: String, how: String, own := false) -> voi
 	var steps: Dictionary = _steps.get(surface, _steps.concrete)
 	# Start above the sole. A ray ending exactly on a floor can hit the floor itself.
 	var source := place + Vector3.UP * 0.12
-	var gain := -5.0 if own else (8.0 if how == "walk" else 6.0)
+	var gain := OWN_STEP
+	if own:
+		_foot = -_foot
+		source += _listener().basis.x * (OWN_STRIDE * _foot)
+	else:
+		gain = WALK_STEP if how == "walk" else CROUCH_STEP if how == "crouch" else RUN_STEP
 	_play(steps.get(how, steps.walk), source, db_to_linear(gain), not own and ear().distance_squared_to(source) <= 196.0)
 	if how == "run" and randf() < 0.45:
 		_play(_kinds.rustle, place + Vector3.UP, randf_range(0.25, 0.45) if own else randf_range(0.35, 0.7))
@@ -440,7 +493,7 @@ func shot(gun: int, place: Vector3) -> void:
 	var far := smoothstep(FAR.x, FAR.y, distance)
 	if far < 1.0:
 		_play(kinds[0], place, sqrt(1.0 - far))
-		_play(kinds[1] if is_under_roof(place) else kinds[2], place, sqrt(1.0 - far))
+		_play(kinds[1] if _roofed(place) else kinds[2], place, sqrt(1.0 - far))
 	if far > 0.0:
 		_play(kinds[3], place, sqrt(far))
 	if distance < 10.0 and not gun in BY_HAND: # these throw it out when the bolt is worked
@@ -485,6 +538,7 @@ func hush() -> void:
 	for one in _later:
 		one.left = -1.0
 	_heart.stop()
+	_roofs.clear()
 	for kind: Kind in _kinds.values():
 		kind.since = -100000
 
@@ -520,6 +574,21 @@ func how_inside(place: Vector3) -> float:
 
 func is_under_roof(place: Vector3) -> bool:
 	return world != null and not world.is_clear(place, place + Vector3.UP * OPEN_SKY)
+
+
+## is_under_roof, remembered by the meter, since walls and roofs seldom change. Only a few new places are looked at per
+## tick; for the others the surroundings of the ear have to do.
+func _roofed(place: Vector3) -> bool:
+	if not _listens:
+		return is_under_roof(place)
+	var cell := Vector3i(place.floor())
+	if _roofs.has(cell):
+		return _roofs[cell]
+	if _roofs_left <= 0:
+		return inside > 0.5
+	_roofs_left -= 1
+	_roofs[cell] = is_under_roof(place)
+	return _roofs[cell]
 
 
 ## The core looks along the live panel grid, so holes and open doors count and furniture doesn't.
@@ -654,12 +723,12 @@ func _level_now(voice: Voice, now: int, from: Vector3) -> float:
 func _begin(voice: Voice, kind: Kind, place: Vector3, loud: float) -> void:
 	var player := voice.player
 	voice.kind = kind
-	voice.wanted = linear_to_db(loud)
+	voice.wanted = linear_to_db(loud) + randf_range(-kind.sway, kind.sway)
 	voice.began = Time.get_ticks_msec()
 	voice.level = _level(kind, loud, place.distance_to(ear()))
 	player.global_position = place
 	player.stream = _next_wave(kind)
-	player.bus = kind.bus
+	player.bus = &"Room" if kind.echoes and _roofed(place) else kind.bus
 	player.unit_size = kind.near
 	player.max_distance = kind.far
 	player.pitch_scale = 1.0 + randf_range(-kind.bends, kind.bends)
@@ -675,8 +744,17 @@ func _muffle(voice: Voice, listener: Transform3D) -> void:
 	_apply_spatial(voice.player, voice.kind.loud + voice.wanted, voice.obstruction, listener)
 
 
+## For Voice, which looks along its own paths and no more often than it can afford.
+func muffle(player: AudioStreamPlayer3D, gain_db: float, closed: float) -> void:
+	_apply_spatial(player, gain_db, closed, _listener())
+
+
 ## Prop effects have their own loop pool, but share the same listener and sound paths.
 func spatialize(player: AudioStreamPlayer3D, gain_db: float, walls := true) -> void:
+	if walls and player.bus in [&"Effects", &"Room"]:
+		var bus := &"Room" if _roofed(player.global_position) else &"Effects"
+		if player.bus != bus:
+			player.bus = bus
 	_apply_spatial(player, gain_db, _obstruction(player, walls), _listener())
 
 
@@ -743,8 +821,8 @@ func _apply_spatial(player: AudioStreamPlayer3D, gain_db: float, closed: float, 
 	var rear := maxf(0.0, -listener.basis.z.dot(way.normalized()))
 	var below := smoothstep(1.9, 4.0, way.y)
 	player.volume_db = gain_db - THICK * closed - 1.5 * rear
-	player.max_db = clampf(player.volume_db, -24.0, 6.0) # closer than kind.near it gets no louder
-	player.emission_angle_filter_attenuation_db = -minf(DULL * closed + AIR * way.length() + 5.0 * rear + 3.0 * below, 36.0)
+	player.max_db = clampf(player.volume_db, -24.0, LOUDEST) # closer than kind.near it gets no louder
+	player.emission_angle_filter_attenuation_db = -minf(DULL * closed + AIR * maxf(0.0, way.length() - AIR_FROM) + 5.0 * rear + 3.0 * below, 36.0)
 	if way.length_squared() > 0.0001:
 		player.global_basis = Basis.looking_at(-way, Vector3.UP if absf(way.normalized().y) < 0.99 else Vector3.RIGHT) # its back to the ear
 
@@ -856,6 +934,7 @@ func _single_sound() -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick += 1
+	_roofs_left = ROOFS
 	_look_along_paths()
 	if not _listens:
 		return
@@ -1026,6 +1105,7 @@ func _on_pieces_broken(panel: BreakablePanel, places: PackedVector3Array, blast:
 func _on_exploded(_panel: BreakablePanel, pos: Vector3, _normal: Vector3, heavy: bool) -> void:
 	if not _listens:
 		return
+	_roofs.clear() # a roof may be gone
 	var far := smoothstep(20.0, 45.0, pos.distance_to(ear()))
 	if far < 1.0:
 		_play(_kinds.blast_charge if heavy else _kinds.blast_strip, pos, sqrt(1.0 - far))

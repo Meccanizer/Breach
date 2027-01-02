@@ -266,8 +266,41 @@ class Pack:
 		return rounds[gun]
 
 
-	## Takes out a magazine with this many rounds, or anything else. False when there is none.
+	## A gun and every spare magazine for it, as [item, rounds] to drop: they leave together.
+	func with_magazines(gun: String) -> Array[Array]:
+		var all: Array[Array] = [[gun, rounds[gun]]]
+		for left: int in magazines.get(gun, []):
+			all.append(["ammo_" + gun, left])
+		return all
+
+
+	## Lets go of a gun and its magazines, and says what that was. Nothing when one doesn't have it.
+	func part_with(gun: String) -> Array[Array]:
+		if not gun in guns:
+			return []
+		var all := with_magazines(gun)
+		magazines.erase(gun)
+		spend(gun)
+		return all
+
+
+	## The gun that goes when this one is picked up: the one in the same place, primary or sidearm, or "" while that is
+	## empty. With both places taken by the other kind, or everything carried as in free play, the one in hand.
+	func makes_room(item: String, in_hand: String) -> String:
+		if not Gear.is_gun(item) or item in guns:
+			return ""
+		if guns.size() <= MOST_GUNS:
+			for gun in guns:
+				if (gun in SIDEARMS) == (item in SIDEARMS):
+					return gun
+		# Never a different one than was named, should the named one be gone by now.
+		return in_hand if guns.size() >= MOST_GUNS and in_hand in guns else ""
+
+
+	## Takes out a magazine with this many rounds, or anything else, a gun with all its magazines. False when there is none.
 	func lay_down(item: String, loaded := -1) -> bool:
+		if Gear.is_gun(item):
+			return not part_with(item).is_empty()
 		var gun := Gear.gun_of(item)
 		if gun == "":
 			return spend(item)
@@ -284,7 +317,11 @@ class Pack:
 		if not can_take(item):
 			return false
 		if Gear.is_gun(item):
-			guns.append(item)
+			var at := guns.size()
+			if not item in SIDEARMS: # the primary stays first, on key 1, however late it was picked up
+				while at > 0 and guns[at - 1] in SIDEARMS:
+					at -= 1
+			guns.insert(at, item)
 			rounds[item] = loaded if loaded >= 0 else Gear.magazine_of(item)
 		elif Gear.gun_of(item):
 			var gun := Gear.gun_of(item)

@@ -357,6 +357,11 @@ func _flat(height: float) -> float:
 	return clampf(inverse_lerp(CROUCH - 0.005, PRONE, height), 0.0, 1.0)
 
 
+## Where the voice comes from.
+func head() -> Vector3:
+	return global_position + Vector3.UP * (_shown.height - 0.15)
+
+
 func is_in_air() -> bool:
 	return _shown.in_air
 

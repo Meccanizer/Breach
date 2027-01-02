@@ -438,7 +438,11 @@ func add_gun(gun: WeaponStats, rounds: int) -> void:
 		_spare[gun] = []
 	_rounds[gun] = rounds
 	if not gun in guns:
-		guns.append(gun)
+		var at := guns.size()
+		if not Match.gun_name(gun.gun) in Gear.SIDEARMS: # as in Gear.Pack.take
+			while at > 0 and guns[at - 1] and Match.gun_name(guns[at - 1].gun) in Gear.SIDEARMS:
+				at -= 1
+		guns.insert(at, gun)
 		if model:
 			model.prepare(gun)
 	if not _armed and gun == stats: # the one last held, and the hands are bare
@@ -448,9 +452,11 @@ func add_gun(gun: WeaponStats, rounds: int) -> void:
 		_take_up(gun)
 
 
-## Puts it out of its owner's hands and pockets. The rounds that were in it.
+## Puts it out of its owner's hands and pockets, with the spare magazines for it. The rounds that were in it.
 func lose_gun(gun: WeaponStats) -> int:
 	var rounds := ammo if gun == stats else int(_rounds.get(gun, 0))
+	if _spare.has(gun):
+		_spare[gun].clear()
 	guns.erase(gun)
 	_rounds.erase(gun)
 	if gun == stats:

@@ -706,11 +706,13 @@ func _hear_lay(id: int, item: String, rounds: int) -> void:
 	if not loot or not may_interact(id) or _healing.has(id) or not (Gear.is_gun(item) or Gear.gun_of(item) or carried.items.has(item)):
 		_say_to(id, &"lay_result", [item, rounds, false])
 		return
-	var left: int = carried.rounds.get(item, -1) if Gear.is_gun(item) else rounds if Gear.gun_of(item) else -1
+	var what: Array[Array] = [[item, rounds if Gear.gun_of(item) else -1]]
+	if Gear.is_gun(item) and item in carried.guns:
+		what = carried.with_magazines(item)
 	var accepted := carried.lay_down(item, rounds)
 	if accepted:
 		var at := _before(_place_of(id), _states[id][4] if _states.has(id) else 0.0)
-		_drop([[item, left]], at, id, true)
+		_drop(what, at, id, true)
 		_tell_equipment(id)
 	_say_to(id, &"lay_result", [item, rounds, accepted])
 
@@ -723,6 +725,13 @@ func _before(feet: Vector3, turn: float) -> Vector3:
 
 func _place_of(id: int) -> Vector3:
 	return Vector3(_states[id][1], _states[id][2], _states[id][3]) if _states.has(id) else _places.get(id, Vector3.ZERO)
+
+
+## For Voice on the host: about where somebody speaks from and hears. My own is the camera, which follows whom I watch.
+func head_of(id: int) -> Vector3:
+	if id == _me:
+		return player.camera.global_position
+	return _place_of(id) + Vector3.UP * ((_states[id][9] if _states.has(id) else Player.STAND_HEIGHT) - 0.15)
 
 
 func may_interact(id: int) -> bool:
@@ -790,16 +799,14 @@ func _hear_take(id: int, number: int, in_hand: int) -> void:
 	item = carried.pickup(item)
 	if Gear.gun_of(item) and loot.rounds_of(number) == 0:
 		return
-	var left := _makes_room(carried, item, in_hand)
+	var left := carried.makes_room(item, gun_name(in_hand))
 	if left == "" and not carried.can_take(item):
 		return
 	var rounds: int = loot.rounds_of(number)
 	if loot.take(number) == "":
 		return
 	if left:
-		var had: int = carried.rounds[left]
-		carried.spend(left)
-		_drop([[left, had]], _place_of(id), id)
+		_drop(carried.part_with(left), _place_of(id), id)
 	carried.take(item, rounds)
 	if item == "helmet":
 		_vitals[id].wear_helmet()
@@ -807,15 +814,6 @@ func _hear_take(id: int, number: int, in_hand: int) -> void:
 		_vitals[id].wear_vest(carried.vest)
 	_say(&"taken", [number, id, item, rounds, left])
 	_tell_health(id)
-
-
-## The gun that is changed for this one, because both hands are full: the one in hand. "" for none.
-static func _makes_room(carried: Gear.Pack, item: String, in_hand: int) -> String:
-	if not Gear.is_gun(item) or item in carried.guns or carried.guns.size() < Gear.MOST_GUNS:
-		return ""
-	# A prior rapid swap may already have taken the named gun out of the pack.
-	# Never discard a different weapon on a stale request.
-	return gun_name(in_hand) if gun_name(in_hand) in carried.guns else ""
 
 
 ## by: who put it down on purpose, 0 when it fell from the dead.
@@ -1082,12 +1080,16 @@ func _on_taken(about: Array) -> void:
 	if about[1] != _me:
 		return
 	var item: String = about[2]
+	var held := false # the gun that makes room was the one in hand
 	if about[4]:
-		pack.spend(about[4])
+		held = rifle.is_armed() and rifle.stats == Gear.stats_of(about[4])
+		pack.part_with(about[4])
 		rifle.lose_gun(Gear.stats_of(about[4]))
 	pack.take(item, about[3])
 	if Gear.is_gun(item):
 		rifle.add_gun(Gear.stats_of(item), pack.rounds[item])
+		if held:
+			rifle.switch_to(rifle.guns.find(Gear.stats_of(item)))
 	elif Gear.gun_of(item) and Gear.stats_of(Gear.gun_of(item)):
 		rifle.add_magazine(Gear.stats_of(Gear.gun_of(item)), about[3] if about[3] >= 0 else Gear.magazine_of(Gear.gun_of(item)))
 	told.emit(Gear.title_of(item))
@@ -1227,14 +1229,14 @@ func want(number: int) -> void:
 	elif _on:
 		_ask(&"take", [number, in_hand])
 	elif item:
-		var left := _makes_room(pack, item, in_hand)
+		var left := pack.makes_room(item, gun_name(in_hand))
 		if not left and not pack.can_take(item):
 			return
-		var had: int = pack.rounds.get(left, -1)
 		var rounds: int = loot.rounds_of(number)
 		loot.take(number)
 		if left:
-			loot.drop(left, had, _before(player.global_position, player.rotation.y) + Vector3.UP * 0.5)
+			for one: Array in pack.with_magazines(left):
+				loot.drop(one[0], one[1], _before(player.global_position, player.rotation.y) + Vector3.UP * 0.5)
 		_on_taken([number, _me, item, rounds, left])
 
 
