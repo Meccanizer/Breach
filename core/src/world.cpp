@@ -1375,6 +1375,12 @@ bool World::fly_straight(Bullet &b, float time) {
         const uint32_t seed = b.seed * 31 + hit.panel;
         if (!follows_) {
             BulletDef impact = b.gun;
+            const Material material = grid.material();
+            if (b.gun.pellets > 1 && (material == Material::Drywall || material == Material::Wood) && is_wall(hit.panel)) {
+                const float close = std::clamp((tuning::BUCKSHOT_BREACH_END - b.travelled) /
+                    (tuning::BUCKSHOT_BREACH_END - tuning::BUCKSHOT_BREACH_FULL), 0.0f, 1.0f);
+                impact.hole += (tuning::BUCKSHOT_BREACH_RADIUS - impact.hole) * close;
+            }
             if (b.prop_energy < 1) {
                 impact.hole *= std::sqrt(b.prop_energy);
                 impact.wall_wear = int(impact.wall_wear * b.prop_energy);

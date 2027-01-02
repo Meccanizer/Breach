@@ -97,7 +97,8 @@ public:
 
     // Every piece that went since the last call, for throwing debris.
     bool any_removed() const { return !removed_.empty(); }
-    std::vector<Cell> take_removed() { return std::exchange(removed_, {}); }
+    // fallen receives the subset that lost support in this damage batch, if requested.
+    std::vector<Cell> take_removed(std::vector<Cell> *fallen = nullptr);
 
     // One bit per piece, for sending the whole wall at once.
     std::vector<uint8_t> to_bits() const;
@@ -129,6 +130,7 @@ private:
     std::vector<uint8_t> never_; // left out; empty when nothing is
     std::vector<uint8_t> pieces_;
     std::vector<Cell> removed_;
+    std::vector<Cell> fallen_;
     std::vector<uint8_t> wear_; // for materials that need several hits
     std::vector<Dent> dents_;
     size_t oldest_dent_ = 0;

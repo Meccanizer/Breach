@@ -82,7 +82,7 @@ See [combat measurements and multiplayer checks](tests/combat.md) for the weapon
 
 ## Hosting a playtest
 
-Press **F8** in a hosted round or solo practice. **Esc** or **F8** closes the panel. The match keeps running while you use it. The target picker applies to Players and Weapons & items. Only the host has the panel.
+Press **F8** in a hosted round or solo practice. **Esc** or **F8** closes the panel. The match keeps running while you use it. Select a player from the team roster on the left to target them in **Players** or **Weapons & items**. Only the host has the panel.
 
 - **Players** shows the selected player's health, current team and pack. Go and Bring move one player beside the other. Revive works in place during a live round. Respawn returns the player to their starting position and loadout. Team changes apply next round. Flight uses movement keys, Space to climb, crouch to descend and Shift for speed.
 - **Weapons & items** searches the existing equipment catalog. Normal pack limits apply. Clear the pack first if you need a completely different loadout. Refill tops up guns, spare magazines, worn armor and carried supplies.

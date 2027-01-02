@@ -13,7 +13,7 @@ signal round_begins(round: Dictionary)
 const PORT := 24565
 const PORTS := 10 ## tries this many from there on
 const MOST := 32
-const PROTOCOL := "r10/" ## packages to carry off; a smoke grenade shows in the hand; playtest controls and map selection, and furniture is carried and put down
+const PROTOCOL := "r11/" ## package objective, revised house loot, shotgun wall damage, and wood fracture
 const TRY_TIME := 3.0 ## seconds for each address
 const PATIENCE := 600.0 ## seconds a guest waits for the host to type in the answer
 const CALL_TIME := 90.0 ## seconds the host calls out to a guest

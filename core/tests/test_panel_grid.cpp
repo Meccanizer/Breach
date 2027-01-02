@@ -170,21 +170,50 @@ TEST_CASE("hits leave dents where they landed, on the side they came from") {
     CHECK(g.dents().size() <= size_t(tuning::MOST_DENTS)); // never grows without end
 }
 
-TEST_CASE("pieces with nothing left to hold them fall") {
-    PanelGrid g(Material::Drywall, 64, 48, 0.12f);
-    // cut a ring around a block in the middle
-    for (int i = 20; i <= 30; i++) {
-        g.remove(i, 20);
-        g.remove(i, 30);
-        g.remove(20, i);
-        g.remove(30, i);
+TEST_CASE("closing a ring of shots drops only the isolated wall section") {
+    for (Material material : {Material::Wood, Material::Drywall, Material::Brick}) {
+        PanelGrid g(material, 64, 48, 0.12f);
+        BulletDef shot = SNIPER;
+        shot.hole = 0.001f; // one cell per shot
+        shot.wall_wear = 255;
+        for (int i = 20; i <= 30; i++) {
+            shoot(g, i, 20, 1, shot);
+            if (i < 24 || i > 26) shoot(g, i, 30, 1, shot);
+            shoot(g, 20, i, 1, shot);
+            shoot(g, 30, i, 1, shot);
+        }
+        CHECK(g.solid(25, 25));
+        std::vector<Cell> fallen;
+        g.take_removed(&fallen);
+        CHECK(fallen.empty());
+        for (int c = 24; c <= 26; c++) shoot(g, c, 30, 1, shot);
+        CHECK_FALSE(g.solid(25, 25));
+        const auto removed = g.take_removed(&fallen);
+        CHECK(removed.size() > fallen.size()); // the struck bridge broke before the island fell
+        CHECK(fallen.size() >= 77); // brick wear can take the inside corners before the last cut
+        for (const Cell &c : fallen) {
+            CHECK(c.c > 20);
+            CHECK(c.c < 30);
+            CHECK(c.r > 20);
+            CHECK(c.r < 30);
+        }
+        CHECK(g.solid(0, 0));
+        CHECK(g.take_removed(&fallen).empty());
+        CHECK(fallen.empty());
     }
-    CHECK(g.solid(25, 25)); // remove() only takes one piece
-    g.take_removed();
-    shoot(g, 40, 40, 1);
-    CHECK_FALSE(g.solid(25, 25));
-    CHECK(g.take_removed().size() >= 82); // the 9 x 9 block came down too
-    CHECK(g.solid(0, 0));
+}
+
+TEST_CASE("wood tears further along the grain than across it") {
+    int along = 0, across = 0;
+    for (uint32_t seed = 1; seed <= 24; seed++) {
+        PanelGrid g(Material::Wood, 64, 48, 0.0625f);
+        shoot(g, 20, 24, seed);
+        for (int offset : {-2, -1, 1, 2}) {
+            along += g.torn(20 + offset, 24);
+            across += g.torn(20, 24 + offset);
+        }
+    }
+    CHECK(along > across * 2);
 }
 
 TEST_CASE("a strip blast opens a doorway in drywall") {

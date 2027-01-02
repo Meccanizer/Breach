@@ -15,7 +15,12 @@ var admin
 var game: Match
 var debug
 var shade := ColorRect.new()
-var target := OptionButton.new()
+var plate := PanelContainer.new()
+var roster_scroll := ScrollContainer.new()
+var roster_list := VBoxContainer.new()
+var player_group := ButtonGroup.new()
+var player_rows := {}
+var selected_id := 0
 var status := Label.new()
 var readout := Label.new()
 var equipment := Label.new()
@@ -34,50 +39,79 @@ func _ready() -> void:
 	game = admin.game
 	debug = preload("res://scripts/admin/overlays.gd").new()
 	add_child(debug)
-	shade.color = Color(0.01, 0.015, 0.01, 0.48)
+	shade.color = Color(HudLook.DARK, 0.52)
 	shade.theme = HudLook.theme().duplicate()
-	shade.theme.default_font_size = 21
-	for state: String in ["normal", "hover", "pressed", "focus"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = {"normal": Color("303429"), "hover": Color("50513b"), "pressed": HudLook.RED, "focus": Color.TRANSPARENT}[state]
-		style.border_color = HudLook.BRASS if state != "normal" else Color("555644")
-		style.border_width_bottom = 2
-		style.set_content_margin_all(7)
+	shade.theme.default_font_size = 17
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		var fill: Color = {
+			"normal": Color(HudLook.ENAMEL, 0.045), "hover": Color(HudLook.ENAMEL, 0.10),
+			"pressed": Color(HudLook.BRASS, 0.18), "hover_pressed": Color(HudLook.BRASS, 0.24),
+			"focus": Color.TRANSPARENT
+		}[state]
+		var style := HudLook.style(fill, HudLook.LINE)
+		if state in ["pressed", "hover_pressed", "focus"]:
+			style.border_color = HudLook.BRASS
+			style.border_width_left = 3
+		style.set_content_margin_all(8)
 		shade.theme.set_stylebox(state, "Button", style)
-	shade.theme.set_color("font_color", "Button", HudLook.PAPER)
+	var tabs := {"normal": "unselected", "hover": "hovered", "pressed": "selected"}
+	for state: String in tabs:
+		shade.theme.set_stylebox("tab_" + tabs[state], "TabContainer", shade.theme.get_stylebox(state, "Button"))
+	for state: String in ["font_color", "font_hover_color", "font_focus_color"]:
+		shade.theme.set_color(state, "Button", HudLook.PAPER)
+	for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
+		shade.theme.set_color(state, "Button", HudLook.BRASS)
 	shade.theme.set_color("font_selected_color", "TabContainer", HudLook.BRASS)
+	shade.theme.set_color("font_unselected_color", "TabContainer", HudLook.MUTED)
+	shade.theme.set_color("font_hovered_color", "TabContainer", HudLook.PAPER)
+	shade.theme.set_stylebox("panel", "TabContainer", HudLook.style(Color(HudLook.DARK, 0.45), HudLook.LINE))
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	shade.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var plate := PanelContainer.new()
-	center.add_child(plate)
-	var style := StyleBoxFlat.new()
-	style.bg_color = HudLook.DARK
-	style.border_color = HudLook.BRASS
-	style.border_width_top = 4
-	style.set_content_margin_all(16)
-	plate.add_theme_stylebox_override("panel", style)
+	shade.add_child(plate)
+	var margin := StyleBoxEmpty.new()
+	margin.set_content_margin_all(16)
+	plate.add_theme_stylebox_override("panel", margin)
+	plate.draw.connect(func() -> void: HudLook.panel(plate, Rect2(Vector2.ZERO, plate.size), HudLook.ENAMEL))
+	shade.resized.connect(_layout)
+	plate.minimum_size_changed.connect(_layout)
 	var box := VBoxContainer.new()
 	plate.add_child(box)
 	box.add_theme_constant_override("separation", 9)
 	var top := HBoxContainer.new()
 	box.add_child(top)
 	var title := Label.new()
-	title.text = "BREACH    /    HOST CONTROL"
-	title.modulate = HudLook.BRASS
-	title.add_theme_font_size_override("font_size", 27)
+	title.text = "HOST CONTROL"
+	title.modulate = HudLook.PAPER
+	title.add_theme_font_size_override("font_size", 24)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
-	_button(top, "Disable all cheats", "Disable")
-	_button(top, "Close   F8", "Close")
-	box.add_child(target)
-	box.add_child(readout)
+	_button(top, "Disable all cheats", "Disable").size_flags_horizontal = Control.SIZE_FILL
+	_button(top, "Close   F8", "Close").size_flags_horizontal = Control.SIZE_FILL
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 16)
+	box.add_child(body)
+	var sidebar := VBoxContainer.new()
+	sidebar.custom_minimum_size.x = 250
+	body.add_child(sidebar)
+	var heading := Label.new()
+	heading.text = "Select player"
+	heading.modulate = HudLook.PAPER
+	sidebar.add_child(heading)
+	sidebar.add_child(roster_scroll)
+	roster_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	roster_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roster_scroll.follow_focus = true
+	roster_scroll.add_child(roster_list)
+	roster_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	player_group.pressed.connect(_select_player)
+	var main := VBoxContainer.new()
+	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(main)
+	main.add_child(readout)
 	readout.modulate = HudLook.PAPER
-	readout.clip_text = true
-	box.add_child(pages)
-	pages.custom_minimum_size = Vector2(820, 310)
+	readout.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	main.add_child(pages)
+	pages.custom_minimum_size = Vector2(704, 376)
 	for page: String in PAGES:
 		var scroll := ScrollContainer.new()
 		scroll.name = page
@@ -88,11 +122,21 @@ func _ready() -> void:
 		_build(page, content)
 	box.add_child(status)
 	status.modulate = HudLook.BRASS
-	status.clip_text = true
+	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(confirm)
 	confirm.title = "Confirm host action"
 	confirm.confirmed.connect(func() -> void: _execute(pending))
+	_layout()
 	shade.hide()
+
+
+func _layout() -> void:
+	plate.size = plate.get_combined_minimum_size()
+	var available := shade.size - Vector2.ONE * HudLook.EDGE * 2
+	var max_zoom := maxf(1.0, 0.85 / get_window().content_scale_factor)
+	var zoom := clampf(minf(available.x / plate.size.x, available.y / plate.size.y), 0.1, max_zoom)
+	plate.scale = Vector2.ONE * zoom
+	plate.position = ((shade.size - plate.size * zoom) * 0.5).round()
 
 
 func _button(parent: Control, title: String, action: String, item := "") -> Button:
@@ -144,6 +188,7 @@ func _build(page: String, box: Control) -> void:
 		_button(grid, title, actions[title])
 	var note := Label.new()
 	note.modulate = HudLook.PAPER
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.text = {
 		"Players":"Flight uses movement keys, Space to rise, crouch to descend and Shift for speed.",
 		"Weapons & items":"Select an item to give it. Normal carry limits apply.",
@@ -170,7 +215,7 @@ func _press(action: String, item: String) -> void:
 
 
 func _execute(action: String, item := "") -> void:
-	status.text = admin.run(action, target.get_selected_id(), item)
+	status.text = admin.run(action, selected_id, item)
 	refresh = 0
 
 
@@ -222,15 +267,8 @@ func _process(delta: float) -> void:
 
 func _update() -> void:
 	refresh = 0.2
-	var ids := game.bodies.keys()
-	if ids != roster:
-		var selected := target.get_selected_id()
-		roster = ids
-		target.clear()
-		for id: int in ids:
-			target.add_item("TARGET    /    " + game.name_of(id) + ("   (you)" if id == game._me else ""), id)
-		target.select(ids.find(selected if selected in ids else game._me))
-	var id := target.get_selected_id()
+	_update_roster()
+	var id := selected_id
 	if pages.current_tab == 2:
 		readout.text = "Aim   /   " + admin.tools.describe(admin.tools.aim())
 		readout.text += "    |    Restore   /   " + admin.tools.describe(admin.tools.aim(true))
@@ -246,4 +284,54 @@ func _update() -> void:
 		for kind: String in pack.items:
 			items.append("%s ×%d" % [Gear.title_of(kind), pack.items[kind]])
 		equipment.text = "PACK   /   %d spare mags   /   %s" % [pack.count_magazines(), "   ·   ".join(items) if items else "Empty"]
-		readout.text = "%s   /   %d HP   /   %s   %ds   /   %s" % [["Attackers","Defenders"][game.teams[id]], game._vitals[id].health, ["Loading","Countdown","Preparation","Fight","Over"][game.phase], ceili(game.time_left), "  ".join(admin.flags[id]) if admin.flags.get(id) else "No cheats"]
+		readout.text = "%s   /   %d HP   /   %s   %ds   /   %s" % [RoundHud.SIDES[game.teams[id]], game._vitals[id].health, ["Loading","Countdown","Preparation","Fight","Over"][game.phase], ceili(game.time_left), "  ".join(admin.flags[id]) if admin.flags.get(id) else "No cheats"]
+	else:
+		readout.text = "No player selected"
+		equipment.text = ""
+
+
+func _update_roster() -> void:
+	var sides := [[], []]
+	for id: int in game.bodies:
+		sides[game.teams[id]].append(id)
+	for ids: Array in sides:
+		ids.sort()
+	if sides == roster:
+		return
+	roster = sides
+	for child in roster_list.get_children():
+		roster_list.remove_child(child)
+		child.queue_free()
+	player_rows.clear()
+	if not game.bodies.has(selected_id):
+		selected_id = game._me if game.bodies.has(game._me) else 0
+	for team in 2:
+		var accent := HudLook.RED if team == 0 else HudLook.ENAMEL
+		var heading := Label.new()
+		heading.text = RoundHud.SIDES[team]
+		var stripe := HudLook.style(Color(HudLook.ENAMEL, 0.06), accent)
+		stripe.border_width_left = 2
+		stripe.set_content_margin_all(6)
+		heading.add_theme_stylebox_override("normal", stripe)
+		heading.add_theme_color_override("font_color", HudLook.PAPER)
+		roster_list.add_child(heading)
+		for id: int in roster[team]:
+			var row := Button.new()
+			row.text = game.name_of(id) + (" (you)" if id == game._me else "")
+			row.tooltip_text = row.text
+			row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			row.custom_minimum_size.y = 34
+			row.toggle_mode = true
+			row.button_group = player_group
+			row.set_meta(&"player_id", id)
+			row.set_pressed_no_signal(id == selected_id)
+			roster_list.add_child(row)
+			player_rows[id] = row
+	if player_rows.has(selected_id):
+		roster_scroll.ensure_control_visible.call_deferred(player_rows[selected_id])
+
+
+func _select_player(row: BaseButton) -> void:
+	selected_id = row.get_meta(&"player_id")
+	_update()

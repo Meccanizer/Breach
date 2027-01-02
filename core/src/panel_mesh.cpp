@@ -23,11 +23,11 @@ struct Break {
 
 Break break_of(Material m) {
     switch (m) {
-        case Material::Wood: return {0.08f, 0.30f, 0.40f, 0.35f};
-        case Material::Drywall: return {0.10f, 0.14f, 0.55f, 0.30f};
+        case Material::Wood: return {0.05f, 0.30f, 0.19f, 0.54f};
+        case Material::Drywall: return {0.18f, 0.12f, 0.56f, 0.30f};
         case Material::Blind: return {0.0f, 0.0f, 0.10f, 0.40f};
-        case Material::Brick: return {0.08f, 0.14f, 0.35f, 0.32f};
-        case Material::Concrete: return {0.08f, 0.16f, 0.50f, 0.35f};
+        case Material::Brick: return {0.07f, 0.09f, 0.21f, 0.23f};
+        case Material::Concrete: return {0.13f, 0.19f, 0.42f, 0.47f};
         default: return {0.0f, 0.0f, 0.15f, 0.60f}; // glass: sharp corners
     }
 }

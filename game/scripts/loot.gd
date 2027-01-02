@@ -23,7 +23,8 @@ const WALL := 4.0 ## meters longer a way counts with a wall in between
 const ROOM_REACH := 9.0 ## furniture that sees each other over at most this is in one room
 const ROOM_SHARE := 2.0 ## no room has more than this times what it would have if all were spread evenly
 const START_GUNS := {"pistol": 5.0, "smg": 4.0, "shotgun": 2.0, "rifle": 1.2}
-const HOUSE_GUNS: Array[String] = ["pistol", "smg", "shotgun", "rifle", "deagle", "dmr", "bizon"] ## one of each is somewhere; the rest attackers bring
+const HOUSE_GUNS: Array[String] = ["pistol", "smg", "shotgun", "rifle", "deagle", "dmr", "bizon", "rpk"] ## one of each is placed before extra guns
+const ATTACKER_ONLY_LOOT: Array[String] = ["lmg", "ammo_lmg"] ## can enter the house through player drops
 const EXTRA_GUNS := {"pistol": [2.0, 0.0], "smg": [3.0, 0.4], "rifle": [3.0, 1.5], "shotgun": [2.5, 0.8], "deagle": [0.6, 1.0], "dmr": [0.8, 2.5], "bizon": [1.0, 0.6]} ## draw weight and additional preference for nearby rooms
 const REST := {"medkit": 0.65, "vest_light": 1.7, "vest_heavy": 0.8, "helmet": 1.7, "smoke": 0.5, "charge": 0.2, "strip": 0.2, "ammo": 4.0}
 const WET: Array[String] = ["washing_machine", "sink_unit", "kitchen_cabinet", "wall_cabinet", "fridge", "wash_basin", "mirror"] ## kitchens and bathrooms, where medkits are
@@ -32,7 +33,7 @@ const TABLES := {"dining_table": "top", "coffee_table": "top", "stool": "seat", 
 	"cutting_table": "top", "radio_table": "top"} ## things may lie openly on these
 const BESIDE_THESE: Array[String] = ["dining_table", "coffee_table", "sofa_bed", "armchair", "wardrobe", "wall_unit", "iron_bed", "bookshelf", "crate", "workbench", "tool_cabinet", "stove", "fridge", "nightstand", "kitchen_cabinet",
 	"hay_bales", "cart", "potato_bin", "wine_rack", "stacked_furniture", "tool_bench", "bar_counter"] ## and on the floor next to these
-const OPEN := {"ammo": 4.0, "pistol": 1.7, "smg": 1.5, "shotgun": 0.9, "rifle": 0.9, "carbine": 0.9, "sniper": 0.4, "glock": 1.2, "deagle": 0.6, "mp5": 1.0, "dmr": 0.4, "lmg": 0.2, "launcher": 0.2, "rpk": 0.2, "bizon": 0.8, "g36c": 0.6, "helmet": 1.0, "vest_light": 1.0, "medkit": 0.4, "smoke": 0.3, "strip": 0.1} ## how often each lies openly
+const OPEN := {"ammo": 4.0, "pistol": 1.7, "smg": 1.5, "shotgun": 0.9, "rifle": 0.9, "carbine": 0.9, "sniper": 0.4, "glock": 1.2, "deagle": 0.6, "mp5": 1.0, "dmr": 0.4, "launcher": 0.2, "rpk": 0.2, "bizon": 0.8, "g36c": 0.6, "helmet": 1.0, "vest_light": 1.0, "medkit": 0.4, "smoke": 0.3, "strip": 0.1} ## how often each lies openly
 ## Room for what is too long for a drawer. Such places are not counted among the containers.
 const LONG := {
 	"wardrobe": [{"behind": "door_m", "on": "base", "box": [0.133, 0.81, -0.02, 0.114, 1.4, 0.44], "stands": true}], # between the coats and the shelves
@@ -481,7 +482,7 @@ func _complete_set() -> void:
 	for item: String in Gear.ITEMS:
 		var number := _next
 		_next += 1
-		if _items.values().any(func(it: Item) -> bool: return it.item == item):
+		if item in ATTACKER_ONLY_LOOT or _items.values().any(func(it: Item) -> bool: return it.item == item):
 			continue
 		var size: Vector3 = _model(item).size
 		for marker: Node3D in markers.get_children():

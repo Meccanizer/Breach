@@ -9,7 +9,7 @@ const AROUND := Color(0.15, 0.155, 0.15) ## light in a room away from its lamps
 const LAMP_SHARE := 0.36 ## how strongly lamps and windows show on smoke
 const SUN_SHARE := 0.18
 const TINTS := [Color(0.84, 0.85, 0.82), Color(0.80, 0.80, 0.78), # smoke, gun smoke, then dust by wall material
-	Color(0.80, 0.88, 0.86), Color(0.58, 0.48, 0.36), Color(0.88, 0.86, 0.80), Color(0.66, 0.47, 0.38), Color(0.70, 0.68, 0.62)]
+	Color(0.80, 0.88, 0.86), Color(0.58, 0.48, 0.36), Color(0.88, 0.86, 0.80), Color(0.66, 0.47, 0.38), Color(0.70, 0.68, 0.62), Color(0.78, 0.74, 0.60)]
 
 @export var world: GameWorld
 
@@ -72,8 +72,9 @@ func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if world == null or camera == null:
 		return
-	var eye := camera.global_position
-	world.draw_smoke(multimesh, eye, -camera.global_basis.z, Engine.get_physics_interpolation_fraction())
+	var view := camera.get_camera_transform()
+	var eye := view.origin
+	world.draw_smoke(multimesh, eye, -view.basis.z, Engine.get_physics_interpolation_fraction(), camera.get_frustum())
 	var inside := world.smoke_at(eye) # color, and thickness per meter as alpha
 	_sheet.visible = inside.a > 0.02
 	if _sheet.visible:

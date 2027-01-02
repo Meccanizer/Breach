@@ -107,11 +107,14 @@ void Smoke::step(const World &world, const Workers &workers) {
         p.thin = std::max(0.0f, p.thin - TICK / SMOKE_HEALS);
         const uint32_t turn = tick_ + p.seed;
         move(p, world);
-        if (p.kind == Cloud::Gun && p.vel.dot(p.vel) > SHOOTS * SHOOTS) // it has left the room it knew
-            for (int side = 0; side < 6; side++) look_around(p, side, world);
-        // one direction and one lamp at a time is enough, and small clouds and dust don't need it as often
         const bool often = p.full >= LARGE && !is_dust(p.kind);
-        if (often || turn % 3 == 0) look_around(p, int(turn / (often ? 1 : 3) % 6), world);
+        if (p.kind == Cloud::Gun && p.vel.dot(p.vel) > SHOOTS * SHOOTS) {
+            // Refresh opposite sets of bounds on alternating ticks. Movement still sweeps against walls every tick.
+            for (int side = int(turn % 2); side < 6; side += 2) look_around(p, side, world);
+        } else if (often || turn % 3 == 0) {
+            look_around(p, int(turn / (often ? 1 : 3) % 6), world);
+        }
+        // Small clouds and dust need less frequent lighting checks.
         if (turn % (often ? 2 : 5) == 0) shine(p, world, turn / (often ? 2 : 5));
     });
     size_t kept = 0;
