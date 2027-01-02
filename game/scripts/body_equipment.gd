@@ -161,7 +161,7 @@ func _proud() -> float:
 func present(hand: String) -> void:
 	if _body.medkit:
 		hand = "medkit"
-	elif (hand in Match.CHARGES or hand == "smoke") and not has(hand):
+	elif (hand in Match.CHARGES or hand in Gear.GRENADES) and not has(hand):
 		hand = ""
 	var gun := _body.gun if not hand else -1
 	if _body._gun_node:
@@ -185,11 +185,13 @@ func present(hand: String) -> void:
 	if has("medkit"):
 		_attach("medkit", "Hips", Vector3(0.02, 0.02, -0.149), BACK)
 		models.medkit.visible = hand != "medkit"
-	if has("smoke"):
-		if hand == "smoke":
-			_attach("smoke", "Grip", Vector3(0, -0.02, -0.05), UPRIGHT)
-		else:
-			_attach("smoke", "Hips", Vector3(0.195, 0.02, 0.065), UPRIGHT)
+	for i in Gear.GRENADES.size():
+		var grenade: String = Gear.GRENADES[i]
+		if has(grenade):
+			if hand == grenade:
+				_attach(grenade, "Grip", Vector3(0, -0.02, -0.05), UPRIGHT)
+			else:
+				_attach(grenade, "Hips", Vector3(0.195, 0.02, 0.065 + i * 0.075), UPRIGHT)
 	for item in Match.CHARGES:
 		if has(item):
 			if item == hand:

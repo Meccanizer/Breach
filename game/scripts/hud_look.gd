@@ -10,7 +10,7 @@ const DARK := Color("#15160e")
 const SURFACE := Color("#353422")
 const LINE := Color("#978762")
 const EDGE := 18.0
-const ITEM_KEYS := {"smoke": "7", "strip": "5", "charge": "6", "medkit": "H"}
+const ITEM_KEYS := {"frag": "8", "flash": "9", "smoke": "7", "strip": "5", "charge": "6", "medkit": "H"}
 const TYPE := preload("res://art/type/IBMPlexMono-SemiBold.otf")
 
 static var _theme: Theme
@@ -100,6 +100,21 @@ static func icon(on: CanvasItem, item: String, rect: Rect2, strength := 1.0) -> 
 		_pictures[item] = load(path) if ResourceLoader.exists(path) else null
 	var picture: Texture2D = _pictures[item]
 	if picture == null:
+		if item in ["frag", "flash"]:
+			var center := rect.get_center()
+			var size := minf(rect.size.x, rect.size.y) * 0.32
+			var tint := Color("9da95c") if item == "frag" else Color("c6d3df")
+			tint.a = strength
+			if item == "frag":
+				on.draw_circle(center + Vector2(0, size * 0.2), size, tint)
+				for x in [-0.4, 0.4]:
+					on.draw_line(center + Vector2(x, -0.6) * size, center + Vector2(x, 0.9) * size, Color(DARK, strength * 0.65), 2.0)
+			else:
+				on.draw_style_box(style(tint, tint), Rect2(center - Vector2(size * 0.6, size), Vector2(size * 1.2, size * 2.3)))
+				for y in [-0.5, 0.0, 0.5]:
+					on.draw_line(center + Vector2(-0.5, y) * size, center + Vector2(0.5, y) * size, Color(DARK, strength * 0.7), 2.0)
+			on.draw_arc(center + Vector2(0.4, -1.35) * size, size * 0.35, 0, TAU, 12, tint, 2.0)
+			on.draw_line(center + Vector2(-0.3, -1.2) * size, center + Vector2(0.7, -0.7) * size, tint, 3.0)
 		return
 	var ratio := picture.get_size()
 	ratio *= minf(rect.size.x / ratio.x, rect.size.y / ratio.y)

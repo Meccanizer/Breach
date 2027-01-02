@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+suppression = 0.11
 title = "PP-19 Bizon"
 gun = 13
 rounds_per_minute = 680.0

@@ -167,7 +167,7 @@ func _ready() -> void:
 			game.doors.barred.connect(func(door: BreakablePanel, is_barred: bool) -> void:
 				_say("door", [game.world.panel_number(door), is_barred, game.world.door_angle(door), game.world.door_target(door)]))
 		return
-	for what: String in ["moved", "rest", "used", "broke", "loose", "gone", "came", "held", "refused", "door", "hauled", "stood"]:
+	for what: String in ["moved", "rest", "used", "broke", "loose", "gone", "came", "held", "refused", "door", "hauled", "stood", "boarded"]:
 		game.hears[StringName("thing_" + what)] = _on_told.bind(StringName("_on_" + what))
 
 
@@ -287,6 +287,7 @@ func hear(from: int, what: StringName, about: Array) -> void:
 		&"lean": _hear_lean(from, one, about[1], about[2], about[3])
 		&"pick": _hear_pick(from, one)
 		&"haul": _hear_haul(from, one)
+		&"board": _hear_board(from, one, about[1], about[2])
 		&"stand": _hear_stand(from, one, about[1], about[2])
 		&"set_down": _hear_set_down(from, one, about[1], about[2])
 		&"let_go": _hear_let_go(from, one, about[1], about[2], about[3], about[4])
@@ -664,6 +665,32 @@ func _tell_held(thing: RigidBody3D, by: int, holds: bool) -> void:
 
 func want_haul(thing: RigidBody3D) -> void:
 	_ask_or_hear(&"haul", [number_of(thing)])
+
+
+func want_board(thing: RigidBody3D, eye: Vector3, ahead: Vector3) -> void:
+	_ask_or_hear(&"board", [number_of(thing), eye, ahead])
+
+
+func _hear_board(from: int, one: One, eye: Vector3, ahead: Vector3) -> void:
+	var thing := one.state.thing
+	var hand: Carry = carry if from == game._me else _hands.get(from)
+	if hand == null or hand.thing != thing or not Windows.is_plank(thing, props):
+		return
+	if eye.distance_to(_eye_of(from)) > LATE + 0.4 or ahead.length() < 0.5:
+		return
+	var windows := game.get_node_or_null("../Windows") as Windows
+	if windows == null:
+		return
+	var offer := windows.in_reach(eye, ahead.normalized(), true, thing)
+	if offer and windows.nail_up(offer.window, offer.place):
+		_say("boarded", [offer.window.number, offer.place])
+		props._remove(one.state)
+
+
+func _on_boarded(about: Array) -> void:
+	var windows := game.get_node_or_null("../Windows") as Windows
+	if windows and about[0] >= 0 and about[0] < windows.all().size():
+		windows.nail_up(windows.all()[about[0]], about[1])
 
 
 func want_place(thing: RigidBody3D, at: Transform3D) -> void:

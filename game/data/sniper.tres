@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+suppression = 0.55
 title = "M24"
 gun = 4
 rounds_per_minute = 45.0

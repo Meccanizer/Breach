@@ -74,6 +74,8 @@ func run() -> void:
 	camera.look_at(YARD + Vector3(0, 1.04, -2.7))
 	await capture("teammates")
 	check(tags.labels.has(2) and tags.labels.has(3) and not tags.labels.has(1) and not tags.labels.has(4), "Only living teammates")
+	check(tags.labels[2].get_child(0).custom_minimum_size == Vector2(24, 24), "Profile icon beside teammate name")
+	check(tags.labels[2].get_node("PlayerName").get_theme_font_size("font_size") == 19, "Compact teammate name")
 	var partner = game.bodies[2]
 	var before = partner.hit_parts()
 	var stripped := Gear.Pack.new()
@@ -134,7 +136,7 @@ func run() -> void:
 				# A heavy gun is still swinging after the camera jumped; measure from the middle of the screen, not its aim dot.
 				scene.get_node("Hud/Dot").visible = false
 				tags._process(0.5)
-				var label: Label = tags.labels[2]
+				var label: HBoxContainer = tags.labels[2]
 				check(label.visible and label.modulate.a > 0.2 and label.modulate.a < 0.36, "Crosshair fade %s at %s ADS %s" % [resolution, distance, aiming])
 				camera.rotate_y(0.32)
 				tags._process(0.04)

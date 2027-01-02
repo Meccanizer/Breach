@@ -90,6 +90,7 @@ var _vault_from := Vector3.ZERO
 var _wants_mouse := false ## the game or spectator camera owns the pointer, not a menu
 
 ## How the hands' work turns the head, in radians: a reload draws the eyes along a little.
+var view_shake := Vector3.ZERO ## temporary radians, composed with looking, leaning and recoil
 var nod := Vector3.ZERO
 
 @onready var camera: Camera3D = $Camera
@@ -101,6 +102,7 @@ func _ready() -> void:
 	floor_snap_length = 0.2
 	platform_floor_layers = 0 # whatever rolls underfoot carries or throws nobody
 	if use_keyboard:
+		Settings.reset_stances()
 		get_window().focus_exited.connect(_lose_focus)
 		get_window().focus_entered.connect(_restore_mouse)
 		hold_mouse()
@@ -260,6 +262,7 @@ func release_mouse() -> void:
 
 
 func _lose_focus() -> void:
+	Settings.reset_stances()
 	if _wants_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -309,7 +312,7 @@ func _move_eyes() -> void:
 	# the body moves in fixed steps; the eyes glide from one to the next, or fast screens would show the steps
 	var late := 1.0 - _since_step * Engine.physics_ticks_per_second
 	camera.position -= global_basis.inverse() * _moved * late
-	camera.rotation = Vector3(_pitch + nod.x, nod.y, nod.z + _lean - _side * LEAN_ROLL - cos(step) * _bob * ROLL)
+	camera.rotation = Vector3(_pitch + nod.x, nod.y, nod.z + _lean - _side * LEAN_ROLL - cos(step) * _bob * ROLL) + view_shake
 
 
 ## Meters per step at this speed.
@@ -391,7 +394,7 @@ func _read_keys() -> void:
 	move_input = Vector2(held.call(KEY_D) - held.call(KEY_A), held.call(KEY_W) - held.call(KEY_S))
 	wants_sprint = Settings.pressed(KEY_SHIFT)
 	wants_walk = Settings.pressed(KEY_ALT)
-	wants_crouch = Settings.pressed(KEY_CTRL) or Settings.pressed(KEY_C)
+	wants_crouch = Settings.crouch_pressed()
 
 
 func _change_height(delta: float) -> void:

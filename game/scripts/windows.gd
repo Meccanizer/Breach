@@ -8,7 +8,7 @@ extends Node3D
 signal fell_out(window: Opening)
 
 const LAYER := 1 << 7 ## of blinds: seen by rays, felt by nobody. BLIND_LAYER in breakable_panel.cpp
-const REACH := 1.7 ## meters from the eye
+const REACH := 2.7 ## meters from the eye
 const PULL_TIME := 0.5 ## seconds until a blind is down or up
 const HOLD := 0.4 ## it falls out when less than this share of the wall around it is left
 const WOOD_LEFT := 0.5 ## and when less than this share of its own wood is
@@ -66,6 +66,8 @@ func _ready() -> void:
 	for pane: BreakablePanel in world.find_children("*", "BreakablePanel", true, false):
 		if pane.panel_material == Kit.GLASS and pane.hinge == 0 and absf(pane.global_basis.y.y) > 0.9: # not a glass roof
 			_add(pane, frames, linings)
+	if props:
+		_supply_planks()
 	if _all:
 		_cover_windows()
 		var game := get_node_or_null("../Match") as Match
@@ -81,6 +83,25 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	for one in _all:
 		_find_walls(one)
+
+
+## A small physical stack inside each opening gives preparation its own supplies.
+## Created before SharedThings numbers the map, so all peers start with the same bodies.
+func _supply_planks() -> void:
+	for one in _all:
+		for i in room_for(one):
+			var plank := Furniture.make("plank") as RigidBody3D
+			plank.name = "Window%dSupply%d" % [one.number, i]
+			world.add_child(plank)
+			plank.global_transform = one.pane.global_transform * Transform3D(Basis(), Vector3(one.size.x / 2, 0.04 + i * 0.035, 0.65))
+			props.adopt(plank)
+
+
+static func is_plank(thing: RigidBody3D, owner_props: Props) -> bool:
+	if not is_instance_valid(thing) or thing.is_queued_for_deletion() or thing.get_meta("kind", "") != "plank":
+		return false
+	var state := owner_props.state_of(thing)
+	return state != null and not state.is_piece and state.parts.size() == Furniture.parts("plank").size()
 
 
 func all() -> Array[Opening]:
@@ -158,7 +179,7 @@ func _add(pane: BreakablePanel, frames: Array[Node], linings: Array[Node]) -> vo
 # --- what people do ---
 
 ## What somebody with these eyes could do to a window now: {window, place, node, spot, text}, or nothing.
-func in_reach(eye: Vector3, ahead: Vector3, with_plank := false) -> Dictionary:
+func in_reach(eye: Vector3, ahead: Vector3, with_plank := false, held: RigidBody3D = null) -> Dictionary:
 	for one in _all:
 		if one.gone or eye.distance_squared_to(one.pane.global_transform * Vector3(one.size.x / 2, one.size.y / 2, 0)) > 16:
 			continue
@@ -167,7 +188,7 @@ func in_reach(eye: Vector3, ahead: Vector3, with_plank := false) -> Dictionary:
 		if from.z < FACE or way.z > -0.05:
 			continue
 		var at := from + way * ((from.z - FACE) / -way.z)
-		if at.distance_to(from) > REACH or not Rect2(Vector2.ZERO, one.size).grow(0.1).has_point(Vector2(at.x, at.y)) or _is_hidden(one, eye, at):
+		if at.distance_to(from) > REACH or not Rect2(Vector2.ZERO, one.size).grow(0.1).has_point(Vector2(at.x, at.y)) or _is_hidden(one, eye, at, held):
 			continue
 		return _offer(one, Vector2(at.x, at.y), with_plank)
 	return {}
@@ -277,12 +298,14 @@ func _is_whole(board: BreakablePanel) -> bool:
 
 
 ## Something solid that isn't part of the window stands in between.
-func _is_hidden(one: Opening, eye: Vector3, at: Vector3) -> bool:
+func _is_hidden(one: Opening, eye: Vector3, at: Vector3, held: RigidBody3D = null) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(eye, one.pane.global_transform * at, 1)
 	for player: CollisionObject3D in get_tree().get_nodes_in_group(&"players"):
 		ray.exclude += [player.get_rid()]
+	if held:
+		ray.exclude.append(held.get_rid())
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-	return hit and not hit.collider is RigidBody3D and not hit.collider in one.panels()
+	return hit and not hit.collider in one.panels()
 
 
 func _physics_process(delta: float) -> void:

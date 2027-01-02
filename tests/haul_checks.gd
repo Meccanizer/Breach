@@ -80,8 +80,8 @@ func run() -> void:
 	look(chair.global_position + Vector3.UP * 0.45)
 	await steps(2)
 	check(haul.in_reach(player.camera.global_position, player.aim_dir()) == chair, "Looks at the chair")
-	check(scene.hint.thing == chair and scene.hint.key == Settings_label("T"), "and is told the key")
-	press(KEY_T)
+	check(scene.hint.thing == chair and scene.hint.key == Settings_label("F"), "and is told the key")
+	press(KEY_F)
 	await steps(3)
 	check(haul.thing == chair, "Takes it")
 	check(not chair.visible and chair.collision_layer == 0, "It is out of the way")
@@ -98,6 +98,13 @@ func run() -> void:
 	press(KEY_R)
 	await steps(2)
 	check(absf(before.z.angle_to(haul.at.basis.z) - haul.TURN) < 0.01, "R turns it by one step")
+	var turn_before: Basis = haul.turn
+	# Headless Windows has no captured mouse or physical keyboard state, so exercise
+	# the elapsed-time rotation directly. Held input and UI gating are manual checks.
+	haul.spin_held(0.2)
+	check(absf(turn_before.z.angle_to(haul.turn.z) - PI * 0.15) < 0.01, "Held rotation advances continuously with elapsed time")
+
+	haul.turn = turn_before
 	press(KEY_G)
 	await steps(2)
 	check(absf(haul.at.basis.y.y) < 0.01, "G tips it over")

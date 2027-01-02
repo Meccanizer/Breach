@@ -400,7 +400,11 @@ void GameWorld::announce(const core::Event &e) {
             if (e.ended) emit_signal("bullet_ended", int(e.bullet), pos);
             break;
         case core::Event::BoxHit:
-            if (world.box_serial(e.box) == e.box_serial) emit_signal("box_hit", pos, normal, e.box, e.damage, to_godot(e.way));
+            if (world.box_serial(e.box) == e.box_serial) {
+                if (e.gun == core::FIST.kind || e.gun == core::BUTT.kind)
+                    emit_signal("box_melee", pos, e.box, to_godot(e.way));
+                emit_signal("box_hit", pos, normal, e.box, e.damage, to_godot(e.way));
+            }
             if (e.ended) emit_signal("bullet_ended", int(e.bullet), pos);
             break;
         case core::Event::BodyHit:
@@ -692,6 +696,7 @@ void GameWorld::_bind_methods() {
     ADD_SIGNAL(MethodInfo("exploded", panel, pos, normal, PropertyInfo(Variant::BOOL, "heavy")));
     ADD_SIGNAL(MethodInfo("door_used", panel, PropertyInfo(Variant::BOOL, "opens")));
     ADD_SIGNAL(MethodInfo("door_stopped", panel, PropertyInfo(Variant::BOOL, "open")));
+    ADD_SIGNAL(MethodInfo("box_melee", pos, PropertyInfo(Variant::INT, "box"), PropertyInfo(Variant::VECTOR3, "way")));
     ADD_SIGNAL(MethodInfo("box_hit", pos, normal, PropertyInfo(Variant::INT, "box"), PropertyInfo(Variant::FLOAT, "damage"), PropertyInfo(Variant::VECTOR3, "way")));
     ADD_SIGNAL(MethodInfo("bullet_ended", id, pos));
 }

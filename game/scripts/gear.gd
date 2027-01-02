@@ -5,7 +5,8 @@ class_name Gear
 const MOST_GUNS := 2
 const MOST_KINDS := 2 ## of items, any number of each
 
-const HANDS := ["", "strip", "charge", "detonator", "smoke"]
+const HANDS := ["", "strip", "charge", "detonator", "smoke", "frag", "flash"]
+const GRENADES := ["smoke", "frag", "flash"]
 const HANDS_BITS := 7 << 4 ## where that stands in the flags of a player's state
 const GUNS: Array[String] = ["pistol", "smg", "rifle", "sniper", "shotgun", "carbine", "glock", "deagle", "mp5", "dmr", "lmg", "launcher", "rpk", "bizon", "g36c"]
 const SIDEARMS: Array[String] = ["pistol", "glock", "deagle"]
@@ -47,7 +48,8 @@ const ITEMS := {
 	"smoke": {"title": "Smoke grenade"},
 	"strip": {"title": "Small charge"},
 	"charge": {"title": "Heavy charge"},
-	"plank": {"title": "Plank"},
+	"frag": {"title": "Frag grenade"},
+	"flash": {"title": "Flash grenade"},
 }
 
 ## How many spare magazines fit: into the pockets, a light vest, a heavy one.
@@ -57,8 +59,8 @@ const ROLES := {
 	"leader": {"title": "Leader", "gun": "carbine", "magazines": 7, "sidearm": "glock", "sidearm_magazines": 3, "helmet": true, "vest": 2, "items": {"smoke": 2, "strip": 1}},
 	"breacher": {"title": "Breacher", "gun": "shotgun", "magazines": 7, "sidearm": "glock", "sidearm_magazines": 3, "helmet": true, "vest": 2, "items": {"strip": 5, "charge": 2}},
 	"marksman": {"title": "Marksman", "gun": "dmr", "magazines": 7, "sidearm": "glock", "sidearm_magazines": 3, "helmet": false, "vest": 1, "items": {"smoke": 1}},
-	"rifleman": {"title": "Rifleman", "gun": "g36c", "magazines": 7, "sidearm": "glock", "sidearm_magazines": 3, "helmet": true, "vest": 1, "items": {"smoke": 1}},
-	"point": {"title": "Point trooper", "gun": "mp5", "magazines": 7, "sidearm": "glock", "sidearm_magazines": 3, "helmet": false, "vest": 1, "items": {"strip": 2, "smoke": 1}},
+	"rifleman": {"title": "Rifleman", "gun": "g36c", "magazines": 7, "sidearm": "glock", "sidearm_magazines": 3, "helmet": true, "vest": 1, "items": {"smoke": 1, "frag": 2}},
+	"point": {"title": "Point trooper", "gun": "mp5", "magazines": 7, "sidearm": "glock", "sidearm_magazines": 3, "helmet": false, "vest": 1, "items": {"strip": 2, "flash": 2}},
 }
 ## Rare: a round has at most one of these, and most have none.
 const SPECIALS := {
@@ -172,7 +174,7 @@ class Pack:
 	var pouches := 0 ## the best vest one has worn: what is left of it still holds magazines
 	var helmet := false
 	var vest := 0 ## 0 none, 1 light, 2 heavy
-	var items := {} ## how many of each: medkit, smoke, strip, charge, plank
+	var items := {} ## how many of each: medkit, smoke, strip, charge
 
 
 	static func of_role(role: String) -> Pack:

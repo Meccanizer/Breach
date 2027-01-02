@@ -77,7 +77,7 @@ func run() -> void:
 	quit(int(failed))
 
 
-## What the defender concerned is told, here the host's own player (1) and a guest (2); 3 defends too, 4 and 5 attack.
+## Team alerts and personal warnings, here the host's own player (1) and a guest (2); 3 defends too, 4 and 5 attack.
 func warnings(house: Node3D) -> void:
 	var stub := GDScript.new()
 	stub.source_code = """extends Node
@@ -102,18 +102,22 @@ func tell(to: int, what: StringName, about: Array, _surely := true) -> void:
 	watch.setup(house)
 	var yard := Vector3(45, 0, 10)
 	var indoor := Vector3(12, 0, -4)
+	var alerts: Array[String] = []
+	game.told.connect(func(text: String) -> void: alerts.append(text))
 	# the guest
 	watch.observe(game, 2, indoor, 1.0)
 	check(session.said.is_empty(), "Nothing to tell inside")
 	watch.observe(game, 2, yard, 0.0)
-	check(session.said == [[2, &"exposed", [watch.WARNED, 3.0]]], "Warned at once, and only that guest: " + str(session.said))
+	check(session.said == [[2, &"defender_outside", []], [3, &"defender_outside", []], [2, &"exposed", [watch.WARNED, 3.0]]], "Immediate generic alert to defenders plus personal timer: " + str(session.said))
+	check(alerts == ["A defender is outside"], "Host defender receives teammate exit alert")
 	session.said.clear()
 	watch.observe(game, 2, yard, 2.0)
-	check(session.said.is_empty(), "Warned only once")
+	check(session.said.is_empty() and alerts.size() == 1, "No repeated alerts while outside")
 	watch.observe(game, 2, indoor, 0.0)
 	check(session.said == [[2, &"exposed", [watch.SAFE, 0.0]]], "Cleared on brief re-entry: " + str(session.said))
 	session.said.clear()
 	watch.observe(game, 2, yard, 0.0)
+	check(alerts.size() == 2 and session.said.size() == 3, "Re-entry resets immediate team alert")
 	session.said.clear()
 	watch.observe(game, 2, yard, 3.0)
 	var to_defender: Array = session.said.filter(func(one: Array) -> bool: return one[1] == &"exposed")
@@ -127,7 +131,8 @@ func tell(to: int, what: StringName, about: Array, _surely := true) -> void:
 	session.said.clear()
 	# the host's own player
 	watch.observe(game, 1, yard, 0.0)
-	check(watch.own == watch.WARNED and watch.own_left == 3.0 and session.said.is_empty(), "Host's player warned, nothing sent")
+	check(watch.own == watch.WARNED and watch.own_left == 3.0 and session.said == [[2, &"defender_outside", []], [3, &"defender_outside", []]], "Host exit alerts guest defenders and starts personal timer")
+	session.said.clear()
 	watch.observe(game, 1, yard, 3.0)
 	check(watch.own == watch.MARKED, "Host's player marked")
 	check(session.said.size() == 2 and session.said.all(func(one: Array) -> bool: return one[1] == &"outside" and one[0] in [4, 5]), "Only attackers hear of the host's mark")
@@ -143,5 +148,12 @@ func tell(to: int, what: StringName, about: Array, _surely := true) -> void:
 	game._gone[1] = true # marked_checks.gd covers dying itself, in a whole scene
 	game._on_exposed([watch.WARNED, 2.0])
 	check(watch.own == watch.SAFE, "The dead are not warned")
+	var before_alerts := alerts.size()
+	game.phase = MatchRules.OVER
+	game._on_defender_outside([])
+	game.phase = MatchRules.FIGHT
+	game.teams[1] = session.ATTACKERS
+	game._on_defender_outside([])
+	check(alerts.size() == before_alerts, "Late alerts and attacker alerts ignored")
 	game.free()
 	session.free()
