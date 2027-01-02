@@ -22,7 +22,7 @@ inline constexpr float WEAKENED = 0.7f;     // blocks this far worn fall along w
 
 inline constexpr float GLASS_HOLE = 1.6f;  // holes in glass are this much wider than in wood
 inline constexpr float GLASS_HOLDS = 0.4f; // with less than this share of a pane left, the rest falls too
-inline constexpr int DOOR_BREAK_PERCENT = 80; // with this share of a door leaf gone, wood or glass, the rest breaks too
+inline constexpr int DOOR_BREAK_PERCENT = 20; // with this share of a door leaf gone, wood or glass, the rest breaks too
 inline constexpr float BUCKSHOT_BREACH_RADIUS = 0.30f; // meters on a soft wall at close range
 inline constexpr float BUCKSHOT_BREACH_FULL = 2.0f;    // distance to the wall for the full radius
 inline constexpr float BUCKSHOT_BREACH_END = 7.0f;     // beyond this, each pellet makes its ordinary hole

@@ -162,29 +162,28 @@ int shots_until_gone(const BulletDef &gun, bool right_hinge) {
 
 } // namespace
 
-TEST_CASE("a door holds at 79 percent damage and breaks apart at 80 percent") {
+TEST_CASE("a door holds at 19 percent damage and breaks apart at 20 percent") {
     for (Material m : {Material::Wood, Material::Glass}) {
         CAPTURE(int(m));
         PanelGrid leaf(m, 10, 10, 0.1f);
         leaf.hang(false);
         BulletDef gun = RIFLE;
         gun.hole = -0.03f / tuning::GLASS_HOLE; // one piece at a time, also out of glass
-        for (int i = 0; i < 80; ++i) {
+        for (int i = 0; i < 20; ++i) {
             const Vec2 at{(9.5f - i / 10) * leaf.piece(), (i % 10 + 0.5f) * leaf.piece()};
             const auto result = leaf.hit(at, gun, false, 1);
-            CHECK(result == (i == 79 ? Hit::Shattered : Hit::Opened));
-            CHECK(leaf.solid_count() == (i == 79 ? 0 : 99 - i));
+            CHECK(result == (i == 19 ? Hit::Shattered : Hit::Opened));
+            CHECK(leaf.solid_count() == (i == 19 ? 0 : 99 - i));
         }
     }
 }
 
-TEST_CASE("a blast beside a glass door takes part of its pane, not all of it") {
+TEST_CASE("a blast beside a glass door takes enough of it to break the whole door") {
     PanelGrid leaf(Material::Glass, 16, 34, 0.01f), pane = leaf;
     leaf.hang(false);
     leaf.blast_beside({-0.4f, 1.0f}, Blast::Strip, 1);
     pane.blast_beside({-0.4f, 1.0f}, Blast::Strip, 1);
-    CHECK(leaf.missing() > 0);
-    CHECK(leaf.solid_count() > 16 * 34 / 5);
+    CHECK(leaf.solid_count() == 0);
     CHECK(pane.solid_count() == 0);
 }
 
@@ -200,8 +199,7 @@ TEST_CASE("a door with too much of it gone breaks apart whole") {
             d.w.strike(d.door, {0.1f + 0.8f * float(i * 7 % 11) / 10, 0.2f + 1.6f * float(i * 5 % 13) / 12, 5}, {0, 0, 1}, 900);
         }
         CHECK(leaf.solid_count() == 0);
-        CHECK(least * 5 > whole); // more than four fifths never went missing while it hung
-        CHECK(least * 2 < whole); // and it hung on past half
+        CHECK(least * 5 > whole * 4); // more than a fifth never went missing while it hung
         CHECK(leaf.take_removed().size() == size_t(whole)); // all of it flies as debris
     }
     MESSAGE("rifle " << shots_until_gone(RIFLE, false) << ", pistol " << shots_until_gone(PISTOL, true) << ", sniper " << shots_until_gone(SNIPER, false));

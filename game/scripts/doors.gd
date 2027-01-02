@@ -14,7 +14,7 @@ const SPACE := 0.18 ## meters kept free ahead of a moving leaf
 const HEAVY := 45.0 ## kilograms: such a thing bars a door
 const SHOVE := 2.0 ## m/s a door gives to what it runs into
 const STUCK := 0.5 ## m/s: slower than this in spite of the shove, a thing has nowhere to go
-const USABLE := 0.8 ## a door with a larger share of it gone can't be used; that much and it breaks apart, see core/tuning.h
+const USABLE := 0.2 ## a door with a larger share of it gone can't be used; that much and it breaks apart, see core/tuning.h
 
 @export var world: GameWorld
 @export var debris: Debris

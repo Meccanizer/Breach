@@ -333,7 +333,7 @@ func hallway_decoration() -> void:
 	await frames(2)
 
 
-## A double door and a glass door: handles that mirror each other, and leaves that go whole at 80 percent, without planks.
+## A double door and a glass door: handles that mirror each other, and leaves that go whole at 20 percent, without planks.
 func doors() -> void:
 	var world := GameWorld.new()
 	var props = load("res://scripts/props.gd").new()
@@ -374,7 +374,7 @@ func doors() -> void:
 			world.strike(leaf, leaf.to_global(Vector3(0.1 + 0.08 * (i * 7 % 11), 0.2 + 0.13 * (i * 5 % 13), 0)), Vector3.FORWARD, 900)
 			await frames(1)
 		await frames(3)
-		check(leaf.hole_area() >= area - 0.001 and most < 0.8 and most > 0.5, "Door %d went whole, after %.2f gone" % [leaf.panel_material, most])
+		check(leaf.hole_area() >= area - 0.001 and most < 0.2 and most > 0.05, "Door %d went whole, after %.2f gone" % [leaf.panel_material, most])
 		check(doors.handles(leaf) == 0 and props.pieces() == 0, "Door %d left no handle and no planks" % leaf.panel_material)
 	world.queue_free()
 	await frames(2)
